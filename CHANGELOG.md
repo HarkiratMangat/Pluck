@@ -2,6 +2,12 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.1.0
+
+- Copies tables as CSV, Markdown or tabs for a spreadsheet. Choose in Settings, Text. Empty cells keep their place, wrapped cells stay in one row, and the text around a table stays text.
+- Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
+- Both are part of exported settings.
+
 ## 1.0.1
 
 - Pluck goes back to about 20 MB between captures. After one with colour in it, some 50 MB of emoji pictures used to stay behind.

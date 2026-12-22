@@ -10,11 +10,30 @@ public struct Polish: Equatable, Sendable {
     public var plainPunctuation = false
     public var capitalisesSentences = false
     public var calmsCapitals = false
+    /// Done last, from the first to the last.
+    public var replacements: [Replacement] = []
     public init() {}
     var isIdle: Bool { self == Polish() }
 
+    /// Exactly these characters, wherever they are, become those.
+    public struct Replacement: Equatable, Hashable, Sendable {
+        public var find: String, with: String
+        public init(find: String, with: String) { self.find = find; self.with = with }
+    }
+
     public func apply(to text: String, isCode: Bool = false) -> String {
         guard !isIdle, !text.isEmpty else { return text }
+        return replacements.reduce(tidied(text, isCode)) { $1.find.isEmpty ? $0 : $0.replacingOccurrences(of: $1.find, with: $1.with, options: .literal) }
+    }
+
+    /// A cell is neither a sentence nor an item of a list.
+    func apply(toCell text: String) -> String {
+        var p = self
+        (p.capitalisesSentences, p.removesBullets) = (false, false)
+        return p.apply(to: text)
+    }
+
+    private func tidied(_ text: String, _ isCode: Bool) -> String {
         var lines = text.components(separatedBy: "\n")
         if removesEmoji || removesSymbols { lines = lines.compactMap { strip($0, isCode: isCode) } }
         if removesBullets, !isCode { lines = lines.map(Self.withoutBullet) }

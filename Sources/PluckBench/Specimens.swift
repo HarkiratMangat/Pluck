@@ -93,6 +93,18 @@ func tableScene() -> CGImage {
     }
     return scene(360, 140, items)
 }
+func gappyTableScene() -> CGImage {
+    var items: [Item] = [("Ferries this week", 20, 30, 13, 0), ("Tickets are sold on board.", 20, 190, 13, 0)]
+    for (i, row) in [["Island", "Monday", "Friday"], ["Skerry", "09:00", "14:30"], ["Hallan", "", "11:40"], ["Northport", "07:15", ""]].enumerated() {
+        for (cell, x) in zip(row, [20, 160, 280] as [CGFloat]) where !cell.isEmpty { items.append((cell, x, 66 + CGFloat(i) * 24, 13, 0)) }
+    }
+    return scene(400, 210, items)
+}
+func wrappedTableScene() -> CGImage {
+    scene(400, 230, [("Day", 20, 30, 13, 0), ("Plan", 110, 30, 13, 0), ("Who", 310, 30, 13, 0), ("Monday", 20, 66, 13, 0), ("Fix the harbour gate and", 110, 66, 13, 0), ("Ana", 310, 66, 13, 0),
+                     ("paint the benches", 110, 83, 13, 0), ("Tuesday", 20, 119, 13, 0), ("Rest", 110, 119, 13, 0), ("Everyone", 310, 119, 13, 0),
+                     ("Friday", 20, 155, 13, 0), ("Market in the morning", 110, 155, 13, 0), ("Ben", 310, 155, 13, 0), ("then fish by the boats", 110, 172, 13, 0)])
+}
 func pageImage(_ count: Int) -> CGImage {
     Specimen(name: "", lines: (0..<count).map { prose[$0 % prose.count] + "  " + prose[($0 + 2) % prose.count] }, font: .systemFont(ofSize: 13)).render()
 }

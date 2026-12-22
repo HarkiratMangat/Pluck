@@ -5,10 +5,15 @@ public struct TextOptions: Equatable {
     /// Off: lines of a paragraph are joined into one, and only paragraphs are kept apart.
     public var keepLineBreaks = true
     public var keepIndentation = true
-    /// Wide gaps on a line become tabs, so a table pastes into separate cells.
-    public var tabsBetweenColumns = false
+    public var tables = TableStyle.text
     public var polish = Polish()
     public init() {}
+}
+
+/// How a table is written down.
+public enum TableStyle: String, CaseIterable, Sendable {
+    /// `tabs` pastes into the cells of a spreadsheet.
+    case text, tabs, csv, markdown
 }
 
 /// Everything found in one image, in reading order.
@@ -89,9 +94,24 @@ public struct Page {
     // MARK: Text
 
     public func text(_ options: TextOptions = TextOptions()) -> String {
-        ([drawn] + blocks.map { rows in
-            options.polish.apply(to: Self.text(Self.readsLeftwards(rows) ? rows.map { $0.reversed() } : rows, options), isCode: rows.count > 1 && Self.monospacedAdvance(rows) != nil)
-        }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+        ([drawn] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+    }
+
+    private static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
+        let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
+        func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
+        guard options.tables != .text, !isCode, let table = Table(in: rows) else { return plain(rows) }
+        // There may be a heading above the table, and more below it.
+        let above = Array(rows[..<table.range.lowerBound]), below = Array(rows[table.range.upperBound...])
+        func gap(at i: Int) -> String {
+            let isWide = options.tables == .markdown || !options.keepLineBreaks || !options.polish.removesBlankLines && rows[i][0].bounds.midY - rows[i - 1][0].bounds.midY > table.pitch * 1.55
+            return isWide ? "\n\n" : "\n"
+        }
+        var result = table.written(as: options.tables, isLeftwards: isLeftwards) { options.polish.apply(toCell: $0) }
+        let before = above.isEmpty ? "" : plain(above), after = below.isEmpty ? "" : written(below, options)
+        if !before.isEmpty { result = before + gap(at: table.range.lowerBound) + result }
+        if !after.isEmpty { result += gap(at: table.range.upperBound) + after }
+        return result
     }
 
     private static func text(_ rows: [[TextLine]], _ options: TextOptions) -> String {
@@ -101,7 +121,7 @@ public struct Page {
             for (i, piece) in row.enumerated() {
                 if i > 0 {
                     let gap = max(piece.bounds.minX - edge, start - piece.bounds.maxX)
-                    s += options.tabsBetweenColumns && gap > height * 0.6 ? "\t" : joiner(s, piece.text)
+                    s += options.tables == .tabs && gap > height * 0.6 ? "\t" : joiner(s, piece.text)
                 }
                 s += piece.text.trimmingCharacters(in: .whitespaces)
                 edge = piece.bounds.maxX
@@ -154,7 +174,7 @@ public struct Page {
         return s.range(of: #"^(\(?\d{1,3}[.)]|[-+]) "#, options: .regularExpression) != nil
     }
 
-    private static func joiner(_ a: String, _ b: String) -> String {
+    static func joiner(_ a: String, _ b: String) -> String {
         func wide(_ c: Character?) -> Bool { (c?.unicodeScalars.first?.value ?? 0) >= 0x2E80 }
         return a.isEmpty || wide(a.last) && wide(b.first) ? "" : " "
     }

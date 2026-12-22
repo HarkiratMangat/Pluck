@@ -115,12 +115,13 @@ struct CleanUpPane: View {
             Section {
                 HStack(alignment: .top, spacing: 12) {
                     sheet("On screen", Self.example)
-                    sheet("Copied", preferences.polish.apply(to: Self.example))
+                    sheet("Copied", preferences.tidying.apply(to: Self.example))
                 }
             } footer: {
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
                     .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
+            Section { ReplacementList() } header: { Labelled("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") }
         }
     }
 
@@ -137,6 +138,47 @@ struct CleanUpPane: View {
             Text(text).font(.callout).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading).padding(10)
                 .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
         }
+    }
+}
+
+private struct ReplacementList: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @State private var find = ""
+    @State private var with = ""
+    private var canAdd: Bool { !find.isEmpty && preferences.replacements.count < Polish.Replacement.most }
+
+    var body: some View {
+        ForEach(preferences.replacements, id: \.find) { rule in
+            LabeledContent {
+                Button("Remove", systemImage: "minus.circle") { preferences.replacements.removeAll { $0.find == rule.find } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            } label: {
+                HStack(spacing: 8) {
+                    Text(Self.shown(rule.find)).lineLimit(1)
+                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityLabel("becomes")
+                    if rule.with.isEmpty { Text("nothing").foregroundStyle(.secondary) } else { Text(Self.shown(rule.with)).lineLimit(1) }
+                }
+            }
+        }
+        HStack {
+            TextField("Find", text: $find, prompt: Text("Find")).labelsHidden().onSubmit(add)
+            TextField("Replace with", text: $with, prompt: Text("Replace with")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(!canAdd)
+        }
+    }
+
+    /// Spaces at the ends count, so they can be seen.
+    private static func shown(_ s: String) -> String {
+        let inner = s.trimmingCharacters(in: .whitespaces)
+        guard inner.count < s.count else { return s }
+        return s.prefix { $0.isWhitespace }.map { _ in "␣" }.joined() + inner + (inner.isEmpty ? "" : s.reversed().prefix { $0.isWhitespace }.map { _ in "␣" }.joined())
+    }
+
+    /// Finding the same thing again changes the rule that was there.
+    private func add() {
+        guard canAdd else { return }
+        let new = Polish.Replacement(find: String(find.prefix(499)), with: String(with.prefix(499)))
+        if let i = preferences.replacements.firstIndex(where: { $0.find == new.find }) { preferences.replacements[i] = new } else { preferences.replacements.append(new) }
+        (find, with) = ("", "")
     }
 }
 
@@ -417,8 +459,10 @@ struct TextPane: View {
                     Labelled("Keep line breaks", "Turn off to join wrapped lines into paragraphs. Code always keeps its lines.")
                 }
                 Toggle(isOn: $preferences.keepIndentation.animating(to: .code, $sample)) { Text("Keep indentation in code") }
-                Toggle(isOn: $preferences.tabsBetweenColumns.animating(to: .table, $sample)) {
-                    Labelled("Separate table columns with tabs", "So a table pastes into spreadsheet cells.")
+                Picker(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table })) {
+                    ForEach(TableStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Labelled("Copy tables as", "Text that lines up in columns. Everything else stays plain.")
                 }
                 SamplePreview(sample: $sample, options: preferences.textOptions)
             }

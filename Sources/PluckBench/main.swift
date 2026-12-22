@@ -34,8 +34,20 @@ func check(_ engine: Engine) throws {
     expect(String(format: "specimens, %.2f%% wrong", rate), rate < 0.8)
     let columns = try text(columnsScene()) { $0.keepLineBreaks = false }
     expect("columns are read one after the other", columns.contains("the ferries stopped running before the end of November") && columns.contains("a man with a sledge went over twice a day"), columns)
-    let table = try text(tableScene()) { $0.tabsBetweenColumns = true }
+    let table = try text(tableScene()) { $0.tables = .tabs }
     expect("table cells are split by tabs", table.contains("Fountain pen\t1\t$48.50"), table)
+    let csv = try text(tableScene()) { $0.tables = .csv }
+    expect("a table as CSV", csv.contains("Fountain pen,1,$48.50") && csv.contains("\"Ink, blue\",2,$17.25"), csv)
+    let gaps = try text(gappyTableScene()) { $0.tables = .markdown }
+    expect("a table as Markdown, with its empty cells and the text around it", gaps == "Ferries this week\n\n| Island | Monday | Friday |\n| --- | --- | --- |\n| Skerry | 09:00 | 14:30 |\n| Hallan |  | 11:40 |\n| Northport | 07:15 |  |\n\nTickets are sold on board.", gaps)
+    let gapped = try text(gappyTableScene()) { $0.tables = .tabs }
+    expect("empty cells keep their place between tabs", gapped.contains("Hallan\t\t11:40"), gapped)
+    let wrapped = try text(wrappedTableScene()) { $0.tables = .csv }
+    expect("wrapped cells stay in their row", wrapped == "Day,Plan,Who\nMonday,Fix the harbour gate and paint the benches,Ana\nTuesday,Rest,Everyone\nFriday,Market in the morning then fish by the boats,Ben", wrapped)
+    let notTable = try text(specimens()[0].render()) { $0.tables = .markdown }
+    expect("prose is no table", !notTable.contains("|"), notTable)
+    let codeTable = try text(specimens()[8].render()) { $0.tables = .csv }
+    expect("nor is code", codeTable == (try text(specimens()[8].render())), codeTable)
     let tilted = try text(scene(420, 120, [("Slide text at a slight tilt", 30, 80, 20, 8)]))
     expect("tilted text", tilted == "Slide text at a slight tilt", tilted)
     let sideways = try text(scene(120, 300, [("Vertical axis label", 70, 280, 16, 90)]))
@@ -71,6 +83,7 @@ func check(_ engine: Engine) throws {
     tidy("ALL CAPS calmed", "SEND THE PDF BY FRIDAY. I'LL CHECK IT IN Q3.\nThis line was fine, NASA.", "Send the PDF by Friday. I'll check it in Q3.\nThis line was fine, NASA.") { $0.calmsCapitals = true }
     tidy("a sentence after a loud heading", "HARBOUR NEWS FOR TODAY\nthe ferry is back. it leaves at nine.", "Harbour news for today\nThe ferry is back. It leaves at nine.") { $0.calmsCapitals = true; $0.capitalisesSentences = true }
     tidy("initials are not list marks", "J. Smith\na) one\nb. two\nI. Newton", "J. Smith\none\ntwo\nI. Newton") { $0.removesBullets = true }
+    tidy("find and replace, in order and exact", "teh Teh colour (c)", "the Teh color ©") { $0.replacements = [.init(find: "teh", with: "the"), .init(find: "colour", with: "color"), .init(find: "(c)", with: "©")] }
     tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
     if failures > 0 { exit(1) }
@@ -184,7 +197,7 @@ func run() throws {
     if args.contains("--check") { return try check(engine) }
     if args.contains("--scenes") {
         let joined: TextOptions = { var o = TextOptions(); o.keepLineBreaks = false; return o }()
-        let tabs: TextOptions = { var o = TextOptions(); o.tabsBetweenColumns = true; return o }()
+        let tabs: TextOptions = { var o = TextOptions(); o.tables = .tabs; return o }()
         func show(_ name: String, _ image: CGImage, _ o: TextOptions = TextOptions(), quiet: Bool = false) throws {
             let p = try engine.read(image)
             print("## \(name)  \(image.width)x\(image.height) det \(Int(engine.timing.detect * 1000)) rec \(Int(engine.timing.read * 1000)) ms, \(p.lines.count) lines")

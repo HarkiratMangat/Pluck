@@ -76,6 +76,10 @@ enum Rehearsal {
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
         case "types": print("clipboard types:", Place.clipboard.types?.map(\.rawValue) ?? [])
         case "polish": for x in Polish.switches where words.contains(x.key) { Preferences.shared.polish[keyPath: x.path] = true }
+        case "tables": Preferences.shared.tables = TableStyle(rawValue: words[1])!
+        case "replace": // replace one=>two,three=>four
+            Preferences.shared.replacements = step.dropFirst(8).components(separatedBy: ",").filter { !$0.isEmpty }.map { let p = $0.components(separatedBy: "=>"); return .init(find: p[0], with: p[1]) }
+        case "rules": print("rules", Preferences.shared.replacements.map { "\($0.find)=>\($0.with)" }, Preferences.shared.tables.rawValue)
         case "storage": print("history \(History.shared.storage) \(History.shared.entries.count) entries")
         case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).description); History.shared.flush()
         case "check": // check owner,owner|text

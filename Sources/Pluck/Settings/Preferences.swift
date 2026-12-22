@@ -37,6 +37,22 @@ extension Script {
     }
 }
 
+extension Polish.Replacement {
+    static let most = 100
+    /// From pairs of text, leaving out whatever is not one. Each thing to find counts once.
+    static func list(_ raw: [Any]?) -> [Polish.Replacement] {
+        var seen = Set<String>()
+        return (raw ?? []).compactMap { $0 as? [String] }.filter { $0.count == 2 && !$0[0].isEmpty && $0[0].count < 500 && $0[1].count < 500 && seen.insert($0[0]).inserted }
+            .prefix(most).map { Polish.Replacement(find: $0[0], with: $0[1]) }
+    }
+}
+
+extension TableStyle {
+    var title: String {
+        switch self { case .text: "Plain text"; case .tabs: "Tabs, for spreadsheets"; case .csv: "CSV"; case .markdown: "Markdown" }
+    }
+}
+
 enum Joiner: String, CaseIterable, Identifiable {
     case newLine, blankLine, space
     var id: String { rawValue }
@@ -49,7 +65,10 @@ final class Preferences: ObservableObject {
 
     @Published var keepLineBreaks: Bool { didSet { store.set(keepLineBreaks, forKey: "keepLineBreaks") } }
     @Published var keepIndentation: Bool { didSet { store.set(keepIndentation, forKey: "keepIndentation") } }
-    @Published var tabsBetweenColumns: Bool { didSet { store.set(tabsBetweenColumns, forKey: "tabsBetweenColumns") } }
+    /// Version 1.0 knew only tabs or none, and still finds its setting after a step back.
+    @Published var tables: TableStyle { didSet { store.set(tables.rawValue, forKey: "tables"); store.set(tables == .tabs, forKey: "tabsBetweenColumns") } }
+    /// Find and replace, as pairs.
+    @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
     @Published var joiner: Joiner { didSet { store.set(joiner.rawValue, forKey: "joiner") } }
     @Published var model: Model { didSet { store.set(model.rawValue, forKey: "model") } }
@@ -93,12 +112,19 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// The switches and the replacements together.
+    var tidying: Polish {
+        var p = polish
+        p.replacements = replacements
+        return p
+    }
+
     var textOptions: TextOptions {
         var o = TextOptions()
         o.keepLineBreaks = keepLineBreaks
         o.keepIndentation = keepIndentation
-        o.tabsBetweenColumns = tabsBetweenColumns
-        o.polish = polish
+        o.tables = tables
+        o.polish = tidying
         return o
     }
 
@@ -110,7 +136,8 @@ final class Preferences: ObservableObject {
         ])
         keepLineBreaks = store.bool(forKey: "keepLineBreaks")
         keepIndentation = store.bool(forKey: "keepIndentation")
-        tabsBetweenColumns = store.bool(forKey: "tabsBetweenColumns")
+        tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
+        replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
         readsCodes = store.bool(forKey: "readsCodes")
         joiner = Joiner(rawValue: store.string(forKey: "joiner") ?? "") ?? .newLine
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced

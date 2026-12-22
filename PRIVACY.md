@@ -12,7 +12,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 | Copied text | on your clipboard |
 | History | the last 50 captures, encrypted with a key in your keychain. You choose how many, for how long, or none |
 | Emoji table | small pictures of your Mac's own emoji, to compare with. Nothing of yours is in it |
-| Settings | in the usual place for app settings. Phrases you block are encrypted like history |
+| Settings | in the usual place for app settings. Phrases you block are encrypted like history. Find and replace rules are ordinary settings and are not |
 
 **What history skips by itself:** text that looks like a password, an access key, a card number or a one-time code. These are guesses and can miss. You can also skip apps and phrases, or capture once without saving (hold Option in the menu, or set a shortcut).
 
@@ -20,7 +20,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 
 **Screen recording:** macOS uses this name for any app that takes a picture of the screen. Pluck takes one when you select an area, and only of that area. With **Freeze the screen while selecting** turned on, it takes the whole screen for as long as you're selecting.
 
-**Exported settings** are a plain file that includes your blocked phrases, so keep it somewhere safe. History and keys are never in it.
+**Exported settings** are a plain file that includes your blocked phrases and find and replace rules, so keep it somewhere safe. History and keys are never in it.
 
 **To remove everything:** press Clear in Settings, History, then delete Pluck, the `Pluck` folder in `~/Library/Application Support`, and the "Pluck history" item in Keychain Access.
 
