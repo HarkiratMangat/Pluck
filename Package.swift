@@ -11,7 +11,6 @@ let package = Package(
             cSettings: [.define("ACCELERATE_NEW_LAPACK")], linkerSettings: [.linkedFramework("Accelerate")]),
         .target(
             name: "PluckCore", dependencies: ["COnnx"], path: "Sources/PluckCore",
-            swiftSettings: [.unsafeFlags(["-Ounchecked"], .when(configuration: .release))],
             linkerSettings: [
                 .unsafeFlags(["-L\(ort)", "-lonnxruntime", "-lc++", "-Xlinker", "-dead_strip"]),
                 .linkedFramework("Foundation"),

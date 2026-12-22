@@ -2,6 +2,13 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- The welcome window keeps asking for screen recording when a picture was read before it was allowed.
+- The Clean Up tab has its icon on macOS 14.
+- After an update, or a step back, Pluck names the version it installed.
+- Reading is guarded against damaged pictures: Swift's safety checks are on again, at no cost in speed.
+
 ## 1.0.0
 
 First release.

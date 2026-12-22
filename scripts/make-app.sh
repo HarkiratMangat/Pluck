@@ -5,14 +5,17 @@
 #   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${VERSION:-1.0.0}"
+version="${VERSION:-$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CHANGELOG.md | head -1)}"
 if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
   sdk=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.[0-9]*.sdk 2>/dev/null | sort -V | tail -1)
   [ -n "$sdk" ] && export SDKROOT="$sdk"
 fi
 
 if [ -n "${REHEARSAL:-}" ]; then
-  swift build --product Pluck -Xswiftc -O 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'error' | cut -c1-260 || true
+  # Stops on an error, or the last build that worked would be packed instead.
+  log=$(mktemp)
+  swift build --product Pluck -Xswiftc -O >"$log" 2>&1 || { sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'error' | sort -u | cut -c1-260 >&2; rm -f "$log"; exit 1; }
+  rm -f "$log"
   binary="$(swift build --show-bin-path 2>/dev/null)/Pluck"; app=.build/rehearsal/Pluck.app; id=app.pluck.rehearsal
 else
   scripts/build.sh Pluck
@@ -53,7 +56,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <!-- Asked for by the history service. Never in a build that turns off any part of the hardened runtime. -->

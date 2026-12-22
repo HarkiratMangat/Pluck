@@ -1,6 +1,7 @@
 import AppKit
 import PluckCore
 import Carbon.HIToolbox
+import SwiftUI
 
 /// Where Pluck keeps things. Debug builds started with PLUCK_REHEARSAL use a private set.
 enum Place {
@@ -142,6 +143,38 @@ enum Rehearsal {
                 if givesUp { four.forEach { $0.cancel() } }
                 let last = await time { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false) }
                 print("alone \(alone) ms, behind four \(givesUp ? "given up" : "still wanted") \(last) ms")
+            }
+        case "picture": // picture history|cleanup|kept|welcome|card|link|unsaved|nothing|failure file [dark]: other windows as pictures, without showing them
+            let view: NSView, size: NSSize
+            switch words[1] {
+            case "history":
+                let selection = HistorySelection()
+                selection.ids = Set(History.shared.entries.prefix(1).map(\.id))
+                (view, size) = (NSHostingView(rootView: HistoryView(selection: selection)), NSSize(width: 760, height: 460))
+            case "cleanup": view = NSHostingView(rootView: CleanUpPane().environment(\.controlActiveState, .key)); size = view.fittingSize
+            case "kept": view = NSHostingView(rootView: HistoryPane().environment(\.controlActiveState, .key)); size = view.fittingSize
+            case "welcome": view = NSHostingView(rootView: WelcomeView(close: {})); size = view.fittingSize
+            default:
+                let state = ResultCard.State()
+                state.isShown = true
+                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first, then try again.")
+                    : words[1] == "nothing" ? .nothing : .text(Entry(text: words[1] == "link" ? "https://example.com/help" : "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), added: false, isKept: words[1] != "unsaved")
+                view = NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
+            }
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: words.count > 3 ? .darkAqua : .aqua)
+            if !["card", "link", "unsaved", "nothing", "failure"].contains(words[1]) {
+                view.wantsLayer = true
+                window.effectiveAppearance.performAsCurrentDrawingAppearance { view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor }
+            }
+            window.contentView = view
+            window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(400))
+            view.layoutSubtreeIfNeeded()
+            if let map = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: map)
+                try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
         case "render": // render pane file [dark]: a settings tab as a picture, without a window on screen
             let tabs = SettingsTabs(), pane = Int(words[1])!

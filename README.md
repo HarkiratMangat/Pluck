@@ -20,6 +20,8 @@
 
 Press a shortcut, drag across the text, let go. It's on your clipboard about a tenth of a second later, whether it came from a video, a picture, an error dialog or a scanned page.
 
+<img src="docs/images/in-use.png" alt="Left: a selection drawn around the words on a poster. Right: a notification says they were copied" width="100%">
+
 ## Free for real
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app.
@@ -53,6 +55,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
 | Read a picture | menu bar, **Read Image**, or open it with Pluck |
 
+<img src="docs/images/clean-up.png" alt="The Clean Up settings, with an example before and after" width="380" align="right">
+
 **Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. All of it is off until you turn it on.
 
 **History that keeps secrets out.** The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
@@ -60,6 +64,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 **More than one Mac?** Export your settings on one and import them on the other.
 
 Shortcuts, language, notification, sound, line breaks, code indentation, table columns and QR codes are in Settings too.
+
+<br clear="right">
 
 There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
 
