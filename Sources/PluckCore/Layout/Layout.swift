@@ -7,6 +7,7 @@ public struct TextOptions: Equatable {
     public var keepIndentation = true
     /// Wide gaps on a line become tabs, so a table pastes into separate cells.
     public var tabsBetweenColumns = false
+    public var polish = Polish()
     public init() {}
 }
 
@@ -88,7 +89,9 @@ public struct Page {
     // MARK: Text
 
     public func text(_ options: TextOptions = TextOptions()) -> String {
-        ([drawn] + blocks.map { Self.text(Self.readsLeftwards($0) ? $0.map { $0.reversed() } : $0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+        ([drawn] + blocks.map { rows in
+            options.polish.apply(to: Self.text(Self.readsLeftwards(rows) ? rows.map { $0.reversed() } : rows, options), isCode: rows.count > 1 && Self.monospacedAdvance(rows) != nil)
+        }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
     }
 
     private static func text(_ rows: [[TextLine]], _ options: TextOptions) -> String {

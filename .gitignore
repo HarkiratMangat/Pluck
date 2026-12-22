@@ -1,6 +1,17 @@
+# Built
 .build/
 dist/
 Vendor/
+
+# Private notes, a repository of its own (scripts/link-private.sh)
+/private
+/CLAUDE.md
+/.claude/
+/.remember/
+/.impeccable/
+
+# Working files
 .DS_Store
+__pycache__/
 venv/
-corpus/
+/corpus/

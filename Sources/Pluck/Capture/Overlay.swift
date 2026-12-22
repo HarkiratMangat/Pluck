@@ -286,7 +286,7 @@ final class InkView: NSView {
         hint.frame = CGRect(origin: origin, size: size)
     }
 
-    // MARK: After release
+    // MARK: The last area
 
     /// Shows an area that was not drawn by hand.
     func outline(_ rect: CGRect) {
@@ -294,37 +294,11 @@ final class InkView: NSView {
         for veil in veils { veil.opacity = 0 }
     }
 
-    /// The rest of the screen comes back at once; the frame waits for the reading.
-    func settle() {
-        for veil in veils { fade(veil, to: 0, over: 0.14) }
-    }
-
-    /// Lights up exactly the lines that were read, then lets go of them.
-    func reveal(_ lines: [CGRect], then done: @escaping () -> Void) {
-        for veil in veils { veil.opacity = 0 }
-        fade(frameLine, to: 0, over: 0.2)
-        fade(casing, to: 0, over: 0.2)
+    /// A glance at where the last area was, then gone.
+    func fadeAway(then done: @escaping () -> Void) {
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
-        for rect in lines {
-            let bar = CALayer()
-            bar.frame = rect
-            bar.cornerRadius = min(4, rect.height * 0.18)
-            bar.backgroundColor = Ink.pencil.cgColor
-            bar.opacity = 0
-            layer!.addSublayer(bar)
-            let glow = CAKeyframeAnimation(keyPath: "opacity")
-            glow.values = [0, 0.45, 0.45, 0]
-            glow.keyTimes = [0, 0.12, 0.45, 1]
-            glow.duration = 0.62
-            glow.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeOut)]
-            bar.add(glow, forKey: "glow")
-        }
-        if lines.isEmpty {
-            let wait = CABasicAnimation(keyPath: "opacity")
-            wait.duration = 0.2
-            hint.add(wait, forKey: "wait")
-        }
+        for line in [frameLine, casing] { fade(line, to: 0, over: 0.35) }
         CATransaction.commit()
     }
 

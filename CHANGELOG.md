@@ -10,5 +10,9 @@ First release.
 - Reads the Mac's emoji, and pictures made of Braille dots.
 - Keeps line breaks, code indentation, table columns and reading order.
 - Reads QR codes, image files and pictures on the clipboard.
-- History, notification, shortcuts and two model sizes in Settings.
-- Updates only when you press Check for Updates.
+- Cleans up on request: leaves out emoji, symbols, bullets or blank lines, fixes capitals, and uses plain quotes and dashes.
+- Encrypted history with nothing to set up. Passwords, keys, card numbers and one-time codes are never saved, and you can skip apps and phrases.
+- Captures without saving, and hides those from clipboard managers.
+- Exports settings to another Mac.
+- Notification, sound, shortcuts and two model sizes in Settings.
+- Updates only when you press Check for Updates, and can go back one version.

@@ -2,7 +2,7 @@
 
 **World.** A paste-up desk: type held between printer's crop marks, ruled in the pale blue that cameras could not see.
 
-**Signature.** The crop marks. They frame the selection, the app icon, the menu bar icon and the welcome picture. On release the lines that were read light up in the same blue, once.
+**Signature.** The crop marks. They frame the selection, the app icon, the menu bar icon and the welcome picture. They vanish the moment the button is up: reading happens out of sight, so nobody waits for it.
 
 **Colour.** `Ink.pencil` (non-photo blue) belongs to capturing and appears nowhere else. Controls keep the system accent, windows keep system materials, and the paper of the welcome picture is white in both appearances.
 
@@ -12,6 +12,6 @@
 
 **Menu.** Six rows. Everyday actions first, occasional ones one level down.
 
-**Motion.** Under 200 ms, except the 0.6 s glow of the lines. Nothing moves while the area is drawn except the frame itself. With Reduce Motion the card only fades.
+**Motion.** Under 200 ms, except the last area, which shows for 0.35 s so you can see what was captured again. Nothing moves while the area is drawn except the frame itself. With Reduce Motion the card only fades.
 
 **Words.** Sentence case for sentences and settings, title case for menus and buttons, as macOS does. Say what happened and what to do next. No apologies.

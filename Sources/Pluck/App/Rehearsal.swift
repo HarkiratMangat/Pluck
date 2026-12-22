@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 /// Where Pluck keeps things. Debug builds started with PLUCK_REHEARSAL use a private set.
 enum Place {
     #if DEBUG
-    static let isRehearsal = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil
+    static let isRehearsal = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil || Bundle.main.bundleIdentifier == "app.pluck.rehearsal"
     #else
     static let isRehearsal = false
     #endif
@@ -73,12 +73,31 @@ enum Rehearsal {
                 return true
             }
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
+        case "types": print("clipboard types:", Place.clipboard.types?.map(\.rawValue) ?? [])
+        case "polish": for x in Polish.switches where words.contains(x.key) { Preferences.shared.polish[keyPath: x.path] = true }
+        case "storage": print("history \(History.shared.storage) \(History.shared.entries.count) entries")
+        case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).description); History.shared.flush()
+        case "check": // check owner,owner|text
+            let parts = step.dropFirst(6).split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            print(parts[1].prefix(46), "->", Exclusions.shared.reason(for: parts[1], owners: Set(parts[0].split(separator: ",").map(String.init))).map { "\($0)" } ?? "saved")
+        case "rule": Exclusions.shared.appRule = .init(rawValue: words[1])!; Exclusions.shared.phraseRule = .init(rawValue: words[2])!
+        case "apps": Exclusions.shared.apps[.init(rawValue: words[1])!] = Array(words.dropFirst(2))
+        case "phrases": Exclusions.shared.setPhrases(words.dropFirst(2).joined(separator: " ").components(separatedBy: ","), for: .init(rawValue: words[1])!)
+        case "owners": print("owners", Exclusions.owners(of: CGRect(x: Double(words[1])!, y: Double(words[2])!, width: Double(words[3])!, height: Double(words[4])!), on: CGMainDisplayID()).count)
+        case "export": try? SettingsFile.make().write(to: URL(fileURLWithPath: words[1]))
+        case "import":
+            do {
+                let c = try SettingsFile.read(Data(contentsOf: URL(fileURLWithPath: words[1])))
+                print("import:", (c.changes + c.lists).map(\.line))
+                if words.count > 2 { print("left:", SettingsFile.apply(c, addingToLists: words[2] == "add")) }
+            } catch { print("import refused:", error.localizedDescription) }
         case "update":
             Updater.shared.check()
             for _ in 0..<100 { if case .checking = Updater.shared.state { try? await Task.sleep(for: .milliseconds(50)) } else { break } }
             print("update: \(Updater.shared.state)".prefix(170))
-        case "install":
-            guard case .available(let release) = Updater.shared.state else { return print("nothing to install") }
+        case "install", "goback":
+            let chosen: Updater.Release? = if words[0] == "goback" { Updater.shared.previous } else if case .available(let r) = Updater.shared.state { r } else { nil }
+            guard let release = chosen else { return print("nothing to install") }
             Updater.shared.install(release)
             for _ in 0..<200 {
                 try? await Task.sleep(for: .milliseconds(50))
@@ -99,7 +118,7 @@ enum Rehearsal {
         case "welcome": Windows.shared.showWelcome()
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)
-            if words[1] == "text" { ResultCard.shared.show(.text(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), added: false), near: area) }
+            if words[1] == "text" { ResultCard.shared.show(.text(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), added: false, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
         case "copy": Clipboard.copy(step.dropFirst(5).description)

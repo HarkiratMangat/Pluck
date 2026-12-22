@@ -9,11 +9,19 @@ final class Updater: ObservableObject {
     static let shared = Updater()
     static let home = URL(string: "https://github.com/HarkiratMangat/Pluck")!
 
-    struct Release: Equatable { var version: String, page: URL, archive: URL, size: Int, sha256: String? }
+    struct Release: Equatable {
+        var version: String, page: URL, archive: URL, size: Int, sha256: String?
+        /// Its notes say it closed a security hole.
+        var isSecurityFix = false
+    }
     enum State: Equatable {
         case idle, checking, current, available(Release), downloading(Release, Double), installing(Release), failed(String)
     }
     @Published private(set) var state = State.idle
+    /// The version just before this one, for when an update broke something. Known only after a check.
+    @Published private(set) var previous: Release?
+    /// Going back would reopen a hole this version closed.
+    @Published private(set) var isRiskyToGoBack = false
     private var work: Task<Void, Never>?
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
@@ -22,7 +30,7 @@ final class Updater: ObservableObject {
         #if DEBUG
         if let test = ProcessInfo.processInfo.environment["PLUCK_FEED"], let url = URL(string: test) { return url }
         #endif
-        return URL(string: "https://api.github.com/repos/HarkiratMangat/Pluck/releases/latest")!
+        return URL(string: "https://api.github.com/repos/HarkiratMangat/Pluck/releases?per_page=30")!
     }
 
     /// Nothing is kept between requests: no cookies, no cache, no identifiers.
@@ -41,9 +49,11 @@ final class Updater: ObservableObject {
         state = .checking
         work = Task {
             do {
-                let release = try await Self.latest()
+                let releases = try await Self.releases()
                 guard !Task.isCancelled else { return }
-                if let release, Self.isNewer(release.version, than: Self.version) { state = .available(release) } else { state = .current }
+                previous = Self.stepBack(in: releases)
+                isRiskyToGoBack = releases.first { $0.version == Self.version }?.isSecurityFix ?? false
+                if let newest = releases.first, Self.isNewer(newest.version, than: Self.version) { state = .available(newest) } else { state = .current }
             } catch { fail(error) }
         }
     }
@@ -53,23 +63,32 @@ final class Updater: ObservableObject {
         state = .idle
     }
 
-    private static func latest() async throws -> Release? {
+    /// One version back and no further: having gone back once, the next step is forward again.
+    static func stepBack(in releases: [Release]) -> Release? {
+        if let from = Place.defaults.string(forKey: "wentBackFrom"), isNewer(from, than: version) { return nil }
+        return releases.first { isNewer(version, than: $0.version) }
+    }
+
+    /// Finished releases, newest first.
+    private static func releases() async throws -> [Release] {
         struct Reply: Decodable {
             struct Asset: Decodable { var name: String, size: Int, digest: String?, browser_download_url: URL }
-            var tag_name: String, html_url: URL, assets: [Asset]
+            var tag_name: String, html_url: URL, assets: [Asset], body: String?, draft: Bool?, prerelease: Bool?
         }
         let (data, response) = try await session().data(from: feed)
         switch (response as? HTTPURLResponse)?.statusCode ?? 200 {
         case 200: break
-        case 404: return nil  // Nothing published yet.
+        case 404: return []  // Nothing published yet.
         case 403, 429: throw Problem("GitHub is busy. Try again in a few minutes.")
         default: throw Problem("GitHub did not answer as expected. Try again later.")
         }
-        let reply = try JSONDecoder().decode(Reply.self, from: data)
-        guard let asset = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
-        let digest = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
-        return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url,
-                       archive: asset.browser_download_url, size: asset.size, sha256: digest)
+        return try JSONDecoder().decode([Reply].self, from: data).compactMap { reply in
+            guard reply.draft != true, reply.prerelease != true, let asset = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
+            let digest = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
+            return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, archive: asset.browser_download_url,
+                           size: asset.size, sha256: digest, isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil)
+        }
+        .sorted { isNewer($0.version, than: $1.version) }
     }
 
     nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
@@ -79,7 +98,9 @@ final class Updater: ObservableObject {
     // MARK: Install
 
     func install(_ release: Release) {
-        guard case .available = state else { return }
+        let goesBack = release == previous
+        switch state { case .available, .current: break; default: return }
+        guard goesBack || Self.isNewer(release.version, than: Self.version) else { return }
         state = .downloading(release, 0)
         work = Task {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
@@ -92,6 +113,7 @@ final class Updater: ObservableObject {
                 try Task.checkCancellation()
                 state = .installing(release)
                 try await Task.detached(priority: .userInitiated) { try Self.replace(home, from: archive, release) }.value
+                if goesBack { Place.defaults.set(Self.version, forKey: "wentBackFrom") } else { Place.defaults.removeObject(forKey: "wentBackFrom") }
                 Self.relaunch(home)
             } catch { fail(error) }
         }
@@ -166,9 +188,8 @@ final class Updater: ObservableObject {
             throw Problem("The download could not be opened. Try again.")
         }
         try checkSignature(fresh)
-        guard let version = info["CFBundleShortVersionString"] as? String, isNewer(version, than: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0") else {
-            throw Problem("The download is not a newer version of Pluck.")
-        }
+        // The file has to be the version that was chosen, so an old one can't be passed off as an update.
+        guard info["CFBundleShortVersionString"] as? String == release.version else { throw Problem("The download is a different version of Pluck, so it was not installed.") }
         do { _ = try FileManager.default.replaceItemAt(home, withItemAt: fresh, backupItemName: "Pluck (old).app") } catch {
             throw Problem("macOS did not allow Pluck to replace itself. Download the update from its page instead.")
         }
@@ -212,6 +233,7 @@ final class Updater: ObservableObject {
 /// One row that says where things stand and offers the next step.
 struct UpdateRow: View {
     @ObservedObject private var updater = Updater.shared
+    @State private var isGoingBack = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -222,7 +244,10 @@ struct UpdateRow: View {
                 Button("Checking…") {}.disabled(true)
             case .current:
                 Button("Check Again") { updater.check() }
-                note("Pluck is up to date.")
+                HStack(spacing: 4) {
+                    note("Pluck is up to date.")
+                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout) }
+                }
             case .available(let release):
                 Button("Update to \(release.version)") { updater.install(release) }.buttonStyle(.borderedProminent)
                 HStack(spacing: 4) {
@@ -241,6 +266,11 @@ struct UpdateRow: View {
             }
         }
         .frame(minHeight: 52, alignment: .top)
+        .confirmationDialog("Go back to Pluck \(updater.previous?.version ?? "")?", isPresented: $isGoingBack) {
+            if let old = updater.previous { Button("Go Back") { updater.install(old) } }
+        } message: {
+            Text(updater.isRiskyToGoBack ? "This version fixed a security problem, and going back brings it back. Your settings and history stay." : "For when the update broke something. Your settings and history stay, and you can update again at any time.")
+        }
     }
 
     private func note(_ text: String) -> some View {

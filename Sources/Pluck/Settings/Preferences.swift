@@ -13,6 +13,15 @@ extension Language {
     init(stored: String) { self = stored == "standard" ? .standard : Script(rawValue: stored).map(Language.script) ?? .automatic }
 }
 
+extension Polish {
+    static let switches: [(key: String, name: String, path: WritableKeyPath<Polish, Bool>)] = [
+        ("removesEmoji", "Leave out emoji", \.removesEmoji), ("removesSymbols", "Leave out symbols", \.removesSymbols),
+        ("removesBullets", "Leave out bullets and list numbers", \.removesBullets), ("removesBlankLines", "Leave out blank lines", \.removesBlankLines),
+        ("plainPunctuation", "Use plain quotes and dashes", \.plainPunctuation), ("capitalisesSentences", "Start sentences with a capital letter", \.capitalisesSentences),
+        ("calmsCapitals", "Turn ALL CAPS into normal sentences", \.calmsCapitals),
+    ]
+}
+
 extension Script {
     var title: String {
         switch self {
@@ -51,6 +60,13 @@ final class Preferences: ObservableObject {
     @Published var playsSound: Bool { didSet { store.set(playsSound, forKey: "playsSound") } }
     @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
     @Published var showsMenuIcon: Bool { didSet { store.set(showsMenuIcon, forKey: "showsMenuIcon") } }
+    /// Tidying of the copied text, kept as one setting per switch.
+    @Published var polish: Polish { didSet { for x in Polish.switches { store.set(polish[keyPath: x.path], forKey: x.key) } } }
+    @Published var historyDays: Int { didSet { store.set(historyDays, forKey: "historyDays") } }
+    @Published var skipsSecrets: Bool { didSet { store.set(skipsSecrets, forKey: "skipsSecrets") } }
+    @Published var skipsCards: Bool { didSet { store.set(skipsCards, forKey: "skipsCards") } }
+    @Published var skipsCodes: Bool { didSet { store.set(skipsCodes, forKey: "skipsCodes") } }
+    @Published var hidesUnsaved: Bool { didSet { store.set(hidesUnsaved, forKey: "hidesUnsaved") } }
     @Published var historyLimit: Int { didSet { store.set(historyLimit, forKey: "historyLimit") } }
 
     @Published var shortcuts: [Action: Shortcut] {
@@ -82,6 +98,7 @@ final class Preferences: ObservableObject {
         o.keepLineBreaks = keepLineBreaks
         o.keepIndentation = keepIndentation
         o.tabsBetweenColumns = tabsBetweenColumns
+        o.polish = polish
         return o
     }
 
@@ -89,6 +106,7 @@ final class Preferences: ObservableObject {
         store.register(defaults: [
             "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true,
             "showsResult": true, "playsSound": true, "freezesScreen": false, "showsMenuIcon": true, "historyLimit": 50,
+            "historyDays": 0, "skipsSecrets": true, "skipsCards": true, "skipsCodes": true, "hidesUnsaved": true,
         ])
         keepLineBreaks = store.bool(forKey: "keepLineBreaks")
         keepIndentation = store.bool(forKey: "keepIndentation")
@@ -102,6 +120,14 @@ final class Preferences: ObservableObject {
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")
         historyLimit = store.integer(forKey: "historyLimit")
+        var tidy = Polish()
+        for x in Polish.switches { tidy[keyPath: x.path] = store.bool(forKey: x.key) }
+        polish = tidy
+        historyDays = store.integer(forKey: "historyDays")
+        skipsSecrets = store.bool(forKey: "skipsSecrets")
+        skipsCards = store.bool(forKey: "skipsCards")
+        skipsCodes = store.bool(forKey: "skipsCodes")
+        hidesUnsaved = store.bool(forKey: "hidesUnsaved")
         if let raw = store.dictionary(forKey: "shortcuts") as? [String: String] {
             shortcuts = Dictionary(uniqueKeysWithValues: raw.compactMap { key, value in
                 guard let action = Action(rawValue: key), let shortcut = Shortcut(stored: value) else { return nil }

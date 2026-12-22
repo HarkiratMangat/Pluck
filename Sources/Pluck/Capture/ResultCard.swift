@@ -9,7 +9,7 @@ final class ResultCard {
 
     enum Message: Equatable {
         case working
-        case text(Entry, added: Bool)
+        case text(Entry, added: Bool, isKept: Bool)
         case nothing
         case failure(String, String)
         case note(String, String)
@@ -31,6 +31,9 @@ final class ResultCard {
     func warm() { if panel == nil { panel = makePanel(); panel?.contentView?.layoutSubtreeIfNeeded() } }
 
     func show(_ message: Message, near area: CGRect?) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return print("card:", String(describing: message).prefix(230)) }
+        #endif
         let panel = panel ?? makePanel()
         self.panel = panel
         state.message = message
@@ -56,7 +59,7 @@ final class ResultCard {
         timer?.invalidate()
         guard !isHovered else { return }
         var seconds = 2.2
-        if case .text(let entry, _) = state.message { seconds = entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) : 4 }
+        if case .text(let entry, _, _) = state.message { seconds = entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) : 4 }
         if case .failure = state.message { seconds = 5 }
         let t = Timer(timeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated { self.hide() } }
         RunLoop.main.add(t, forMode: .common)
@@ -131,18 +134,18 @@ struct CardView: View {
                 Text("Reading").font(.system(size: 13, weight: .medium))
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
-        case .text(let entry, let added):
+        case .text(let entry, let added, let isKept):
             HStack(alignment: .center, spacing: 12) {
                 Button { open(entry) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(entry.preview).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        Text(summary(entry, added)).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(summary(entry, added) + (isKept || Preferences.shared.historyLimit == 0 ? "" : ", not saved")).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(Preferences.shared.historyLimit > 0 ? "Open in history" : "")
-                .allowsHitTesting(Preferences.shared.historyLimit > 0)
+                .help(isKept ? "Open in history" : "")
+                .allowsHitTesting(isKept)
                 if let link = entry.link {
                     Button(link.scheme == "mailto" ? "Write email" : "Open link") { follow(link) }.controlSize(.small)
                 }

@@ -6,6 +6,7 @@ import ScreenCaptureKit
 struct Intent: Equatable {
     var joinsLines = false
     var addsToClipboard = false
+    var isUnsaved = false
 }
 
 @MainActor
@@ -102,14 +103,14 @@ final class CaptureController: NSObject, OverlayDelegate {
         isStarting = false
         early?.work.cancel()
         early = nil
-        dismissPanels(except: nil)
+        dismissPanels()
         NSCursor.arrow.set()
     }
 
     /// `kept` loses only its catcher; its ink stays to show what was read.
-    private func dismissPanels(except kept: OverlayPanel?) {
+    private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
-        for panel in panels { if panel === kept { panel.orderOut(nil) } else { panel.hide() } }
+        for panel in panels { panel.hide() }
         panels = []
         content = nil
         frozen = [:]
@@ -161,10 +162,11 @@ final class CaptureController: NSObject, OverlayDelegate {
         early = nil
         Preferences.shared.lastArea = (panel.displayID, rect)
 
-        dismissPanels(except: panel)
+        // Gone the moment the button is up. Whatever comes next happens out of sight, and the notification reports it.
+        let area = CGRect(x: panel.frame.minX + rect.minX, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+        dismissPanels()
         NSCursor.arrow.set()
-        panel.inkPanel.ink.settle()
-        finish(work, rect: rect, ink: panel.inkPanel, intent: final)
+        finish(work, rect: rect, on: panel.displayID, near: area, intent: final)
     }
 
     // MARK: Reading
@@ -193,14 +195,9 @@ final class CaptureController: NSObject, OverlayDelegate {
         }
     }
 
-    private func finish(_ work: Task<Result, Error>, rect: CGRect, ink panel: InkPanel, intent: Intent) {
-        fading.append(panel)
-        let scale = panel.backingScaleFactor
-        let area = CGRect(x: panel.frame.minX + rect.minX, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
-        let close = { [weak self] in
-            panel.orderOut(nil)
-            self?.fading.removeAll { $0 === panel }
-        }
+    private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
+        // Looked up while the text is being read, so nobody waits for it.
+        let owners = Exclusions.shared.needsApps ? Task.detached { Exclusions.owners(of: rect, on: display) } : nil
         let slow = Task {
             try await Task.sleep(for: .milliseconds(450))
             if !Task.isCancelled { ResultCard.shared.show(.working, near: area) }
@@ -211,14 +208,9 @@ final class CaptureController: NSObject, OverlayDelegate {
                 let result = try await work.value
                 Trace.mark("text read")
                 slow.cancel()
-                let boxes = (result.page.lines.map(\.bounds) + result.codes.map(\.bounds)).map {
-                    CGRect(x: rect.minX + $0.minX / scale, y: rect.minY + $0.minY / scale, width: $0.width / scale, height: $0.height / scale).intersection(rect)
-                }
-                let delivered = Delivery.deliver(result, intent: intent, near: area)
-                panel.ink.reveal(delivered ? boxes : [], then: close)
+                _ = Delivery.deliver(result, intent: intent, near: area, owners: await owners?.value ?? [])
             } catch {
                 slow.cancel()
-                close()
                 fail(error, near: area)
             }
         }
@@ -238,22 +230,28 @@ final class CaptureController: NSObject, OverlayDelegate {
         guard let last = Preferences.shared.lastArea, let screen = NSScreen.with(last.display),
               CGRect(origin: .zero, size: screen.frame.size).contains(last.rect) else { return begin() }
         ResultCard.shared.hide()
-        let panel = InkPanel(screen: screen, frozen: nil)
         let work = read(last.rect, display: last.display, scale: screen.backingScaleFactor)
+        let panel = InkPanel(screen: screen, frozen: nil)
         panel.ink.outline(last.rect)
+        fading.append(panel)
         Task {
             // Shown only once the picture is safely taken, since it is not on the list of windows to leave out.
             _ = try? await work.value
             panel.orderFrontRegardless()
+            panel.ink.fadeAway { [weak self] in
+                panel.orderOut(nil)
+                self?.fading.removeAll { $0 === panel }
+            }
         }
-        finish(work, rect: last.rect, ink: panel, intent: Intent())
+        let area = CGRect(x: screen.frame.minX + last.rect.minX, y: screen.frame.maxY - last.rect.maxY, width: last.rect.width, height: last.rect.height)
+        finish(work, rect: last.rect, on: last.display, near: area, intent: Intent())
     }
 
     func read(_ image: CGImage) {
         ResultCard.shared.show(.working, near: nil)
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         Task {
-            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(), near: nil) }
+            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(), near: nil, owners: nil) }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
     }
@@ -293,7 +291,7 @@ extension Notification.Name { static let textDelivered = Notification.Name("Pluc
 /// Puts the text where it is wanted and says so.
 @MainActor
 enum Delivery {
-    static func deliver(_ result: Result, intent: Intent, near area: CGRect?) -> Bool {
+    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?) -> Bool {
         let preferences = Preferences.shared
         var options = preferences.textOptions
         if intent.joinsLines { options.keepLineBreaks.toggle() }
@@ -317,9 +315,12 @@ enum Delivery {
         board.setString(full, forType: .string)
         Trace.mark("on the clipboard")
         NotificationCenter.default.post(name: .textDelivered, object: nil)
-        let entry = History.shared.add(text)
+        let isKept = preferences.historyLimit > 0 && !intent.isUnsaved && Exclusions.shared.reason(for: text, owners: owners) == nil
+        // The agreed sign for clipboard managers to leave something alone.
+        if !isKept, preferences.historyLimit > 0, preferences.hidesUnsaved { board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) }
+        let entry = isKept ? History.shared.add(text) : Entry(text: text)
         if preferences.playsSound { Chime.play() }
-        if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added), near: area) } else { ResultCard.shared.hide() }
+        if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added, isKept: isKept), near: area) } else { ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])

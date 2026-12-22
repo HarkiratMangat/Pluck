@@ -64,6 +64,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSScreenCaptureUsageDescription</key><string>Pluck reads the text in the area you select.</string>
+  <key>UTExportedTypeDeclarations</key><array><dict>
+    <key>UTTypeIdentifier</key><string>app.pluck.settings</string>
+    <key>UTTypeDescription</key><string>Pluck settings</string>
+    <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>plucksettings</string></array></dict>
+  </dict></array>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Image</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
@@ -76,7 +82,21 @@ PLIST
 strip -x "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null || true
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
 identity="${SIGN_IDENTITY:--}"
-codesign --force --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
-codesign --force --sign "$identity" --identifier "$id" "$app" 2>/dev/null
+
+# The helper that holds the key to history. Pluck's own releases all carry the same file, signed once, because the keychain
+# knows it by its exact contents: see Sources/Keeper. Rebuilding it would lock everyone out of their history.
+if [ "$identity" != "-" ]; then
+  mkdir -p "$app/Contents/Helpers"
+  leaf=$(security find-certificate -c "$identity" -p | openssl x509 -outform der | shasum | cut -c1-40)
+  if [ -z "${REHEARSAL:-}" ] && grep -q "$leaf" Resources/Helpers/certificate 2>/dev/null; then
+    cp Resources/Helpers/keeper "$app/Contents/Helpers/keeper"
+  else
+    scripts/make-keeper.sh "$id" "$leaf" "$identity" "$app/Contents/Helpers/keeper"
+  fi
+  codesign --verify --strict "$app/Contents/Helpers/keeper"
+fi
+
+codesign --force --options runtime --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
+codesign --force --options runtime --entitlements Resources/Pluck.entitlements --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

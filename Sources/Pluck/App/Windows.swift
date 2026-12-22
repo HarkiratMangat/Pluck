@@ -73,9 +73,9 @@ final class Windows: NSObject, NSWindowDelegate {
 }
 
 enum SettingsPane: Int, CaseIterable {
-    case general, shortcuts, text, about
-    var title: String { ["General", "Shortcuts", "Text", "About"][rawValue] }
-    var symbol: String { ["gearshape", "command", "text.alignleft", "info.circle"][rawValue] }
+    case general, shortcuts, text, cleanUp, history, about
+    var title: String { ["General", "Shortcuts", "Text", "Clean Up", "History", "About"][rawValue] }
+    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.sparkles", "clock", "info.circle"][rawValue] }
 }
 
 final class SettingsTabs: NSTabViewController {
@@ -88,6 +88,8 @@ final class SettingsTabs: NSTabViewController {
             case .general: host = NSHostingController(rootView: GeneralPane())
             case .shortcuts: host = NSHostingController(rootView: ShortcutsPane())
             case .text: host = NSHostingController(rootView: TextPane())
+            case .cleanUp: host = NSHostingController(rootView: CleanUpPane())
+            case .history: host = NSHostingController(rootView: HistoryPane())
             case .about: host = NSHostingController(rootView: AboutPane())
             }
             (host as? any SizedHost)?.fitWindowToContent()

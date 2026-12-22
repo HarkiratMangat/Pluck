@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" alt="Pluck's icon: the letter a between crop marks" width="128">
+<img src="docs/images/icon.png" alt="Pluck's icon: the letter a between crop marks" width="128">
 
 <h1>Pluck</h1>
 
@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/badge/Apple%20silicon-E8E8ED?style=flat-square" alt="Apple silicon">
 </p>
 
-<img src="docs/capture.png" alt="The words If you can see it, you can copy it, framed by crop marks" width="560">
+<img src="docs/images/capture.png" alt="The words If you can see it, you can copy it, framed by crop marks" width="560">
 
 </div>
 
@@ -24,7 +24,7 @@ Press a shortcut, drag across the text, let go. It's on your clipboard about a t
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app.
 
-Pluck goes online in exactly one case: when you press **Check for Updates**. It then asks GitHub for the latest version number, and sends nothing about you, your Mac or what you copied. The whole of that code is in [Updater.swift](Sources/Pluck/Updater.swift).
+Pluck goes online in exactly one case: when you press **Check for Updates**. It then asks GitHub for the latest version number, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updater.swift](Sources/Pluck/Updates/Updater.swift).
 
 ## Install
 
@@ -50,9 +50,16 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
 | Copy something from earlier | menu bar, **Copy Recent** |
+| Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
 | Read a picture | menu bar, **Read Image**, or open it with Pluck |
 
-Shortcuts, language, notification, sound, history, line breaks, code indentation, table columns and QR codes are all in Settings.
+**Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. All of it is off until you turn it on.
+
+**History that keeps secrets out.** The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
+
+**More than one Mac?** Export your settings on one and import them on the other.
+
+Shortcuts, language, notification, sound, line breaks, code indentation, table columns and QR codes are in Settings too.
 
 There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
 
@@ -97,11 +104,14 @@ Without a certificate, macOS treats every build as a new app and asks for screen
 
 | Folder | What's in it |
 |---|---|
-| `Sources/Pluck` | the app: capture, menu, settings, history, updates |
-| `Sources/PluckCore` | finding and reading text, layout |
-| `Sources/PluckBench` | accuracy and speed checks |
-| `Models` | the reading models |
-| `scripts/teach` | how the model learned ⌘ and Vietnamese |
+| [`Sources/Pluck`](Sources/Pluck) | the app: `App`, `Capture`, `History`, `Settings`, `Updates` |
+| [`Sources/PluckCore`](Sources/PluckCore) | `Reading` finds and reads text, `Layout` puts it in order and cleans it up |
+| [`Sources/PluckBench`](Sources/PluckBench) | accuracy and speed checks |
+| [`Sources/Keeper`](Sources/Keeper) | the small helper that holds the history key |
+| [`Sources/COnnx`](Sources/COnnx) | the bridge to ONNX Runtime |
+| [`Models`](Models) | the reading models |
+| [`scripts`](scripts) | building, releasing, and [teaching the model](scripts/teach) |
+| [`docs`](docs) | product, design and comparison notes |
 
 ## Contribute
 

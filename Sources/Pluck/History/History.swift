@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 
 struct Entry: Codable, Identifiable, Equatable, Hashable {
@@ -25,25 +26,93 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
 @MainActor
 final class History: ObservableObject {
     static let shared = History()
+    enum Storage { case opening, ready, paused }
+
     @Published private(set) var entries: [Entry] = []
-    private let file: URL
+    /// Capturing works in every state. Only saving waits for the key.
+    @Published private(set) var storage = Storage.opening
+    private let folder: URL
     private let queue = DispatchQueue(label: "pluck.history", qos: .utility)
+    private var key: SymmetricKey?
+    private var lastTry = Date.distantPast
+    private var clock: Timer?
 
     private init() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Place.folder, isDirectory: true)
+        folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Place.folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        file = folder.appendingPathComponent("history.json")
-        if let data = try? Data(contentsOf: file) {
-            if let saved = try? JSONDecoder().decode([Entry].self, from: data) { entries = saved }
-            else { try? FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("history-unreadable-\(Int(Date().timeIntervalSince1970)).json")) }
-        }
-        trim()
+        open()
+        clock = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in MainActor.assumeIsolated { History.shared.trim() } }
+        clock?.tolerance = 600
     }
+
+    // MARK: Opening
+
+    private func open() {
+        lastTry = .now
+        let folder = folder
+        queue.async {
+            let key = Vault.key(), (found, lost) = key.map { Self.read(folder, $0) } ?? ([], false)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.opened(key, found, lost) } }
+        }
+    }
+
+    private func opened(_ key: SymmetricKey?, _ found: [Entry], _ lost: Bool) {
+        guard let key else { storage = .paused; return }
+        self.key = key
+        Exclusions.shared.unlock(key)
+        // Captures made while it was opening come first.
+        let known = Set(entries.map(\.id)), isNew = !entries.isEmpty
+        entries += found.filter { !known.contains($0.id) }
+        storage = .ready
+        trim()
+        if isNew { save() }
+        if lost { ResultCard.shared.show(.note("Your old history can’t be opened", "This Mac no longer has its key. New captures are saved as usual."), near: nil) }
+    }
+
+    nonisolated private static func read(_ folder: URL, _ key: SymmetricKey) -> (entries: [Entry], lost: Bool) {
+        let locked = folder.appendingPathComponent("history.pluck"), plain = folder.appendingPathComponent("history.json"), files = FileManager.default
+        func setAside(_ file: URL) {
+            try? files.moveItem(at: file, to: folder.appendingPathComponent("history-unreadable-\(Int(Date().timeIntervalSince1970)).\(file.pathExtension)"))
+        }
+        var entries: [Entry] = [], lost = false
+        if let data = try? Data(contentsOf: locked) {
+            if let opened = try? Vault.open(data, key), let saved = try? JSONDecoder().decode([Entry].self, from: opened) { entries = saved }
+            else { setAside(locked); lost = true }
+        }
+        // Before history was locked it was a plain file. That goes only once the locked copy has been read back.
+        if let data = try? Data(contentsOf: plain) {
+            guard let old = try? JSONDecoder().decode([Entry].self, from: data) else { setAside(plain); return (entries, lost) }
+            let known = Set(entries.map(\.id)), all = entries + old.filter { !known.contains($0.id) }
+            if write(all, to: locked, key), let back = try? Vault.open(Data(contentsOf: locked), key), (try? JSONDecoder().decode([Entry].self, from: back)) == all { try? files.removeItem(at: plain) }
+            entries = all
+        }
+        return (entries, lost)
+    }
+
+    @discardableResult
+    nonisolated private static func write(_ entries: [Entry], to file: URL, _ key: SymmetricKey) -> Bool {
+        guard let data = try? JSONEncoder().encode(entries), let locked = try? Vault.seal(data, key), (try? locked.write(to: file, options: .atomic)) != nil else { return false }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        return true
+    }
+
+    /// Gives up on a key the keychain won't hand over, and on what it locked.
+    func startOver() {
+        let folder = folder
+        queue.async {
+            Vault.forget()
+            try? FileManager.default.moveItem(at: folder.appendingPathComponent("history.pluck"), to: folder.appendingPathComponent("history-unreadable-\(Int(Date().timeIntervalSince1970)).pluck"))
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.storage = .opening; self.open() } }
+        }
+    }
+
+    // MARK: Entries
 
     @discardableResult
     func add(_ text: String) -> Entry {
         let entry = Entry(text: text)
         guard Preferences.shared.historyLimit > 0 else { return entry }
+        if storage == .paused, lastTry.timeIntervalSinceNow < -60 { open() }
         // The same capture twice in a row is one entry with a newer time.
         if entries.first?.text == text { entries.removeFirst() }
         entries.insert(entry, at: 0)
@@ -62,18 +131,17 @@ final class History: ObservableObject {
     func clear() { entries = []; save() }
 
     func trim() {
-        let limit = Preferences.shared.historyLimit
-        if entries.count > limit { entries = Array(entries.prefix(limit)); save() }
+        let limit = Preferences.shared.historyLimit, days = Preferences.shared.historyDays, before = entries.count
+        if days > 0 { let oldest = Date(timeIntervalSinceNow: -Double(days) * 86_400); entries.removeAll { $0.date < oldest } }
+        if entries.count > limit { entries = Array(entries.prefix(limit)) }
+        if entries.count != before { save() }
     }
 
     private func save() {
-        let snapshot = entries, file = file
-        queue.async {
-            if snapshot.isEmpty { try? FileManager.default.removeItem(at: file); return }
-            guard let data = try? JSONEncoder().encode(snapshot) else { return }
-            try? data.write(to: file, options: .atomic)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        }
+        // Without the key, what is on disk stays as it is.
+        guard let key else { return }
+        let snapshot = entries, file = folder.appendingPathComponent("history.pluck")
+        queue.async { if snapshot.isEmpty { try? FileManager.default.removeItem(at: file) } else { Self.write(snapshot, to: file, key) } }
     }
 
     /// Lets the last write land before the app quits.

@@ -57,6 +57,20 @@ func check(_ engine: Engine) throws {
     let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
     let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
     expect("a picture made of dots", dots == art, dots)
+    func tidy(_ name: String, _ text: String, _ wanted: String, _ set: (inout Polish) -> Void) {
+        var p = Polish()
+        set(&p)
+        let got = p.apply(to: text)
+        expect(name, got == wanted, got)
+    }
+    tidy("emoji left out", "Great job 🎉 see you, 👩‍💻!\n🇨🇦\n5 #1 ©", "Great job see you,!\n5 #1 ©") { $0.removesEmoji = true }
+    tidy("symbols left out, money and maths kept", "★ Total → €12 × 3 ≥ 30 ⌘", "Total €12 × 3 ≥ 30") { $0.removesSymbols = true }
+    tidy("bullets left out", "• one\n2. two\n- three\n-5 degrees\n3.14 pi", "one\ntwo\nthree\n-5 degrees\n3.14 pi") { $0.removesBullets = true }
+    tidy("sentences start with a capital", "the ferry left. it was late, e.g. by an hour. iPhone users knew. see example.com. ok?", "The ferry left. It was late, e.g. by an hour. iPhone users knew. See example.com. Ok?") { $0.capitalisesSentences = true }
+    tidy("a wrapped sentence stays one sentence", "the ferry leaves at nine so be at\nthe pier by half past eight. bring\na coat.", "The ferry leaves at nine so be at\nthe pier by half past eight. Bring\na coat.") { $0.capitalisesSentences = true }
+    tidy("ALL CAPS calmed", "SEND THE PDF BY FRIDAY. I'LL CHECK IT IN Q3.\nThis line was fine, NASA.", "Send the PDF by Friday. I'll check it in Q3.\nThis line was fine, NASA.") { $0.calmsCapitals = true }
+    tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
+    tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
     if failures > 0 { exit(1) }
 }
 /// What is left once the models are let go, which is what a menu bar app costs all day.

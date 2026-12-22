@@ -1,0 +1,26 @@
+# Privacy
+
+Pluck reads text on your Mac. It has no account, no analytics, no ads and no server.
+
+**What leaves your Mac:** nothing, unless you press **Check for Updates**. Then Pluck asks GitHub for the list of releases, and downloads one if you choose to install it. GitHub sees that request the way it sees any visit to its site, your internet address included. Pluck adds nothing about you, your Mac or your text.
+
+**What stays on your Mac**
+
+| | |
+|---|---|
+| Pictures of the screen | in memory while the text is read, then gone. Never written to disk |
+| Copied text | on your clipboard |
+| History | the last 50 captures, encrypted with a key in your keychain. You choose how many, for how long, or none |
+| Settings | in the usual place for app settings. Phrases you block are encrypted like history |
+
+**What history skips by itself:** text that looks like a password, an access key, a card number or a one-time code. These are guesses and can miss. You can also skip apps and phrases, or capture once without saving (hold Option in the menu, or set a shortcut).
+
+**What the encryption is for:** it keeps your history unreadable to other apps, to backups and to anyone who copies the file. It doesn't protect against someone using your Mac while you're logged in, who can simply open Pluck.
+
+**Screen recording:** macOS uses this name for any app that takes a picture of the screen. Pluck takes one when you select an area, and only of that area. With **Freeze the screen while selecting** turned on, it takes the whole screen for as long as you're selecting.
+
+**Exported settings** are a plain file that includes your blocked phrases, so keep it somewhere safe. History and keys are never in it.
+
+**To remove everything:** press Clear in Settings, History, then delete Pluck, the `Pluck` folder in `~/Library/Application Support`, and the "Pluck history" item in Keychain Access.
+
+You don't have to take this on trust. The code is here, and the only file that uses the network is [Updater.swift](Sources/Pluck/Updates/Updater.swift).

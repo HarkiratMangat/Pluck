@@ -1,5 +1,6 @@
 import PluckCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let paneWidth: CGFloat = 520
 
@@ -27,11 +28,9 @@ private struct Labelled: View {
 
 struct GeneralPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    @ObservedObject private var history = History.shared
     @StateObject private var permission = Permission()
     @State private var startsAtLogin = LoginItem.isOn
     @State private var loginProblem: String?
-    @State private var isClearing = false
 
     var body: some View {
         Pane {
@@ -64,25 +63,16 @@ struct GeneralPane: View {
                 Toggle("Play a sound", isOn: $preferences.playsSound)
             }
             Section {
-                Picker("Keep in history", selection: $preferences.historyLimit) {
-                    Text("Nothing").tag(0)
-                    Text("Last 10 captures").tag(10)
-                    Text("Last 50 captures").tag(50)
-                    Text("Last 200 captures").tag(200)
-                }
-                .onChange(of: preferences.historyLimit) { _, _ in history.trim() }
                 LabeledContent {
-                    Button("Clear…") { isClearing = true }.disabled(history.entries.isEmpty)
+                    Button("Import…") { SettingsFile.importFile() }
+                    Button("Export…") { SettingsFile.export() }
                 } label: {
-                    Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture saved" : "\(history.entries.count) captures saved", "Stored only on this Mac.")
+                    Labelled("Settings on another Mac", "Shortcuts and lists included. Captures stay here.")
                 }
             }
         }
         .onAppear { permission.watch(); startsAtLogin = LoginItem.isOn }
         .onDisappear { permission.stop() }
-        .confirmationDialog("Clear all saved captures?", isPresented: $isClearing) {
-            Button("Clear History", role: .destructive) { history.clear() }
-        } message: { Text("This can’t be undone.") }
     }
 
     private func changeLogin(_ on: Bool) {
@@ -94,6 +84,188 @@ struct GeneralPane: View {
             loginProblem = "macOS refused: \(error.localizedDescription)"
             startsAtLogin = LoginItem.isOn
         }
+    }
+}
+
+// MARK: Clean up
+
+struct CleanUpPane: View {
+    @ObservedObject private var preferences = Preferences.shared
+    private static let example = "BIG NEWS FROM THE HARBOUR 🎉\nthe ferry is back. it leaves at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+
+    var body: some View {
+        Pane {
+            Section {
+                toggle(\.removesEmoji, "Emoji", nil)
+                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and maths stay.")
+                toggle(\.removesBullets, "Bullets and list numbers", nil)
+                toggle(\.removesBlankLines, "Blank lines", nil)
+            } header: { Text("Leave out") }
+            Section {
+                toggle(\.capitalisesSentences, "Start sentences with a capital letter", "Names like iPhone, links and commands stay as they are.")
+                toggle(\.calmsCapitals, "Turn ALL CAPS into normal sentences", "Common initials such as PDF and USA stay. Names may lose their capital.")
+                toggle(\.plainPunctuation, "Use plain quotes and dashes", "Straight quotes, short dashes and three dots, for code and forms.")
+            } header: { Text("Fix") }
+            Section {
+                HStack(alignment: .top, spacing: 12) {
+                    sheet("On screen", Self.example)
+                    sheet("Copied", preferences.polish.apply(to: Self.example))
+                }
+            } footer: { Text("Code keeps its capitals and list marks. History saves the text as it was copied.") }
+        }
+    }
+
+    private func toggle(_ path: WritableKeyPath<Polish, Bool>, _ title: String, _ detail: String?) -> some View {
+        Toggle(isOn: Binding(get: { preferences.polish[keyPath: path] }, set: { preferences.polish[keyPath: path] = $0 })) {
+            Text(title)
+            if let detail { Text(detail) }
+        }
+    }
+
+    private func sheet(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.callout).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading).padding(10)
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+// MARK: History
+
+struct HistoryPane: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @ObservedObject private var history = History.shared
+    @ObservedObject private var exclusions = Exclusions.shared
+    @State private var isClearing = false
+    @State private var isStartingOver = false
+
+    var body: some View {
+        Pane {
+            if history.storage == .paused {
+                Section {
+                    LabeledContent {
+                        Button("Start Over…") { isStartingOver = true }
+                    } label: {
+                        Labelled("Saving is paused", "The keychain won’t open the key to your history. Capturing works as usual, and Pluck keeps trying.")
+                    }
+                }
+            }
+            Section {
+                Picker("Keep in history", selection: $preferences.historyLimit) {
+                    Text("Nothing").tag(0)
+                    Text("Last 10 captures").tag(10)
+                    Text("Last 50 captures").tag(50)
+                    Text("Last 200 captures").tag(200)
+                }
+                .onChange(of: preferences.historyLimit) { _, _ in history.trim() }
+                Picker("Delete captures after", selection: $preferences.historyDays) {
+                    Text("Never").tag(0)
+                    Text("1 day").tag(1)
+                    Text("7 days").tag(7)
+                    Text("30 days").tag(30)
+                }
+                .onChange(of: preferences.historyDays) { _, _ in history.trim() }
+                .disabled(preferences.historyLimit == 0)
+                LabeledContent {
+                    Button("Clear…") { isClearing = true }.disabled(history.entries.isEmpty)
+                } label: {
+                    Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture saved" : "\(history.entries.count) captures saved", "Encrypted, and only on this Mac.")
+                }
+            }
+            Section {
+                Toggle("Skip passwords and keys", isOn: $preferences.skipsSecrets)
+                Toggle("Skip card numbers", isOn: $preferences.skipsCards)
+                Toggle("Skip one-time codes", isOn: $preferences.skipsCodes)
+                Toggle(isOn: $preferences.hidesUnsaved) {
+                    Labelled("Hide skipped captures from clipboard managers", "Most of them respect this. You can still paste.")
+                }
+            } header: {
+                Labelled("Never save", "Skipped captures are still copied. They just don’t go into history.")
+            }
+            Section {
+                Picker("Save captures from", selection: $exclusions.appRule) {
+                    Text("Every app except these").tag(Exclusions.Rule.except)
+                    Text("Only these apps").tag(Exclusions.Rule.only)
+                }
+                AppList(apps: Binding(get: { exclusions.apps[exclusions.appRule] ?? [] }, set: { exclusions.apps[exclusions.appRule] = $0 }), isOnly: exclusions.appRule == .only)
+                Picker("Save text", selection: $exclusions.phraseRule) {
+                    Text("Unless it contains").tag(Exclusions.Rule.except)
+                    Text("Only if it contains").tag(Exclusions.Rule.only)
+                }
+                PhraseList(rule: exclusions.phraseRule).id(exclusions.phraseRule).disabled(!exclusions.canEditPhrases)
+            }
+            .disabled(preferences.historyLimit == 0)
+        }
+        .confirmationDialog("Clear all saved captures?", isPresented: $isClearing) {
+            Button("Clear History", role: .destructive) { history.clear() }
+        } message: { Text("This can’t be undone.") }
+        .confirmationDialog("Start a new history?", isPresented: $isStartingOver) {
+            Button("Start Over", role: .destructive) { history.startOver() }
+        } message: { Text("Captures saved before can’t be opened again.") }
+    }
+}
+
+/// Apps by icon and name, added from the Applications folder.
+private struct AppList: View {
+    @Binding var apps: [String]
+    var isOnly: Bool
+
+    var body: some View {
+        ForEach(apps, id: \.self) { id in
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            LabeledContent {
+                Button("Remove", systemImage: "minus.circle") { apps.removeAll { $0 == id } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            } label: {
+                HStack(spacing: 8) {
+                    if let url { Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 20, height: 20).accessibilityHidden(true) }
+                    Text(url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id)
+                }
+            }
+        }
+        LabeledContent {
+            Button("Add App…", action: choose)
+        } label: {
+            Text(!apps.isEmpty ? "" : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(.secondary)
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.begin { answer in
+            guard answer == .OK else { return }
+            for id in panel.urls.compactMap({ Bundle(url: $0)?.bundleIdentifier }) where !apps.contains(id) { apps.append(id) }
+        }
+    }
+}
+
+private struct PhraseList: View {
+    var rule: Exclusions.Rule
+    @ObservedObject private var exclusions = Exclusions.shared
+    @State private var new = ""
+
+    private var phrases: [String] { exclusions.phrases[rule] ?? [] }
+
+    var body: some View {
+        ForEach(phrases, id: \.self) { phrase in
+            LabeledContent {
+                Button("Remove", systemImage: "minus.circle") { exclusions.setPhrases(phrases.filter { $0 != phrase }, for: rule) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            } label: { Text(phrase).lineLimit(1) }
+        }
+        HStack {
+            TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func add() {
+        guard !new.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        exclusions.setPhrases(phrases + [new], for: rule)
+        new = ""
     }
 }
 

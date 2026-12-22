@@ -15,7 +15,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
         CaptureController.shared.needsPermission = { Windows.shared.showWelcome() }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
-        if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") { Windows.shared.showWelcome() }
+        if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["PLUCK_QUIET"] == nil { Windows.shared.showWelcome() }
+            #else
+            Windows.shared.showWelcome()
+            #endif
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(); ResultCard.shared.warm() }
         if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck is up to date", "Version \(Updater.version) is installed."), near: nil) }
         #if DEBUG
@@ -41,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case .capture: CaptureController.shared.begin()
         case .captureJoined: CaptureController.shared.begin(Intent(joinsLines: preferences.keepLineBreaks))
         case .captureAdding: CaptureController.shared.begin(Intent(addsToClipboard: true))
+        case .captureUnsaved: CaptureController.shared.begin(Intent(isUnsaved: true))
         case .captureAgain: CaptureController.shared.again()
         case .history: Windows.shared.showHistory()
         }
@@ -92,6 +99,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Short on purpose: the shortcut does the everyday work, and whatever is occasional waits one level down.
         if ScreenGrabber.isAllowed {
             add("Capture Text", #selector(capture), .capture)
+            if preferences.historyLimit > 0 {
+                // Takes the place of the first row while Option is held.
+                let unsaved = NSMenuItem(title: "Capture Without Saving", action: #selector(captureUnsaved), keyEquivalent: menu.items.last!.keyEquivalent)
+                unsaved.keyEquivalentModifierMask = menu.items.last!.keyEquivalentModifierMask.union(.option)
+                unsaved.isAlternate = true
+                unsaved.target = self
+                menu.addItem(unsaved)
+            }
             add("Capture Last Area", #selector(captureAgain), .captureAgain)
         } else {
             add("Allow Screen Recording…", #selector(allow))
@@ -124,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     // The menu needs a moment to leave the screen, or it ends up in the picture.
+    @objc private func captureUnsaved() { afterMenu { CaptureController.shared.begin(Intent(isUnsaved: true)) } }
     @objc private func capture() { afterMenu { CaptureController.shared.begin() } }
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
