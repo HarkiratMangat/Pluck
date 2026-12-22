@@ -193,7 +193,13 @@ struct HistoryPane: View {
                     Text("Unless it contains").tag(Exclusions.Rule.except)
                     Text("Only if it contains").tag(Exclusions.Rule.only)
                 }
-                if exclusions.lostPhrases { Text("Your phrases couldn’t be opened. Add them again.").foregroundStyle(.secondary) }
+                if exclusions.lostPhrases {
+                    LabeledContent {
+                        Button("Go On Without Them") { exclusions.setPhrases([], for: exclusions.phraseRule) }
+                    } label: {
+                        Labelled("Your phrases can’t be opened", "Nothing is saved until you add them again or go on without them.")
+                    }
+                }
                 PhraseList(rule: exclusions.phraseRule).id(exclusions.phraseRule).disabled(!exclusions.canEditPhrases)
             }
             .disabled(preferences.historyLimit == 0)

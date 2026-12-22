@@ -33,8 +33,7 @@ final class Exclusions: ObservableObject {
         self.key = key
         guard let locked = store.data(forKey: "phrases") else { return }
         guard let data = try? Vault.open(locked, key), let saved = try? JSONDecoder().decode([String: [String]].self, from: data) else {
-            // Locked with a key that is gone. Say so, or phrases someone relies on would quietly stop working.
-            store.removeObject(forKey: "phrases")
+            // Locked with a key that is gone. Nothing is saved until they are entered again or given up on.
             lostPhrases = true
             return
         }
@@ -45,6 +44,7 @@ final class Exclusions: ObservableObject {
 
     func setPhrases(_ list: [String], for rule: Rule) {
         guard let key else { return }
+        lostPhrases = false
         var seen = Set<String>()
         phrases[rule] = list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
         let plain = Dictionary(uniqueKeysWithValues: phrases.map { ($0.key.rawValue, $0.value) })
@@ -60,6 +60,7 @@ final class Exclusions: ObservableObject {
     /// Nil when the text may be saved. `owners` are the apps under the selection, nil if it did not come from the screen.
     func reason(for text: String, owners: Set<String>?) -> Reason? {
         // There are phrases, and they can't be read yet.
+        if lostPhrases { return .notReady }
         if key == nil, store.data(forKey: "phrases") != nil || phraseRule == .only { return .notReady }
         // Better one capture too few in history than one too many.
         if needsApps, owners?.contains(Self.unknown) == true { return .app }

@@ -320,14 +320,18 @@ enum Delivery {
             full = existing + preferences.joiner.string + text
             added = true
         }
+        // Decided before anything is written, so clipboard managers never see the text without its marks.
+        let isKept = preferences.historyLimit > 0 && !intent.isUnsaved && Exclusions.shared.reason(for: text, owners: owners) == nil
+        var types: [NSPasteboard.PasteboardType] = added ? marks : []
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        if !isKept, preferences.historyLimit > 0, preferences.hidesUnsaved, !types.contains(concealed) { types.append(concealed) }
+        let item = NSPasteboardItem()
+        for type in types { item.setData(Data(), forType: type) }
+        item.setString(full, forType: .string)
         board.clearContents()
-        board.setString(full, forType: .string)
+        board.writeObjects([item])
         Trace.mark("on the clipboard")
         NotificationCenter.default.post(name: .textDelivered, object: nil)
-        let isKept = preferences.historyLimit > 0 && !intent.isUnsaved && Exclusions.shared.reason(for: text, owners: owners) == nil
-        if added { for mark in marks { board.setData(Data(), forType: mark) } }
-        // The agreed sign for clipboard managers to leave something alone.
-        if !isKept, preferences.historyLimit > 0, preferences.hidesUnsaved { board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) }
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         if preferences.playsSound { Chime.play() }
         if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added, isKept: isKept), near: area) } else { ResultCard.shared.hide() }

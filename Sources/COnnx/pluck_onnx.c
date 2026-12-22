@@ -17,6 +17,9 @@ static OrtEnv *env = NULL;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
 static void start_runtime(void) {
+    // The official library reports to Microsoft unless this is set before it is first used. Pluck ships its own build without
+    // that code; this covers builds made with the official one.
+    setenv("ORT_DISABLE_TELEMETRY", "1", 1);
     const OrtApiBase *base = OrtGetApiBase();
     api = base ? base->GetApi(ORT_API_VERSION) : NULL;
     if (!api) return;
