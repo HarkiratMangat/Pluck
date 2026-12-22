@@ -52,7 +52,7 @@ func check(_ engine: Engine) throws {
                          ("Russian, found by itself", "Встреча перенесена на четверг"), ("Greek, found by itself", "Παρακαλώ κλείστε την πόρτα"), ("Arabic, in spoken order", "يرجى إغلاق الباب"),
                          ("Hindi, found by itself", "कृपया दरवाज़ा बंद करें"), ("Thai, found by itself", "กรุณาปิดประตู"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
-        expect(name, distance(got, line) <= line.count / 9, got)  // One slip in a sentence is not a broken language.
+        expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
     }
     let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
     let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
