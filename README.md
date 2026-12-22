@@ -107,7 +107,7 @@ cd Pluck
 scripts/make-app.sh
 ```
 
-The first build compiles ONNX Runtime from source without its telemetry, which takes 15 to 30 minutes and needs `brew install cmake`. The app lands in `dist/Pluck.app`.
+The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. The app lands in `dist/Pluck.app`.
 
 Without a certificate, macOS treats every build as a new app and asks for screen recording again. `SIGN_IDENTITY="name" scripts/make-app.sh` signs with one from your keychain and avoids that.
 

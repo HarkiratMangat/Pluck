@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds ONNX Runtime from Microsoft's source into Vendor/, once. build.sh and make-app.sh run this when it is missing.
-# It takes 15 to 30 minutes and needs cmake (brew install cmake) and Python 3.
+# It takes about ten minutes on an M1 Pro and needs cmake (brew install cmake) and Python 3.
 #
 # Why not the official library: from 1.32 it reports to Microsoft unless told not to before it starts. This build leaves that
 # code out, holds only the operations Pluck's models use (runtime-ops.config), and becomes part of Pluck itself, so there is
