@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// Makes windows once, keeps them, and brings them forward over whatever app is in front.
+/// Makes windows when they are asked for, lets go of them when they close, and brings them forward over whatever app is in front.
 @MainActor
 final class Windows: NSObject, NSWindowDelegate {
     static let shared = Windows()
@@ -17,6 +17,7 @@ final class Windows: NSObject, NSWindowDelegate {
             let window = NSWindow(contentViewController: tabs)
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.toolbarStyle = .preference
+            window.delegate = self
             window.center()
             settings = window
         }
@@ -32,6 +33,7 @@ final class Windows: NSObject, NSWindowDelegate {
             window.setContentSize(NSSize(width: 760, height: 460))
             window.center()
             window.setFrameAutosaveName("History")
+            window.delegate = self
             history = window
         }
         if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
@@ -57,16 +59,24 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === welcome else { return }
-        // Released so that its permission check stops running.
-        Preferences.shared.hasWelcomed = true
-        DispatchQueue.main.async { self.welcome = nil }
+        guard let window = notification.object as? NSWindow else { return }
+        if window === welcome { Preferences.shared.hasWelcomed = true }
+        // Kept, they would hold on to some 15 MB between captures.
+        DispatchQueue.main.async {
+            if window === self.welcome { self.welcome = nil }
+            if window === self.settings { self.settings = nil }
+            if window === self.history { self.history = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
+        }
     }
 
     private func front(_ window: NSWindow?) {
         guard let window else { return }
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
+        #endif
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }

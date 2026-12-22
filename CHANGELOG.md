@@ -8,6 +8,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
 - Both are part of exported settings. Importing shows every rule before anything changes.
 - What history skips is judged by the text on the screen too, so clean-up can't hide a password or a blocked phrase.
+- Closing Settings or History gives memory back: Pluck then rests at about 32 MB instead of 47. It is about 20 when neither was opened.
 - On a small screen, a tall settings tab no longer ends under the Dock.
 
 ## 1.0.1

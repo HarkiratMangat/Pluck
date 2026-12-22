@@ -200,6 +200,14 @@ enum Rehearsal {
             print("pane \(pane) \(Int(size.width)) x \(Int(size.height)), screen allows \(Int((NSScreen.main?.visibleFrame.height ?? 0)))")
         case "deactivate": NSApp.hide(nil)
         case "history": Windows.shared.showHistory()
+        case "windowsclosed": // opens every tab and the history out of sight, closes both, and says what is left of them
+            var left: [() -> NSWindow?] = []
+            for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
+            Windows.shared.showHistory()
+            try? await Task.sleep(for: .milliseconds(300))
+            for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; w.close() }
+            try? await Task.sleep(for: .seconds(3))
+            print("closed \(left.count), still there \(left.filter { $0() != nil }.count)")
         case "welcome": Windows.shared.showWelcome()
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)
