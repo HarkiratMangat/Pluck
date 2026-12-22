@@ -22,7 +22,7 @@ check() {
 if [ -f "$library" ]; then check "$library"; exit; fi
 root=$PWD; work="$root/.build/runtime"
 mkdir -p "$work"
-[ -d "$work/source" ] || git clone -q --depth 1 --branch "v$version" https://github.com/microsoft/onnxruntime.git "$work/source"
+[ -d "$work/source" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "v$version" https://github.com/microsoft/onnxruntime.git "$work/source"
 # A tag can be moved, a commit can't. It pins the checksums of everything the build downloads too (cmake/deps.txt).
 if [ "$(git -C "$work/source" rev-parse HEAD)" != "$commit" ] || [ -n "$(git -C "$work/source" status --porcelain)" ]; then
   echo "The runtime's source is not the expected commit. Delete $work/source and try again." >&2; exit 1
