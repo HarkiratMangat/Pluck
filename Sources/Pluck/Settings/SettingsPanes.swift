@@ -148,6 +148,12 @@ struct ReplacementList: View {
     private var canAdd: Bool { !find.isEmpty && [find, with].allSatisfy(Polish.Replacement.isPlain) && preferences.replacements.count < Polish.Replacement.most }
 
     var body: some View {
+        // First, so that a long list never pushes it out of sight.
+        HStack {
+            TextField("Find", text: $find, prompt: Text("Find")).labelsHidden().onSubmit(add)
+            TextField("Replace with", text: $with, prompt: Text("Replace with")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(!canAdd)
+        }
         ForEach(preferences.replacements, id: \.find) { rule in
             LabeledContent {
                 Button("Remove", systemImage: "minus.circle") { preferences.replacements.removeAll { $0.find == rule.find } }.labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -158,11 +164,6 @@ struct ReplacementList: View {
                     if rule.with.isEmpty { Text("nothing").foregroundStyle(.secondary) } else { Text(Self.shown(rule.with)).lineLimit(1) }
                 }
             }
-        }
-        HStack {
-            TextField("Find", text: $find, prompt: Text("Find")).labelsHidden().onSubmit(add)
-            TextField("Replace with", text: $with, prompt: Text("Replace with")).labelsHidden().onSubmit(add)
-            Button("Add", action: add).disabled(!canAdd)
         }
     }
 
@@ -309,14 +310,14 @@ private struct PhraseList: View {
     private var phrases: [String] { exclusions.phrases[rule] ?? [] }
 
     var body: some View {
+        HStack {
+            TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
         ForEach(phrases, id: \.self) { phrase in
             LabeledContent {
                 Button("Remove", systemImage: "minus.circle") { exclusions.setPhrases(phrases.filter { $0 != phrase }, for: rule) }.labelStyle(.iconOnly).buttonStyle(.borderless)
             } label: { Text(phrase).lineLimit(1) }
-        }
-        HStack {
-            TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
-            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
