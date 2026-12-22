@@ -15,6 +15,8 @@ Bug reports, fixes and ideas are welcome. If you improve Pluck, please send the 
 
 3. [docs/product.md](docs/product.md) says what Pluck is for and [docs/design.md](docs/design.md) how it looks and speaks.
 
+**Sending it.** Branch from `main` with a name that says what it is: `feat/`, `fix/`, `docs/` or `chore/`, then a few words. Nothing goes straight to `main`. Open a pull request with a title like `fix: keep the last line of a table`, because each one is squashed into a single commit under that title. If people will notice the change, add a line to [CHANGELOG.md](CHANGELOG.md) under `Next`.
+
 **The agreement.** The pull request template has a box to tick. It means you accept [CLA.md](CLA.md), which is short: you keep your copyright, your code stays available under the GPL, and the maintainer may also use it under other licences, closed and paid ones included. No such version exists today. It is said here so nobody is surprised later.
 
 **Security problems** go through [SECURITY.md](SECURITY.md), not public issues.

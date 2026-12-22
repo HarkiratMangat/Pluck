@@ -23,4 +23,6 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 
 **To remove everything:** press Clear in Settings, History, then delete Pluck, the `Pluck` folder in `~/Library/Application Support`, and the "Pluck history" item in Keychain Access.
 
+**The reading library:** Pluck uses Microsoft's ONNX Runtime. The ready-made version reports usage to Microsoft, so Pluck builds its own from source with that code left out, and a release that contains the reporting address is refused by [release.sh](scripts/release.sh).
+
 You don't have to take this on trust. The code is here, and the only file that uses the network is [Updater.swift](Sources/Pluck/Updates/Updater.swift).

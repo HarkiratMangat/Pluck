@@ -1,5 +1,7 @@
 # Changelog
 
+Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
+
 ## 1.0.0
 
 First release.
@@ -11,8 +13,9 @@ First release.
 - Keeps line breaks, code indentation, table columns and reading order.
 - Reads QR codes, image files and pictures on the clipboard.
 - Cleans up on request: leaves out emoji, symbols, bullets or blank lines, fixes capitals, and uses plain quotes and dashes.
-- Encrypted history with nothing to set up. Passwords, keys, card numbers and one-time codes are never saved, and you can skip apps and phrases.
-- Captures without saving, and hides those from clipboard managers.
+- Encrypted history with nothing to set up. Text that looks like a password, key, card number or one-time code is copied but not saved, and you can skip apps and phrases.
+- Captures without saving. Anything history skips is also marked private, so clipboard managers that respect the mark leave it out.
 - Exports settings to another Mac.
 - Notification, sound, shortcuts and two model sizes in Settings.
 - Updates only when you press Check for Updates, and can go back one version.
+- No telemetry, in Pluck or in the library it reads with. Microsoft's ready-made ONNX Runtime reports usage, so Pluck compiles its own without that code.
