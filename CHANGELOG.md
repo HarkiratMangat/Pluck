@@ -2,7 +2,7 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.0.1
 
 - Pluck goes back to about 20 MB between captures. After one with colour in it, some 50 MB of emoji pictures used to stay behind.
 - Captures with colour in them are up to a quarter of a second faster.
