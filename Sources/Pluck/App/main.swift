@@ -1,4 +1,5 @@
 import AppKit
+import PluckCore
 
 let arguments = CommandLine.arguments
 if arguments.contains("--preflight") {
@@ -7,6 +8,10 @@ if arguments.contains("--preflight") {
 }
 if let i = arguments.firstIndex(of: "--read"), arguments.count > i + 1 {
     exit(CommandLineReader.run(path: arguments[i + 1]))
+}
+
+if let i = arguments.firstIndex(of: "--draw-emoji"), arguments.count > i + 1 {
+    exit(EmojiTable.draw(to: URL(fileURLWithPath: arguments[i + 1])) ? 0 : 1)
 }
 
 MainActor.assumeIsolated {

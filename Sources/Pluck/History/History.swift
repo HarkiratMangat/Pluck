@@ -31,14 +31,14 @@ final class History: ObservableObject {
     @Published private(set) var entries: [Entry] = []
     /// Capturing works in every state. Only saving waits for the key.
     @Published private(set) var storage = Storage.opening
-    private let folder: URL
+    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Place.folder, isDirectory: true)
+    private let folder = History.folder
     private let queue = DispatchQueue(label: "pluck.history", qos: .utility)
     private var key: SymmetricKey?
     private var lastTry = Date.distantPast
     private var clock: Timer?
 
     private init() {
-        folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Place.folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         open()
         clock = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in MainActor.assumeIsolated { History.shared.trim() } }

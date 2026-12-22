@@ -75,7 +75,7 @@ final class Windows: NSObject, NSWindowDelegate {
 enum SettingsPane: Int, CaseIterable {
     case general, shortcuts, text, cleanUp, history, about
     var title: String { ["General", "Shortcuts", "Text", "Clean Up", "History", "About"][rawValue] }
-    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.sparkles", "clock", "info.circle"][rawValue] }
+    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.stars", "clock", "info.circle"][rawValue] }
 }
 
 final class SettingsTabs: NSTabViewController {

@@ -7,20 +7,22 @@ struct WelcomeView: View {
     @State private var startsAtLogin = LoginItem.isOn
     @State private var hasCaptured = false
 
+    /// A picture can be read without the permission, and the window still has to ask for it.
+    private var isDone: Bool { hasCaptured && permission.isGranted }
     private var shortcut: Shortcut? { preferences.shortcuts[.capture] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Specimen(isRead: hasCaptured)
+            Specimen(isRead: isDone)
                 .frame(height: 216)
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.system(size: 20, weight: .semibold))
                     Text(detail).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
-                if hasCaptured { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
+                if isDone { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
                 HStack(spacing: 10) {
-                    if permission.isGranted, !hasCaptured, let shortcut {
+                    if permission.isGranted, !isDone, let shortcut {
                         HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(shortcut.symbols.joined(separator: " "))
@@ -40,20 +42,20 @@ struct WelcomeView: View {
     }
 
     private var title: String {
-        if hasCaptured { return "It’s on your clipboard" }
+        if isDone { return "It’s on your clipboard" }
         if permission.isGranted { return "Try it on the text above" }
         return permission.needsRestart ? "One quick restart" : "Let Pluck see the screen"
     }
 
     private var detail: String {
-        if hasCaptured { return "Paste it anywhere. Pluck waits in the menu bar until you need it again." }
+        if isDone { return "Paste it anywhere. Pluck waits in the menu bar until you need it again." }
         if permission.isGranted { return "Press the shortcut, drag across the text and let go. It works on anything you can see: images, videos, menus, error messages." }
         if permission.needsRestart { return "Screen recording is allowed now. Pluck has to restart before macOS lets it through." }
         return "macOS asks this of every app that reads the screen. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
     }
 
     @ViewBuilder private var buttons: some View {
-        if hasCaptured {
+        if isDone {
             Button("Done") { close() }.keyboardShortcut(.defaultAction)
         } else if permission.isGranted {
             Button("Capture Text") { CaptureController.shared.begin() }.keyboardShortcut(.defaultAction)
