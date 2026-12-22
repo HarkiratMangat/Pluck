@@ -23,14 +23,31 @@ public struct Polish: Equatable, Sendable {
 
     public func apply(to text: String, isCode: Bool = false) -> String {
         guard !isIdle, !text.isEmpty else { return text }
-        return replacements.reduce(tidied(text, isCode)) { $1.find.isEmpty ? $0 : $0.replacingOccurrences(of: $1.find, with: $1.with, options: .literal) }
+        return replaced(tidied(text, isCode), upTo: 1_000_000)
+    }
+
+    /// Rules can feed each other and double the text every time. One that would take it past `limit` is left out.
+    private func replaced(_ text: String, upTo limit: Int) -> String {
+        replacements.reduce(text) { text, rule in
+            guard !rule.find.isEmpty else { return text }
+            let growth = rule.with.utf16.count - rule.find.utf16.count
+            if growth > 0 {
+                var matches = 0, from = text.startIndex
+                while let r = text.range(of: rule.find, options: .literal, range: from..<text.endIndex) {
+                    matches += 1
+                    from = r.upperBound
+                    if text.utf16.count + matches * growth > limit { return text }
+                }
+            }
+            return text.replacingOccurrences(of: rule.find, with: rule.with, options: .literal)
+        }
     }
 
     /// A cell is neither a sentence nor an item of a list.
     func apply(toCell text: String) -> String {
         var p = self
-        (p.capitalisesSentences, p.removesBullets) = (false, false)
-        return p.apply(to: text)
+        (p.capitalisesSentences, p.removesBullets, p.replacements) = (false, false, [])
+        return replaced(p.apply(to: text), upTo: 10_000)
     }
 
     private func tidied(_ text: String, _ isCode: Bool) -> String {

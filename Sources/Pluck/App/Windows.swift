@@ -82,6 +82,7 @@ final class SettingsTabs: NSTabViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tabStyle = .toolbar
+        NotificationCenter.default.addObserver(self, selector: #selector(keepAboveDock(_:)), name: NSWindow.didResizeNotification, object: nil)
         for pane in SettingsPane.allCases {
             let host: NSViewController
             switch pane {
@@ -99,6 +100,14 @@ final class SettingsTabs: NSTabViewController {
             item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
             addTabViewItem(item)
         }
+    }
+}
+
+extension SettingsTabs {
+    /// A taller tab grows downwards. On a small screen that would put its end under the Dock.
+    @objc fileprivate func keepAboveDock(_ note: Notification) {
+        guard let window = note.object as? NSWindow, window === view.window, let room = window.screen?.visibleFrame, window.frame.minY < room.minY else { return }
+        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: min(room.minY, room.maxY - window.frame.height)))
     }
 }
 

@@ -93,7 +93,7 @@ enum Rehearsal {
         case "import":
             do {
                 let c = try SettingsFile.read(Data(contentsOf: URL(fileURLWithPath: words[1])))
-                print("import:", (c.changes + c.lists).map(\.line))
+                print("import:", (c.changes + c.lists).map(\.line), c.rules)
                 if words.count > 2 { print("left:", SettingsFile.apply(c, addingToLists: words[2] == "add")) }
             } catch { print("import refused:", error.localizedDescription) }
         case "update":

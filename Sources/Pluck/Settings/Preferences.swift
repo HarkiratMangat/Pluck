@@ -39,10 +39,17 @@ extension Script {
 
 extension Polish.Replacement {
     static let most = 100
+    /// Nothing that can't be seen in the list: no line breaks, control characters or marks that turn text around.
+    static func isPlain(_ s: String) -> Bool {
+        s.count < 500 && !s.unicodeScalars.contains {
+            [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) || (0x202A...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value)
+        }
+    }
+
     /// From pairs of text, leaving out whatever is not one. Each thing to find counts once.
     static func list(_ raw: [Any]?) -> [Polish.Replacement] {
         var seen = Set<String>()
-        return (raw ?? []).compactMap { $0 as? [String] }.filter { $0.count == 2 && !$0[0].isEmpty && $0[0].count < 500 && $0[1].count < 500 && seen.insert($0[0]).inserted }
+        return (raw ?? []).compactMap { $0 as? [String] }.filter { $0.count == 2 && !$0[0].isEmpty && $0.allSatisfy(isPlain) && seen.insert($0[0]).inserted }
             .prefix(most).map { Polish.Replacement(find: $0[0], with: $0[1]) }
     }
 }

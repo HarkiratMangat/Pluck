@@ -10,7 +10,11 @@ enum SettingsFile {
 
     /// One difference between the file and this Mac, said in words, and how to make it.
     struct Change { var line: String, apply: () -> Void }
-    struct Contents { var changes: [Change] = [], lists: [Change] = [], added: [Change] = [], startsAtLogin: Bool?, area: CGRect? }
+    struct Contents {
+        var changes: [Change] = [], lists: [Change] = [], added: [Change] = [], startsAtLogin: Bool?, area: CGRect?
+        /// Every find and replace rule in the file, to be read before saying yes.
+        var rules: [String] = []
+    }
     enum Problem: LocalizedError {
         case unreadable, newer
         var errorDescription: String? { self == .newer ? "It was made by a newer version of Pluck. Update Pluck on this Mac first." : "It is damaged, or not a Pluck settings file. Nothing was changed." }
@@ -90,6 +94,7 @@ enum SettingsFile {
         if let v = (s["phraseRule"] as? String).flatMap(Exclusions.Rule.init), v != e.phraseRule { c.changes.append(Change(line: "Save text: \(v == .except ? "unless it contains a listed phrase" : "only if it contains a listed phrase")") { e.phraseRule = v }) }
         if let raw = s["replacements"] as? [Any], case let v = Polish.Replacement.list(raw), v != p.replacements {
             let old = p.replacements
+            c.rules = v.map { "\(ReplacementList.shown($0.find))  →  \($0.with.isEmpty ? "(nothing)" : ReplacementList.shown($0.with))" }
             c.lists.append(Change(line: v.isEmpty ? "No find and replace rules" : "\(count(v.count, "find and replace rule"))") { p.replacements = v })
             c.added.append(Change(line: "") { p.replacements = Polish.Replacement.list((old + v).map { [$0.find, $0.with] }) })
         }
@@ -158,6 +163,7 @@ enum SettingsFile {
         alert.messageText = lines.count == 1 ? "Change 1 setting?" : "Change \(lines.count) settings?"
         alert.informativeText = lines.prefix(shown).joined(separator: "\n") + (lines.count > shown ? "\nand \(lines.count - shown) more" : "")
         let hasLists = !contents.lists.isEmpty && (!Preferences.shared.replacements.isEmpty || Exclusions.Rule.allCases.contains { !(e.apps[$0] ?? []).isEmpty || !(e.phrases[$0] ?? []).isEmpty })
+        if !contents.rules.isEmpty { alert.accessoryView = ruleList(contents.rules) }
         if hasLists { alert.addButton(withTitle: "Change and Add to Lists"); alert.addButton(withTitle: "Change and Replace Lists") } else { alert.addButton(withTitle: "Change") }
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
@@ -165,6 +171,18 @@ enum SettingsFile {
         guard answer == .alertFirstButtonReturn || hasLists && answer == .alertSecondButtonReturn else { return }
         let left = apply(contents, addingToLists: hasLists && answer == .alertFirstButtonReturn)
         tell("Settings imported", left.isEmpty ? "Everything is in place." : left.joined(separator: "\n\n"))
+    }
+
+    /// These rewrite whatever is copied from then on, so all of them are shown.
+    private static func ruleList(_ rules: [String]) -> NSView {
+        let scroll = NSTextView.scrollableTextView(), text = scroll.documentView as! NSTextView
+        scroll.frame = NSRect(x: 0, y: 0, width: 300, height: min(160, 24 + rules.count * 17))
+        scroll.borderType = .bezelBorder
+        text.string = "Find and replace in everything you copy:\n" + rules.joined(separator: "\n")
+        text.isEditable = false
+        text.font = .systemFont(ofSize: 11)
+        text.textContainerInset = NSSize(width: 4, height: 4)
+        return scroll
     }
 
     private static func tell(_ title: String, _ detail: String) {

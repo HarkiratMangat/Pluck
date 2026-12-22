@@ -141,11 +141,11 @@ struct CleanUpPane: View {
     }
 }
 
-private struct ReplacementList: View {
+struct ReplacementList: View {
     @ObservedObject private var preferences = Preferences.shared
     @State private var find = ""
     @State private var with = ""
-    private var canAdd: Bool { !find.isEmpty && preferences.replacements.count < Polish.Replacement.most }
+    private var canAdd: Bool { !find.isEmpty && [find, with].allSatisfy(Polish.Replacement.isPlain) && preferences.replacements.count < Polish.Replacement.most }
 
     var body: some View {
         ForEach(preferences.replacements, id: \.find) { rule in
@@ -167,7 +167,7 @@ private struct ReplacementList: View {
     }
 
     /// Spaces at the ends count, so they can be seen.
-    private static func shown(_ s: String) -> String {
+    static func shown(_ s: String) -> String {
         let inner = s.trimmingCharacters(in: .whitespaces)
         guard inner.count < s.count else { return s }
         return s.prefix { $0.isWhitespace }.map { _ in "␣" }.joined() + inner + (inner.isEmpty ? "" : s.reversed().prefix { $0.isWhitespace }.map { _ in "␣" }.joined())
@@ -176,7 +176,7 @@ private struct ReplacementList: View {
     /// Finding the same thing again changes the rule that was there.
     private func add() {
         guard canAdd else { return }
-        let new = Polish.Replacement(find: String(find.prefix(499)), with: String(with.prefix(499)))
+        let new = Polish.Replacement(find: find, with: with)
         if let i = preferences.replacements.firstIndex(where: { $0.find == new.find }) { preferences.replacements[i] = new } else { preferences.replacements.append(new) }
         (find, with) = ("", "")
     }

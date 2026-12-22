@@ -327,7 +327,10 @@ enum Delivery {
             added = true
         }
         // Decided before anything is written, so clipboard managers never see the text without its marks.
-        let isPrivate = intent.isUnsaved || Exclusions.shared.reason(for: text, owners: owners) != nil
+        // Judged as it stood on the screen too: a replacement or a table's bars could hide what makes it private.
+        var untouched = options
+        (untouched.tables, untouched.polish) = (.text, Polish())
+        let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")

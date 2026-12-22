@@ -6,7 +6,9 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 - Copies tables as CSV, Markdown or tabs for a spreadsheet. Choose in Settings, Text. Empty cells keep their place, wrapped cells stay in one row, and the text around a table stays text.
 - Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
-- Both are part of exported settings.
+- Both are part of exported settings. Importing shows every rule before anything changes.
+- What history skips is judged by the text on the screen too, so clean-up can't hide a password or a blocked phrase.
+- On a small screen, a tall settings tab no longer ends under the Dock.
 
 ## 1.0.1
 

@@ -84,6 +84,10 @@ func check(_ engine: Engine) throws {
     tidy("a sentence after a loud heading", "HARBOUR NEWS FOR TODAY\nthe ferry is back. it leaves at nine.", "Harbour news for today\nThe ferry is back. It leaves at nine.") { $0.calmsCapitals = true; $0.capitalisesSentences = true }
     tidy("initials are not list marks", "J. Smith\na) one\nb. two\nI. Newton", "J. Smith\none\ntwo\nI. Newton") { $0.removesBullets = true }
     tidy("find and replace, in order and exact", "teh Teh colour (c)", "the Teh color ©") { $0.replacements = [.init(find: "teh", with: "the"), .init(find: "colour", with: "color"), .init(find: "(c)", with: "©")] }
+    let doubling = (0..<40).map { _ in Polish.Replacement(find: "a", with: "aa") }
+    var hungry = Polish()
+    hungry.replacements = doubling
+    expect("rules that feed each other stop growing", hungry.apply(to: "a").utf16.count <= 1_000_000)
     tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
     if failures > 0 { exit(1) }
