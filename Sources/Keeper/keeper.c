@@ -5,7 +5,7 @@
 // and the same files go into every release.
 //
 // It is an XPC service, so macOS itself tells it who is asking. It answers only a program that is signed with Pluck's
-// certificate, carries Pluck's name, and has the entitlement "app.pluck.history", which only hardened builds are given.
+// certificate, carries Pluck's name, and has PluckHistory in its sealed Info.plist, which only hardened builds are given.
 // The key travels in the reply and nowhere else. Checking the caller by its process number would not do: a program can ask
 // first and turn into Pluck afterwards.
 //

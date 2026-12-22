@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 id="$1.keeper"; out="$4/$id.xpc"
 rm -rf "$out"; mkdir -p "$out/Contents/MacOS"
 clang -Os -Wall -Werror -fno-objc-arc -arch arm64 -mmacosx-version-min=14.0 -DSERVICE="\"$1.history.key\"" \
-  -DCALLER="\"identifier \\\"$1\\\" and certificate leaf = H\\\"$2\\\" and entitlement[\\\"app.pluck.history\\\"] exists\"" \
+  -DCALLER="\"identifier \\\"$1\\\" and certificate leaf = H\\\"$2\\\" and info[PluckHistory] = \\\"1\\\"\"" \
   Sources/Keeper/keeper.c -framework Security -framework CoreFoundation -o "$out/Contents/MacOS/keeper"
 strip -x "$out/Contents/MacOS/keeper"
 cat > "$out/Contents/Info.plist" <<PLIST
@@ -19,7 +19,7 @@ cat > "$out/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>XPCService</key><dict><key>ServiceType</key><string>Application</string></dict>
+  <key>XPCService</key><dict><key>ServiceType</key><string>Application</string><key>JoinExistingSession</key><true/></dict>
 </dict></plist>
 PLIST
 codesign --force --options runtime --sign "$3" --identifier "$id" "$out" 2>/dev/null

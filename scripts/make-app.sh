@@ -58,6 +58,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <!-- Asked for by the history service. Never in a build that turns off any part of the hardened runtime. -->
+  <key>PluckHistory</key><string>1</string>
   <!-- Memory the models used goes straight back to the system when they close, about 100 MB. -->
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>LSMultipleInstancesProhibited</key><true/>
@@ -97,6 +99,6 @@ if [ "$identity" != "-" ]; then
 fi
 
 codesign --force --options runtime --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
-codesign --force --options runtime --entitlements Resources/Pluck.entitlements --sign "$identity" --identifier "$id" "$app" 2>/dev/null
+codesign --force --options runtime --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"
