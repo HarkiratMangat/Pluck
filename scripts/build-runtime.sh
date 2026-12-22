@@ -8,11 +8,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=1.32.0
+commit=fab30a46491a40f5e4c968b80e8a59acbbb91b53
 [ -f Vendor/onnxruntime/libonnxruntime.a ] && exit 0
 root=$PWD; work="$root/.build/runtime"
 mkdir -p "$work"
 [ -d "$work/source" ] || git clone -q --depth 1 --branch "v$version" https://github.com/microsoft/onnxruntime.git "$work/source"
-python3 -m venv "$work/venv" && "$work/venv/bin/pip" -q install flatbuffers numpy
+# A tag can be moved, a commit can't. It pins the checksums of everything the build downloads too (cmake/deps.txt).
+if [ "$(git -C "$work/source" rev-parse HEAD)" != "$commit" ] || [ -n "$(git -C "$work/source" status --porcelain)" ]; then
+  echo "The runtime's source is not the expected commit. Delete $work/source and try again." >&2; exit 1
+fi
+python3 -m venv "$work/venv" && "$work/venv/bin/pip" -q install --require-hashes --only-binary :all: -r scripts/runtime-requirements.txt
 export PATH="$work/venv/bin:$PATH"
 (cd "$work/source" && nice ./build.sh --config MinSizeRel --parallel "$(sysctl -n hw.perflevel0.physicalcpu)" --skip_tests --no_telemetry \
   --compile_no_warning_as_error --osx_arch arm64 --apple_deploy_target 14.0 --include_ops_by_config "$root/scripts/runtime-ops.config" \
