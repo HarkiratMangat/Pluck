@@ -100,10 +100,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if ScreenGrabber.isAllowed {
             add("Capture Text", #selector(capture), .capture)
             if preferences.historyLimit > 0 {
-                // Takes the place of the first row while Option is held.
-                let unsaved = NSMenuItem(title: "Capture Without Saving", action: #selector(captureUnsaved), keyEquivalent: menu.items.last!.keyEquivalent)
-                unsaved.keyEquivalentModifierMask = menu.items.last!.keyEquivalentModifierMask.union(.option)
-                unsaved.isAlternate = true
+                // Takes the place of the first row while Option is held. With Option in the shortcut already it can't, and gets a row.
+                let first = menu.items.last!, canSwap = !first.keyEquivalentModifierMask.contains(.option)
+                let unsaved = NSMenuItem(title: "Capture Without Saving", action: #selector(captureUnsaved), keyEquivalent: canSwap ? first.keyEquivalent : "")
+                if canSwap { unsaved.keyEquivalentModifierMask = first.keyEquivalentModifierMask.union(.option) }
+                unsaved.isAlternate = canSwap
                 unsaved.target = self
                 menu.addItem(unsaved)
             }

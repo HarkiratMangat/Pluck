@@ -39,12 +39,20 @@ public final class Engine {
 
     deinit { EmojiReader.shared.release() }
 
-    public func read(_ image: CGImage, language: Language = .automatic) throws -> Page {
+    /// `isCancelled` is asked before every line.
+    public func read(_ image: CGImage, language: Language = .automatic, isCancelled: @escaping () -> Bool = { false }) throws -> Page {
         // Text that touches the edge of a tight selection is easily missed, so give it a margin to stand on.
         guard var pixels = PixelImage(image)?.padded(by: Self.margin) else { return Page([]) }
+        recognizer.isCancelled = isCancelled
+        readers.values.forEach { $0.isCancelled = isCancelled }
+        defer {
+            recognizer.isCancelled = { false }
+            readers.values.forEach { $0.isCancelled = { false } }
+        }
         let t0 = CFAbsoluteTimeGetCurrent()
         let boxes = try detector.detect(pixels, scale: forcedScale ?? Self.detectionScale(pixels))
         let t1 = CFAbsoluteTimeGetCurrent()
+        if isCancelled() { throw CancellationError() }
         // Emoji are read by their picture and taken out, or the letters next to them suffer.
         let emoji = readsEmoji ? EmojiReader.shared.find(in: pixels, near: boxes) : []
         for e in emoji { pixels.erase(e.rect) }

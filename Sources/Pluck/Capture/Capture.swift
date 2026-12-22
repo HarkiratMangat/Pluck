@@ -118,6 +118,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         panels = []
         content = nil
         frozen = [:]
+        frozenWindows = nil
     }
 
     @objc private func screensChanged() { if isSelecting { cancel() } }
@@ -162,7 +163,10 @@ final class CaptureController: NSObject, OverlayDelegate {
         Trace.start()
         let final = resolved(modifiers)
         // Held still for long enough, the picture may no longer match a moving screen.
-        let work = early.flatMap { $0.rect == rect && $0.display == panel.displayID && $0.taken.timeIntervalSinceNow > -1.5 ? $0.work : nil } ?? read(rect, display: panel.displayID, scale: panel.backingScaleFactor)
+        let ready = early.flatMap { $0.rect == rect && $0.display == panel.displayID && $0.taken.timeIntervalSinceNow > -1.5 ? $0.work : nil }
+        // An outdated one would only stand in the way of the one that counts.
+        if ready == nil { early?.work.cancel() }
+        let work = ready ?? read(rect, display: panel.displayID, scale: panel.backingScaleFactor)
         early = nil
         Preferences.shared.lastArea = (panel.displayID, rect)
 
@@ -193,8 +197,10 @@ final class CaptureController: NSObject, OverlayDelegate {
             } else {
                 let found: SCShareableContent
                 if let content { found = try await content.value } else { found = try await ScreenGrabber.content() }
+                // Asked before and after, since a window can come or go around the moment of the picture.
+                let before = needsApps ? Exclusions.owners(of: rect, on: display) : []
                 image = try await ScreenGrabber.image(of: display, rect: rect, scale: scale, hiding: hidden, in: found)
-                owners = needsApps ? Exclusions.owners(of: rect, on: display) : []
+                owners = needsApps ? before.union(Exclusions.owners(of: rect, on: display)) : []
             }
             Trace.mark("picture taken")
             try Task.checkCancellation()
@@ -321,10 +327,11 @@ enum Delivery {
             added = true
         }
         // Decided before anything is written, so clipboard managers never see the text without its marks.
-        let isKept = preferences.historyLimit > 0 && !intent.isUnsaved && Exclusions.shared.reason(for: text, owners: owners) == nil
+        let isPrivate = intent.isUnsaved || Exclusions.shared.reason(for: text, owners: owners) != nil
+        let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-        if !isKept, preferences.historyLimit > 0, preferences.hidesUnsaved, !types.contains(concealed) { types.append(concealed) }
+        if isPrivate, preferences.hidesUnsaved, !types.contains(concealed) { types.append(concealed) }
         let item = NSPasteboardItem()
         for type in types { item.setData(Data(), forType: type) }
         item.setString(full, forType: .string)

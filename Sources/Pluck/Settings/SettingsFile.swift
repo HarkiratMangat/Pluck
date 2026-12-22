@@ -80,7 +80,10 @@ enum SettingsFile {
             if r.width > 2, r.height > 2, let screen = NSScreen.screens.first, CGRect(origin: .zero, size: screen.frame.size).contains(r) { c.area = r }
         }
 
-        func list(_ key: String) -> [String]? { (s[key] as? [String])?.filter { !$0.isEmpty && $0.count < 500 }.prefix(1000).map { $0 } }
+        func list(_ key: String) -> [String]? {
+            var seen = Set<String>()
+            return (s[key] as? [String])?.filter { !$0.isEmpty && $0.count < 500 && seen.insert($0).inserted }.prefix(1000).map { $0 }
+        }
         if let v = (s["appRule"] as? String).flatMap(Exclusions.Rule.init), v != e.appRule { c.changes.append(Change(line: "Save captures from: \(v == .except ? "every app except the listed ones" : "only the listed apps")") { e.appRule = v }) }
         if let v = (s["phraseRule"] as? String).flatMap(Exclusions.Rule.init), v != e.phraseRule { c.changes.append(Change(line: "Save text: \(v == .except ? "unless it contains a listed phrase" : "only if it contains a listed phrase")") { e.phraseRule = v }) }
         for r in Exclusions.Rule.allCases {

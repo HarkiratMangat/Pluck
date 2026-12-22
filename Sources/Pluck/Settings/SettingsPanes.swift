@@ -6,12 +6,18 @@ private let paneWidth: CGFloat = 520
 
 private struct Pane<Content: View>: View {
     @ViewBuilder var content: Content
+    /// What a window can be on this screen, less its title bar and tabs.
+    private var tallest: CGFloat { max(420, (NSScreen.main?.visibleFrame.height ?? 800) - 110) }
+    private var form: some View { Form { content }.formStyle(.grouped) }
+
     var body: some View {
-        Form { content }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(width: paneWidth)
-            .fixedSize(horizontal: false, vertical: true)
+        // As tall as it needs to be. Long lists of apps or phrases scroll instead of running off the screen.
+        ViewThatFits(in: .vertical) {
+            form.scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
+            form
+        }
+        .frame(width: paneWidth)
+        .frame(maxHeight: tallest)
     }
 }
 
@@ -91,7 +97,7 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "BIG NEWS FROM THE HARBOUR 🎉\nthe ferry is back. it leaves at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    private static let example = "HARBOUR NEWS FOR TODAY 🎉\nthe ferry is back. it leaves at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
 
     var body: some View {
         Pane {
@@ -111,7 +117,10 @@ struct CleanUpPane: View {
                     sheet("On screen", Self.example)
                     sheet("Copied", preferences.polish.apply(to: Self.example))
                 }
-            } footer: { Text("Code keeps its capitals and list marks. History saves the text as it was copied.") }
+            } footer: {
+                Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 

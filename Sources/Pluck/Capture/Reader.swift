@@ -41,10 +41,24 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
 
     func read(_ image: CGImage, model: Model, language: Language, codes: Bool) async throws -> Result {
         async let found = codes ? Self.codes(in: image) : []
-        let page = try await withCheckedThrowingContinuation { done in
-            queue.async { done.resume(with: Swift.Result { try self.load(model).read(image, language: language) }) }
-        }
+        let ticket = Ticket()
+        let page = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                queue.async { done.resume(with: Swift.Result {
+                    // Waiting in line behind another one, it may not be wanted any more.
+                    if ticket.isCancelled { throw CancellationError() }
+                    return try self.load(model).read(image, language: language, isCancelled: { ticket.isCancelled })
+                }) }
+            }
+        } onCancel: { ticket.cancel() }
         return Result(page: page, codes: await found)
+    }
+
+    private final class Ticket: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+        var isCancelled: Bool { lock.withLock { cancelled } }
+        func cancel() { lock.withLock { cancelled = true } }
     }
 
     private func load(_ model: Model) throws -> Engine {

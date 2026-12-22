@@ -85,6 +85,8 @@ final class Recognizer {
     private let characters: [String]
     private let lineHeight = 48
     private let workers: Int
+    /// Asked before every line.
+    var isCancelled: () -> Bool = { false }
     /// What the extra rows after the characters stand for: the scripts a line can be in, "standard" first.
     private let scripts: [String]
 
@@ -124,6 +126,7 @@ final class Recognizer {
                 let stop = mine >= jobs.count || failure != nil
                 lock.unlock()
                 if stop { return }
+                if isCancelled() { lock.withLock { failure = CancellationError() }; return }
                 let job = jobs[mine]
                 do {
                     let reading = try run(job.crop)

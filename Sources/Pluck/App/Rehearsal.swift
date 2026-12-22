@@ -113,6 +113,54 @@ enum Rehearsal {
         case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()
         case "settings": Windows.shared.showSettings(SettingsPane(rawValue: Int(words[1])!))
         case "close": NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
+        case "overlaytest": // the selection surface, never shown: do held keys count without having been let go first?
+            final class Listener: OverlayDelegate {
+                func overlay(_ v: OverlayView, didSelect r: CGRect, modifiers m: NSEvent.ModifierFlags) { print("selected \(r) shift \(m.contains(.shift)) option \(m.contains(.option))") }
+                func overlay(_ v: OverlayView, isResting r: CGRect) {}
+                func overlayDidCancel() { print("cancelled") }
+                func overlayHint(for m: NSEvent.ModifierFlags) -> String? { print("hint asked, shift \(m.contains(.shift))"); return nil }
+            }
+            let listener = Listener()
+            for flags in [NSEvent.ModifierFlags.shift, .option, []] {
+                let panel = OverlayPanel(screen: NSScreen.screens[0], frozen: nil)
+                panel.surface.delegate = listener
+                panel.surface.flagsChanged(with: NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!)
+                func mouse(_ t: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent { NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: panel.frame.height - y), modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
+                panel.surface.mouseDown(with: mouse(.leftMouseDown, 100, 100))
+                panel.surface.mouseDragged(with: mouse(.leftMouseDragged, 300, 160))
+                panel.surface.mouseUp(with: mouse(.leftMouseUp, 300, 160))
+            }
+        case "queue": // queue file: how long the last of five readings waits when the four before it are given up
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1])) else { return print("no image") }
+            let model = Preferences.shared.model
+            _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false)
+            func time(_ body: () async -> Void) async -> Int { let t = CFAbsoluteTimeGetCurrent(); await body(); return Int((CFAbsoluteTimeGetCurrent() - t) * 1000) }
+            let alone = await time { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false) }
+            for givesUp in [false, true] {
+                let four = (0..<4).map { _ in Task { try await Reader.shared.read(image, model: model, language: .automatic, codes: false) } }
+                try? await Task.sleep(for: .milliseconds(5))
+                if givesUp { four.forEach { $0.cancel() } }
+                let last = await time { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false) }
+                print("alone \(alone) ms, behind four \(givesUp ? "given up" : "still wanted") \(last) ms")
+            }
+        case "render": // render pane file [dark]: a settings tab as a picture, without a window on screen
+            let tabs = SettingsTabs(), pane = Int(words[1])!
+            _ = tabs.view
+            let host = tabs.tabViewItems[pane].viewController!
+            let size = host.view.fittingSize
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: words.count > 3 ? .darkAqua : .aqua)
+            host.view.removeFromSuperview()
+            window.contentView = host.view
+            window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(300))
+            host.view.layoutSubtreeIfNeeded()
+            if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) {
+                host.view.cacheDisplay(in: host.view.bounds, to: map)
+                try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
+            }
+            print("pane \(pane) \(Int(size.width)) x \(Int(size.height)), screen allows \(Int((NSScreen.main?.visibleFrame.height ?? 0)))")
         case "deactivate": NSApp.hide(nil)
         case "history": Windows.shared.showHistory()
         case "welcome": Windows.shared.showWelcome()
