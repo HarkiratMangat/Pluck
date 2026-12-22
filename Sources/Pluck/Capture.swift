@@ -1,0 +1,340 @@
+import AppKit
+import PluckCore
+import ScreenCaptureKit
+
+/// What this one capture should do differently from the settings.
+struct Intent: Equatable {
+    var joinsLines = false
+    var addsToClipboard = false
+}
+
+@MainActor
+final class CaptureController: NSObject, OverlayDelegate {
+    static let shared = CaptureController()
+    var needsPermission: () -> Void = {}
+
+    private var panels: [OverlayPanel] = []
+    private var fading: [InkPanel] = []
+    private var intent = Intent()
+    private var content: Task<SCShareableContent, Error>?
+    private var frozen: [CGDirectDisplayID: CGImage] = [:]
+    private var early: (rect: CGRect, display: CGDirectDisplayID, taken: Date, work: Task<Result, Error>)?
+    private var session = 0
+    private var isStarting = false
+    var isSelecting: Bool { !panels.isEmpty || isStarting }
+
+    override private init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(screensChanged), name: name, object: nil)
+        }
+    }
+
+    // MARK: Selecting
+
+    func begin(_ intent: Intent = Intent()) {
+        // The shortcut again means "never mind".
+        if isSelecting { return cancel() }
+        guard ScreenGrabber.isAllowed else { return needsPermission() }
+        self.intent = intent
+        session += 1
+        early = nil
+        frozen = [:]
+        Reader.shared.prepare(Preferences.shared.model)
+        ResultCard.shared.hide()
+
+        guard Preferences.shared.freezesScreen else { return present() }
+        isStarting = true
+        let current = session, hidden = leftovers
+        Task {
+            do {
+                let content = try await ScreenGrabber.content()
+                let screens = NSScreen.screens.map { ($0.displayID, $0.backingScaleFactor) }
+                let images = try await withThrowingTaskGroup(of: (CGDirectDisplayID, CGImage).self) { group in
+                    for (id, scale) in screens {
+                        group.addTask { (id, try await ScreenGrabber.image(of: id, rect: nil, scale: scale, hiding: hidden, in: content)) }
+                    }
+                    return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+                }
+                guard current == session, isStarting else { return }
+                isStarting = false
+                frozen = images
+                present()
+            } catch {
+                guard current == session else { return }
+                isStarting = false
+                fail(error, near: nil)
+            }
+        }
+    }
+
+    private func present() {
+        let pointer = NSEvent.mouseLocation
+        panels = NSScreen.screens.map { screen in
+            let panel = OverlayPanel(screen: screen, frozen: frozen[screen.displayID])
+            panel.surface.delegate = self
+            return panel
+        }
+        Background.allowCursor()
+        panels.forEach { $0.show() }
+        let under = panels.first { NSMouseInRect(pointer, $0.frame, false) } ?? panels.first
+        under?.makeKey()
+        under?.makeFirstResponder(under?.surface)
+        Ink.crosshair.set()
+        // Windows below may still be handing the pointer back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.panels.isEmpty == false { Ink.crosshair.set() } }
+        if frozen.isEmpty {
+            // Looked up now, while the area is being drawn, so that release only has to take the picture.
+            // One throwaway pixel wakes the system's capture service, which otherwise costs the first real picture 100 ms.
+            let id = under?.displayID ?? CGMainDisplayID()
+            content = Task {
+                let found = try await ScreenGrabber.content()
+                Task { _ = try? await ScreenGrabber.image(of: id, rect: CGRect(x: 0, y: 0, width: 1, height: 1), scale: 1, hiding: [], in: found) }
+                return found
+            }
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(lostKeyboard(_:)), name: NSWindow.didResignKeyNotification, object: nil)
+    }
+
+    func cancel() {
+        session += 1
+        isStarting = false
+        early?.work.cancel()
+        early = nil
+        dismissPanels(except: nil)
+        NSCursor.arrow.set()
+    }
+
+    /// `kept` loses only its catcher; its ink stays to show what was read.
+    private func dismissPanels(except kept: OverlayPanel?) {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        for panel in panels { if panel === kept { panel.orderOut(nil) } else { panel.hide() } }
+        panels = []
+        content = nil
+        frozen = [:]
+    }
+
+    @objc private func screensChanged() { if isSelecting { cancel() } }
+
+    @objc private func lostKeyboard(_ note: Notification) {
+        guard let panel = note.object as? OverlayPanel, panels.contains(panel) else { return }
+        // Moving between displays hands the keyboard from one overlay to the next. Anything else took it away.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !panels.isEmpty, !panels.contains(where: \.isKeyWindow) else { return }
+            cancel()
+        }
+    }
+
+    // MARK: OverlayDelegate
+
+    func overlayDidCancel() { cancel() }
+
+    func overlayHint(for modifiers: NSEvent.ModifierFlags) -> String? {
+        let result = resolved(modifiers)
+        guard result != intent else { return nil }
+        var parts: [String] = []
+        if result.joinsLines != intent.joinsLines { parts.append(result.joinsLines == Preferences.shared.keepLineBreaks ? "One paragraph" : "Keep line breaks") }
+        if result.addsToClipboard { parts.append("Add to clipboard") }
+        return parts.joined(separator: ", ")
+    }
+
+    private func resolved(_ modifiers: NSEvent.ModifierFlags) -> Intent {
+        var i = intent
+        if modifiers.contains(.option) { i.joinsLines.toggle() }
+        if modifiers.contains(.shift) { i.addsToClipboard = true }
+        return i
+    }
+
+    func overlay(_ view: OverlayView, isResting rect: CGRect) {
+        guard let panel = view.window as? OverlayPanel, early?.rect != rect else { return }
+        early?.work.cancel()
+        early = (rect, panel.displayID, .now, read(rect, display: panel.displayID, scale: panel.backingScaleFactor))
+    }
+
+    func overlay(_ view: OverlayView, didSelect rect: CGRect, modifiers: NSEvent.ModifierFlags) {
+        guard let panel = view.window as? OverlayPanel else { return cancel() }
+        Trace.start()
+        let final = resolved(modifiers)
+        // Held still for long enough, the picture may no longer match a moving screen.
+        let work = early.flatMap { $0.rect == rect && $0.display == panel.displayID && $0.taken.timeIntervalSinceNow > -1.5 ? $0.work : nil } ?? read(rect, display: panel.displayID, scale: panel.backingScaleFactor)
+        early = nil
+        Preferences.shared.lastArea = (panel.displayID, rect)
+
+        dismissPanels(except: panel)
+        NSCursor.arrow.set()
+        panel.inkPanel.ink.settle()
+        finish(work, rect: rect, ink: panel.inkPanel, intent: final)
+    }
+
+    // MARK: Reading
+
+    /// What an earlier capture may still have on screen.
+    private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID].compactMap { $0 }) }
+
+    private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat) -> Task<Result, Error> {
+        let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
+        let still = frozen[display], content = content
+        let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
+        return Task {
+            let image: CGImage
+            if let still {
+                let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
+                guard let crop = still.cropping(to: pixels) else { throw ScreenGrabber.GrabError.displayGone }
+                image = crop
+            } else {
+                let found: SCShareableContent
+                if let content { found = try await content.value } else { found = try await ScreenGrabber.content() }
+                image = try await ScreenGrabber.image(of: display, rect: rect, scale: scale, hiding: hidden, in: found)
+            }
+            Trace.mark("picture taken")
+            try Task.checkCancellation()
+            return try await Reader.shared.read(image, model: model, language: language, codes: codes)
+        }
+    }
+
+    private func finish(_ work: Task<Result, Error>, rect: CGRect, ink panel: InkPanel, intent: Intent) {
+        fading.append(panel)
+        let scale = panel.backingScaleFactor
+        let area = CGRect(x: panel.frame.minX + rect.minX, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+        let close = { [weak self] in
+            panel.orderOut(nil)
+            self?.fading.removeAll { $0 === panel }
+        }
+        let slow = Task {
+            try await Task.sleep(for: .milliseconds(450))
+            if !Task.isCancelled { ResultCard.shared.show(.working, near: area) }
+        }
+        Task {
+            defer { slow.cancel() }
+            do {
+                let result = try await work.value
+                Trace.mark("text read")
+                slow.cancel()
+                let boxes = (result.page.lines.map(\.bounds) + result.codes.map(\.bounds)).map {
+                    CGRect(x: rect.minX + $0.minX / scale, y: rect.minY + $0.minY / scale, width: $0.width / scale, height: $0.height / scale).intersection(rect)
+                }
+                let delivered = Delivery.deliver(result, intent: intent, near: area)
+                panel.ink.reveal(delivered ? boxes : [], then: close)
+            } catch {
+                slow.cancel()
+                close()
+                fail(error, near: area)
+            }
+        }
+    }
+
+    private func fail(_ error: Error, near area: CGRect?) {
+        if error is CancellationError { return }
+        guard ScreenGrabber.isAllowed, (error as? SCStreamError)?.code != .userDeclined else { return needsPermission() }
+        ResultCard.shared.show(.failure("The text could not be read", error.localizedDescription), near: area)
+    }
+
+    // MARK: Without drawing an area
+
+    func again() {
+        if isSelecting { return cancel() }
+        guard ScreenGrabber.isAllowed else { return needsPermission() }
+        guard let last = Preferences.shared.lastArea, let screen = NSScreen.with(last.display),
+              CGRect(origin: .zero, size: screen.frame.size).contains(last.rect) else { return begin() }
+        ResultCard.shared.hide()
+        let panel = InkPanel(screen: screen, frozen: nil)
+        let work = read(last.rect, display: last.display, scale: screen.backingScaleFactor)
+        panel.ink.outline(last.rect)
+        Task {
+            // Shown only once the picture is safely taken, since it is not on the list of windows to leave out.
+            _ = try? await work.value
+            panel.orderFrontRegardless()
+        }
+        finish(work, rect: last.rect, ink: panel, intent: Intent())
+    }
+
+    func read(_ image: CGImage) {
+        ResultCard.shared.show(.working, near: nil)
+        let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
+        Task {
+            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(), near: nil) }
+            catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
+        }
+    }
+
+    func readClipboardImage() {
+        let board = Place.clipboard
+        if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
+        for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
+        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first, then try again."), near: nil)
+    }
+
+    static var clipboardHasImage: Bool {
+        let board = Place.clipboard
+        return board.availableType(from: [.png, .tiff]) != nil
+            || board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: ["public.image"]])
+    }
+}
+
+/// An app that is not in front may not change the pointer unless it says so first. Pluck stays out of the way on purpose,
+/// so it has to ask. The call is private but old and harmless; if it ever disappears the ordinary arrow shows instead.
+enum Background {
+    private static var asked = false
+    static func allowCursor() {
+        guard !asked else { return }
+        asked = true
+        typealias Connection = @convention(c) () -> Int32
+        typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        guard let here = dlopen(nil, RTLD_LAZY), let connection = dlsym(here, "CGSMainConnectionID") ?? dlsym(here, "_CGSDefaultConnection"),
+              let property = dlsym(here, "CGSSetConnectionProperty") else { return }
+        let id = unsafeBitCast(connection, to: Connection.self)()
+        _ = unsafeBitCast(property, to: SetProperty.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+    }
+}
+
+extension Notification.Name { static let textDelivered = Notification.Name("PluckTextDelivered") }
+
+/// Puts the text where it is wanted and says so.
+@MainActor
+enum Delivery {
+    static func deliver(_ result: Result, intent: Intent, near area: CGRect?) -> Bool {
+        let preferences = Preferences.shared
+        var options = preferences.textOptions
+        if intent.joinsLines { options.keepLineBreaks.toggle() }
+        let text = result.text(options)
+        Trace.mark("laid out")
+        if let script = result.page.unreadable, result.codes.isEmpty {
+            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", "Nothing was copied. Settings lists the languages Pluck reads."), near: area)
+            return false
+        }
+        guard !text.isEmpty else {
+            ResultCard.shared.show(.nothing, near: area)
+            return false
+        }
+        let board = Place.clipboard
+        var full = text, added = false
+        if intent.addsToClipboard, let existing = board.string(forType: .string), !existing.isEmpty {
+            full = existing + preferences.joiner.string + text
+            added = true
+        }
+        board.clearContents()
+        board.setString(full, forType: .string)
+        Trace.mark("on the clipboard")
+        NotificationCenter.default.post(name: .textDelivered, object: nil)
+        let entry = History.shared.add(text)
+        if preferences.playsSound { Chime.play() }
+        if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added), near: area) } else { ResultCard.shared.hide() }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+        Trace.mark("shown")
+        return true
+    }
+}
+
+@MainActor
+enum Chime {
+    private static let sound: NSSound? = {
+        let s = NSSound(named: "Pop")
+        s?.volume = 0.35
+        return s
+    }()
+    static func warm() { _ = sound }
+    static func play() { sound?.stop(); sound?.play() }
+}

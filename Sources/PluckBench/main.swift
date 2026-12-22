@@ -1,0 +1,219 @@
+import AppKit
+import PluckCore
+
+func distance(_ a: String, _ b: String) -> Int {
+    let (a, b) = (Array(a), Array(b))
+    var row = Array(0...b.count)
+    for i in 1...max(a.count, 1) where !a.isEmpty {
+        var diagonal = row[0]; row[0] = i
+        for j in 1...max(b.count, 1) where !b.isEmpty {
+            let next = min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1))
+            diagonal = row[j]; row[j] = next
+        }
+    }
+    return row[b.count]
+}
+/// Pass or fail, for running after a change. Exits with 1 when anything is off.
+func check(_ engine: Engine) throws {
+    var failures = 0
+    func expect(_ name: String, _ ok: Bool, _ got: @autoclosure () -> String = "") {
+        print(ok ? "pass  \(name)" : "FAIL  \(name)\n\(got())")
+        if !ok { failures += 1 }
+    }
+    func text(_ image: CGImage, _ change: (inout TextOptions) -> Void = { _ in }) throws -> String {
+        var o = TextOptions(); change(&o)
+        return try engine.read(image).text(o)
+    }
+    var errors = 0, total = 0
+    for s in specimens() {
+        let truth = s.lines.joined(separator: "\n")
+        errors += distance(try text(s.render()).replacingOccurrences(of: "…", with: "..."), truth.replacingOccurrences(of: "…", with: "..."))
+        total += truth.count
+    }
+    let rate = Double(errors) / Double(total) * 100
+    expect(String(format: "specimens, %.2f%% wrong", rate), rate < 0.8)
+    let columns = try text(columnsScene()) { $0.keepLineBreaks = false }
+    expect("columns are read one after the other", columns.contains("the ferries stopped running before the end of November") && columns.contains("a man with a sledge went over twice a day"), columns)
+    let table = try text(tableScene()) { $0.tabsBetweenColumns = true }
+    expect("table cells are split by tabs", table.contains("Fountain pen\t1\t$48.50"), table)
+    let tilted = try text(scene(420, 120, [("Slide text at a slight tilt", 30, 80, 20, 8)]))
+    expect("tilted text", tilted == "Slide text at a slight tilt", tilted)
+    let sideways = try text(scene(120, 300, [("Vertical axis label", 70, 280, 16, 90)]))
+    expect("sideways text", sideways == "Vertical axis label", sideways)
+    let chinese = try text(scene(420, 60, [("你好，世界", 20, 40, 18, 0)]))
+    expect("a short line of Chinese is kept", chinese.contains("你好") && chinese.contains("世界"), chinese)
+    let one = try text(scene(420, 60, [("7", 20, 40, 14, 0)]))
+    expect("a single character", one == "7", one)
+    let blank = try text(scene(300, 200, []))
+    expect("nothing on an empty area", blank.isEmpty, blank)
+    _ = try text(scene(12, 8, []))
+    expect("a tiny area does no harm", true)
+    for (name, line) in [("keyboard symbols", "Force Quit ⌥⌘⎋"), ("a caret is not Control", "x^2 + y^2"), ("Vietnamese", "Hôm nay trời đẹp quá"), ("Korean, found by itself", "오늘 회의는 오후 세 시"),
+                         ("Russian, found by itself", "Встреча перенесена на четверг"), ("Greek, found by itself", "Παρακαλώ κλείστε την πόρτα"), ("Arabic, in spoken order", "يرجى إغلاق الباب"),
+                         ("Hindi, found by itself", "कृपया दरवाज़ा बंद करें"), ("Thai, found by itself", "กรุณาปิดประตู"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
+        let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
+        expect(name, distance(got, line) <= line.count / 9, got)  // One slip in a sentence is not a broken language.
+    }
+    let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
+    let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
+    expect("a picture made of dots", dots == art, dots)
+    if failures > 0 { exit(1) }
+}
+/// What is left once the models are let go, which is what a menu bar app costs all day.
+func memory(_ directory: URL) throws {
+    func footprint() -> Int {
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+        return Int(info.phys_footprint / 1_048_576)
+    }
+    print("before \(footprint()) MB")
+    for round in 1...3 {
+        try autoreleasepool {
+            let engine = try Engine(directory: directory)
+            print("round \(round): loaded \(footprint()) MB")
+            _ = try engine.read(specimens()[0].render())
+            print("  after reading \(footprint()) MB")
+        }
+        print("  let go \(footprint()) MB")
+        malloc_zone_pressure_relief(nil, 0)
+        print("  swept \(footprint()) MB")
+    }
+}
+/// Draws lines of text the way macOS does, in many fonts, sizes and colours, finds them again and writes the cut-out
+/// lines for training. Input: [["kind", "text"], ...]. Output: out.bin with the pixels and out.json with what they say.
+func makeCrops(_ directory: URL, _ input: URL, _ out: String) throws {
+    var random = SystemRandomNumberGenerator()
+    let list = try JSONSerialization.jsonObject(with: Data(contentsOf: input)) as! [[String]]
+    let engine = try Engine(directory: directory)
+    let families = ["Helvetica Neue", "Helvetica", "Arial", "Georgia", "Times New Roman", "Menlo", "Monaco", "Courier New", "Verdana", "Lucida Grande", "Avenir Next", "Tahoma", "Trebuchet MS", "Palatino"]
+    func grey(_ a: CGFloat, _ b: CGFloat) -> NSColor { NSColor(white: .random(in: a...b, using: &random), alpha: 1) }
+    func colour(_ a: CGFloat, _ b: CGFloat) -> NSColor { NSColor(srgbRed: .random(in: a...b), green: .random(in: a...b), blue: .random(in: a...b), alpha: 1) }
+    FileManager.default.createFile(atPath: out + ".bin", contents: nil)
+    let file = FileHandle(forWritingAtPath: out + ".bin")!
+    var index: [[Any]] = [], offset = 0, i = 0
+    while i < list.count {
+        try autoreleasepool {
+            let lines = Array(list[i..<min(i + 5, list.count)])
+            i += 5
+            let scale: CGFloat = Int.random(in: 0..<5) == 0 ? 1 : 2, size = CGFloat.random(in: scale == 1 ? 12...22 : 9...24)
+            let font: NSFont = switch Int.random(in: 0..<10) {
+            case 0..<5: .systemFont(ofSize: size, weight: [.regular, .regular, .medium, .semibold, .bold].randomElement()!)
+            case 5: .monospacedSystemFont(ofSize: size, weight: .regular)
+            default: NSFont(name: families.randomElement()!, size: size) ?? .systemFont(ofSize: size)
+            }
+            let (ink, paper): (NSColor, NSColor) = switch Int.random(in: 0..<8) {
+            case 0..<3: (grey(0, 0.35), grey(0.94, 1))
+            case 3..<5: (grey(0.75, 1), grey(0.08, 0.2))
+            case 5: (grey(0.5, 0.62), .white)
+            case 6: (colour(0, 0.45), colour(0.88, 1))
+            default: (colour(0.88, 1), colour(0, 0.4))
+            }
+            let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink]
+            let step = ceil(size * .random(in: 1.7...2.2)), widths = lines.map { ($0[1] as NSString).size(withAttributes: a).width }
+            let w = widths.max()! + 40, h = step * CGFloat(lines.count) + 24
+            let picture = draw(w, h, scale, paper) {
+                for (k, l) in lines.enumerated() { (l[1] as NSString).draw(at: NSPoint(x: 20, y: h - 12 - step * CGFloat(k + 1) + (step - size * 1.2) / 2), withAttributes: a) }
+            }
+            let found = try engine.crops(picture)
+            for (k, l) in lines.enumerated() {
+                let band = (12 + step * CGFloat(k)) * scale...(12 + step * CGFloat(k + 1)) * scale
+                let mine = found.filter { band.contains($0.bounds.midY) }
+                guard mine.count == 1, mine[0].bounds.width > widths[k] * scale * 0.93, mine[0].bounds.width < widths[k] * scale * 1.12 + 40 else { continue }
+                try file.write(contentsOf: Data(mine[0].bytes))
+                index.append([l[0], l[1], offset, mine[0].width])
+                offset += mine[0].bytes.count
+            }
+        }
+    }
+    try file.close()
+    try JSONSerialization.data(withJSONObject: index).write(to: URL(fileURLWithPath: out + ".json"))
+    print("\(index.count) of \(list.count) lines")
+}
+
+/// Reads every picture named in a truth file and writes what was read, with times, for comparing models.
+func readSet(_ directory: URL, _ truth: URL, _ out: URL) throws {
+    func cpu() -> Double {
+        var u = rusage(); getrusage(RUSAGE_SELF, &u)
+        return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+    }
+    func image(_ name: String) -> CGImage {
+        NSBitmapImageRep(data: try! Data(contentsOf: truth.deletingLastPathComponent().appendingPathComponent("set/" + name)))!.cgImage!
+    }
+    let t0 = CFAbsoluteTimeGetCurrent()
+    let engine = try Engine(directory: directory)
+    let load = CFAbsoluteTimeGetCurrent() - t0
+    let list = try JSONSerialization.jsonObject(with: Data(contentsOf: truth)) as! [[String: String]]
+    _ = try engine.read(image(list[0]["file"]!))
+    var results: [[String: Any]] = []
+    let c0 = cpu()
+    for item in list {
+        try autoreleasepool {
+            let picture = image(item["file"]!), t = CFAbsoluteTimeGetCurrent()
+            let page = try engine.read(picture)
+            results.append(["file": item["file"]!, "ms": (CFAbsoluteTimeGetCurrent() - t) * 1000, "text": page.text(), "conf": page.lines.map { Double($0.confidence) }])
+        }
+    }
+    let report: [String: Any] = ["load_ms": load * 1000, "cpu_ms": (cpu() - c0) * 1000 / Double(list.count), "results": results]
+    try JSONSerialization.data(withJSONObject: report).write(to: out)
+}
+func run() throws {
+    setbuf(stdout, nil)
+    let args = CommandLine.arguments
+    if let i = args.firstIndex(of: "--crops") { return try makeCrops(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), args[i + 2]) }
+    if let i = args.firstIndex(of: "--set") { return try readSet(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2])) }
+    if args.contains("--memory") { return try memory(URL(fileURLWithPath: args[1])) }
+    let t0 = CFAbsoluteTimeGetCurrent()
+    let engine = try Engine(directory: URL(fileURLWithPath: args[1]))
+    print(String(format: "load %.0f ms", (CFAbsoluteTimeGetCurrent() - t0) * 1000))
+    if args.contains("--check") { return try check(engine) }
+    if args.contains("--scenes") {
+        let joined: TextOptions = { var o = TextOptions(); o.keepLineBreaks = false; return o }()
+        let tabs: TextOptions = { var o = TextOptions(); o.tabsBetweenColumns = true; return o }()
+        func show(_ name: String, _ image: CGImage, _ o: TextOptions = TextOptions(), quiet: Bool = false) throws {
+            let p = try engine.read(image)
+            print("## \(name)  \(image.width)x\(image.height) det \(Int(engine.timing.detect * 1000)) rec \(Int(engine.timing.read * 1000)) ms, \(p.lines.count) lines")
+            if !quiet { print(p.text(o)) }
+        }
+        if !args.contains("--page") {
+        try show("columns", columnsScene())
+        try show("columns joined", columnsScene(), joined)
+        try show("table", tableScene(), tabs)
+        try show("tilted 8", scene(420, 120, [("Slide text at a slight tilt", 30, 80, 20, 8)]))
+        try show("sideways", scene(120, 300, [("Vertical axis label", 70, 280, 16, 90), ]))
+        try show("cjk", scene(420, 130, [("今日は天気がいいですね。", 20, 40, 18, 0), ("你好，世界！中文 English 混合", 20, 70, 16, 0), ("안녕하세요 Ünïcödé café", 20, 100, 16, 0)]))
+        try show("symbols", scene(420, 130, [("⌘C  ⇧⌘2  ⌥→  50 °C  ±0.5  © 2026", 20, 40, 14, 0), ("7", 20, 70, 14, 0), ("l1I|  O0o  rn m  5S 8B", 20, 100, 14, 0)]))
+        try show("blank", scene(300, 200, []))
+        try show("tiny", scene(12, 8, [("a", 1, 7, 8, 0)]))
+        }
+        if args.contains("--page") {
+            for _ in 0..<3 { try show("one line", Specimen(name: "", lines: [prose[1]], font: .systemFont(ofSize: 13)).render(), quiet: true) }
+            try show("page of 40", pageImage(40), quiet: true)
+            try show("full screen", fullScreen(), quiet: true)
+        }
+        return
+    }
+    let verbose = args.contains("-v")
+    for scale in args.contains("--scales") ? [1, 0.75, 0.5] as [Float] : [1] {
+        engine.forcedScale = scale
+        var errors = 0, spaces = 0, total = 0
+        print("detection scale \(scale)")
+        for s in specimens() {
+            let image = s.render()
+            let first = CFAbsoluteTimeGetCurrent()
+            var page = try engine.read(image)
+            let cold = CFAbsoluteTimeGetCurrent() - first
+            page = try engine.read(image)
+            let lines = page.lines
+        let truth = s.lines.joined(separator: "\n").replacingOccurrences(of: "…", with: "...")
+            let got = page.text().replacingOccurrences(of: "…", with: "...")
+            let e = distance(got, truth)
+            let n = distance(got.replacingOccurrences(of: " ", with: ""), truth.replacingOccurrences(of: " ", with: ""))
+            errors += n; spaces += e; total += truth.count
+            print(String(format: "%-22@ first %4.0f  det %4.0f rec %4.0f ms  %2d lines  err %3d (%d without spaces) conf %.2f", s.name as NSString, cold * 1000,
+                         engine.timing.detect * 1000, engine.timing.read * 1000, lines.count, e, n, lines.map(\.confidence).min() ?? 0))
+            if verbose, e > 0 { for (g, t) in zip(got.split(separator: "\n"), truth.split(separator: "\n")) where g != t { print("   got  \(g)\n   want \(t)") } }
+        }
+        print(String(format: "CER %.2f%%  without spaces %.2f%%", 100 * Double(spaces) / Double(total), 100 * Double(errors) / Double(total)))
+    }
+}
+try run()

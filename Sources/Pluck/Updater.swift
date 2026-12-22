@@ -1,0 +1,249 @@
+import AppKit
+import CryptoKit
+import SwiftUI
+
+/// The only code in Pluck that goes online, and it runs only when someone presses Check for Updates.
+/// It asks GitHub for the newest release, and sends nothing about the person, the Mac or how Pluck is used.
+@MainActor
+final class Updater: ObservableObject {
+    static let shared = Updater()
+    static let home = URL(string: "https://github.com/HarkiratMangat/Pluck")!
+
+    struct Release: Equatable { var version: String, page: URL, archive: URL, size: Int, sha256: String? }
+    enum State: Equatable {
+        case idle, checking, current, available(Release), downloading(Release, Double), installing(Release), failed(String)
+    }
+    @Published private(set) var state = State.idle
+    private var work: Task<Void, Never>?
+
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+
+    private static var feed: URL {
+        #if DEBUG
+        if let test = ProcessInfo.processInfo.environment["PLUCK_FEED"], let url = URL(string: test) { return url }
+        #endif
+        return URL(string: "https://api.github.com/repos/HarkiratMangat/Pluck/releases/latest")!
+    }
+
+    /// Nothing is kept between requests: no cookies, no cache, no identifiers.
+    private static func session(_ delegate: URLSessionDelegate? = nil) -> URLSession {
+        let c = URLSessionConfiguration.ephemeral
+        c.httpAdditionalHeaders = ["User-Agent": "Pluck", "Accept": "application/vnd.github+json", "Accept-Language": "en"]
+        c.httpCookieAcceptPolicy = .never
+        c.timeoutIntervalForRequest = 20
+        return URLSession(configuration: c, delegate: delegate, delegateQueue: nil)
+    }
+
+    // MARK: Check
+
+    func check() {
+        switch state { case .checking, .downloading, .installing: return; default: break }
+        state = .checking
+        work = Task {
+            do {
+                let release = try await Self.latest()
+                guard !Task.isCancelled else { return }
+                if let release, Self.isNewer(release.version, than: Self.version) { state = .available(release) } else { state = .current }
+            } catch { fail(error) }
+        }
+    }
+
+    func cancel() {
+        work?.cancel()
+        state = .idle
+    }
+
+    private static func latest() async throws -> Release? {
+        struct Reply: Decodable {
+            struct Asset: Decodable { var name: String, size: Int, digest: String?, browser_download_url: URL }
+            var tag_name: String, html_url: URL, assets: [Asset]
+        }
+        let (data, response) = try await session().data(from: feed)
+        switch (response as? HTTPURLResponse)?.statusCode ?? 200 {
+        case 200: break
+        case 404: return nil  // Nothing published yet.
+        case 403, 429: throw Problem("GitHub is busy. Try again in a few minutes.")
+        default: throw Problem("GitHub did not answer as expected. Try again later.")
+        }
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        guard let asset = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
+        let digest = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
+        return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url,
+                       archive: asset.browser_download_url, size: asset.size, sha256: digest)
+    }
+
+    nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
+        a.compare(b, options: .numeric) == .orderedDescending
+    }
+
+    // MARK: Install
+
+    func install(_ release: Release) {
+        guard case .available = state else { return }
+        state = .downloading(release, 0)
+        work = Task {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            do {
+                let home = try Self.replaceableHome()
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let archive = folder.appendingPathComponent("Pluck.zip")
+                try await download(release, to: archive)
+                try Task.checkCancellation()
+                state = .installing(release)
+                try await Task.detached(priority: .userInitiated) { try Self.replace(home, from: archive, release) }.value
+                Self.relaunch(home)
+            } catch { fail(error) }
+        }
+    }
+
+    private func download(_ release: Release, to file: URL) async throws {
+        let progress = Progress { [weak self] fraction in
+            Task { @MainActor in
+                guard let self, case .downloading(let r, _) = self.state else { return }
+                self.state = .downloading(r, fraction)
+            }
+        }
+        progress.expected = Int64(release.size)
+        let session = Self.session(progress)
+        defer { session.finishTasksAndInvalidate() }
+        let temporary: URL = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                progress.done = done
+                progress.keep = file
+                session.downloadTask(with: release.archive).resume()
+            }
+        } onCancel: { session.invalidateAndCancel() }
+        guard temporary == file else { throw Problem("The download could not be saved.") }
+    }
+
+    private final class Progress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+        var done: CheckedContinuation<URL, Error>?
+        var keep: URL!
+        var expected: Int64 = 0
+        private var status = 0
+        private let report: @Sendable (Double) -> Void
+        init(_ report: @escaping @Sendable (Double) -> Void) { self.report = report }
+
+        func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite all: Int64) {
+            report(min(1, Double(n) / Double(max(all > 0 ? all : expected, 1))))
+        }
+        func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo url: URL) {
+            status = (t.response as? HTTPURLResponse)?.statusCode ?? 200
+            if status < 400 { try? FileManager.default.moveItem(at: url, to: keep) }
+        }
+        func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let error { done?.resume(throwing: error) }
+            else if status >= 400 { done?.resume(throwing: Problem("The download is not available right now. Try again later.")) }
+            else { done?.resume(returning: keep) }
+            done = nil
+        }
+    }
+
+    /// Where Pluck lives, if it can be replaced there.
+    private static func replaceableHome() throws -> URL {
+        let home = Bundle.main.bundleURL
+        if home.path.contains("/AppTranslocation/") { throw Problem("Move Pluck to the Applications folder first, then open it from there.") }
+        guard FileManager.default.isWritableFile(atPath: home.deletingLastPathComponent().path) else {
+            throw Problem("You don’t have permission to replace Pluck here. Download the update from its page instead.")
+        }
+        return home
+    }
+
+    nonisolated private static func replace(_ home: URL, from archive: URL, _ release: Release) throws {
+        if let expected = release.sha256 {
+            let actual = SHA256.hash(data: try Data(contentsOf: archive, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
+            guard actual == expected.lowercased() else { throw Problem("The download was damaged. Try again.") }
+        }
+        let folder = archive.deletingLastPathComponent().appendingPathComponent("new")
+        let unpack = Process()
+        unpack.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        unpack.arguments = ["-x", "-k", archive.path, folder.path]
+        try unpack.run()
+        unpack.waitUntilExit()
+        let fresh = folder.appendingPathComponent("Pluck.app")
+        guard unpack.terminationStatus == 0, let info = NSDictionary(contentsOf: fresh.appendingPathComponent("Contents/Info.plist")) else {
+            throw Problem("The download could not be opened. Try again.")
+        }
+        try checkSignature(fresh)
+        guard let version = info["CFBundleShortVersionString"] as? String, isNewer(version, than: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0") else {
+            throw Problem("The download is not a newer version of Pluck.")
+        }
+        do { _ = try FileManager.default.replaceItemAt(home, withItemAt: fresh, backupItemName: "Pluck (old).app") } catch {
+            throw Problem("macOS did not allow Pluck to replace itself. Download the update from its page instead.")
+        }
+    }
+
+    /// The new app has to be signed with the same certificate as this one, whoever served it.
+    nonisolated private static func checkSignature(_ app: URL) throws {
+        let refused = Problem("The update is not signed by Pluck’s maker, so it was not installed.")
+        var me: SecCode?, mine: SecStaticCode?, requirement: SecRequirement?, theirs: SecStaticCode?
+        guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
+              SecCodeCopyStaticCode(me, [], &mine) == errSecSuccess, let mine,
+              SecCodeCopyDesignatedRequirement(mine, [], &requirement) == errSecSuccess, let requirement,
+              SecStaticCodeCreateWithPath(app as CFURL, [], &theirs) == errSecSuccess, let theirs else { throw refused }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
+        guard SecStaticCodeCheckValidity(theirs, flags, requirement) == errSecSuccess else { throw refused }
+    }
+
+    private static func relaunch(_ home: URL) {
+        let wait = Process()
+        wait.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Paths go in as arguments, never as part of the script.
+        wait.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\" --args --updated", "sh", String(getpid()), home.path]
+        try? wait.run()
+        NSApp.terminate(nil)
+    }
+
+    private struct Problem: LocalizedError {
+        var errorDescription: String?
+        init(_ text: String) { errorDescription = text }
+    }
+
+    private func fail(_ error: Error) {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { state = .idle; return }
+        let offline: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut]
+        if let e = error as? URLError { state = .failed(offline.contains(e.code) ? "GitHub can’t be reached. Check your connection." : "The update check failed. Try again later.") }
+        else if error is DecodingError { state = .failed("GitHub did not answer as expected. Try again later.") }
+        else { state = .failed(error.localizedDescription) }
+    }
+}
+
+/// One row that says where things stand and offers the next step.
+struct UpdateRow: View {
+    @ObservedObject private var updater = Updater.shared
+
+    var body: some View {
+        VStack(spacing: 8) {
+            switch updater.state {
+            case .idle:
+                Button("Check for Updates") { updater.check() }
+            case .checking:
+                Button("Checking…") {}.disabled(true)
+            case .current:
+                Button("Check Again") { updater.check() }
+                note("Pluck is up to date.")
+            case .available(let release):
+                Button("Update to \(release.version)") { updater.install(release) }.buttonStyle(.borderedProminent)
+                HStack(spacing: 4) {
+                    note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
+                    Link("What’s new", destination: release.page).font(.callout)
+                }
+            case .downloading(_, let fraction):
+                Button("Cancel") { updater.cancel() }
+                ProgressView(value: fraction).frame(width: 180).accessibilityLabel("Downloading the update")
+            case .installing:
+                Button("Installing…") {}.disabled(true)
+            case .failed(let reason):
+                Button("Try Again") { updater.check() }
+                note(reason)
+                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout)
+            }
+        }
+        .frame(minHeight: 52, alignment: .top)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+    }
+}

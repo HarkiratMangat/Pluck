@@ -1,0 +1,82 @@
+#!/bin/bash
+# Builds Pluck.app into dist/. Usage: scripts/make-app.sh
+#   SIGN_IDENTITY="name"  sign with a certificate from your keychain, so macOS keeps the screen recording
+#                         permission when you rebuild. Without it the app is signed ad hoc.
+#   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scripts/fetch-runtime.sh
+version="${VERSION:-1.0.0}"
+if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
+  sdk=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.[0-9]*.sdk 2>/dev/null | sort -V | tail -1)
+  [ -n "$sdk" ] && export SDKROOT="$sdk"
+fi
+
+if [ -n "${REHEARSAL:-}" ]; then
+  swift build --product Pluck -Xswiftc -O 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'error' | cut -c1-260 || true
+  binary="$(swift build --show-bin-path 2>/dev/null)/Pluck"; app=.build/rehearsal/Pluck.app; id=app.pluck.rehearsal
+else
+  scripts/build.sh Pluck
+  binary="$(swift build -c release --show-bin-path 2>/dev/null)/Pluck"; app=dist/Pluck.app; id=app.pluck.mac
+fi
+
+if [ ! -f Resources/AppIcon.icns ] || [ scripts/icon.swift -nt Resources/AppIcon.icns ]; then
+  set_dir=$(mktemp -d)/AppIcon.iconset
+  swift scripts/icon.swift "$set_dir"
+  iconutil -c icns "$set_dir" -o Resources/AppIcon.icns
+  rm -rf "$(dirname "$set_dir")"
+fi
+
+rm -rf "$app"
+mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources/Models}
+cp "$binary" "$app/Contents/MacOS/Pluck"
+cp Vendor/onnxruntime/lib/libonnxruntime.1.dylib "$app/Contents/Frameworks/"
+cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
+{
+  echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
+  echo "Source code: https://github.com/HarkiratMangat/Pluck"
+  echo; cat LICENSE; echo
+  echo "PP-OCRv6 and PP-OCRv5 models, copyright PaddlePaddle Authors, Apache License 2.0. Modified for Pluck: the graphs were"
+  echo "rewritten, the weights are stored in 16 bits, and the last layer of the PP-OCRv6 readers was taught new letters and symbols."
+  echo; cat Models/LICENSE
+  echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
+  echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
+} > "$app/Contents/Resources/Licenses.txt"
+
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>$id</string>
+  <key>CFBundleName</key><string>Pluck</string>
+  <key>CFBundleDisplayName</key><string>Pluck</string>
+  <key>CFBundleExecutable</key><string>Pluck</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <!-- Memory the models used goes straight back to the system when they close, about 100 MB. -->
+  <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSScreenCaptureUsageDescription</key><string>Pluck reads the text in the area you select.</string>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>Image</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>None</string>
+    <key>LSItemContentTypes</key><array><string>public.image</string></array>
+  </dict></array>
+</dict></plist>
+PLIST
+
+strip -x "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null || true
+[ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
+identity="${SIGN_IDENTITY:--}"
+codesign --force --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
+codesign --force --sign "$identity" --identifier "$id" "$app" 2>/dev/null
+codesign --verify --strict "$app"
+echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

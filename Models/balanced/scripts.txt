@@ -1,0 +1,14 @@
+standard
+arabic
+bengali
+cyrillic
+devanagari
+georgian
+greek
+gujarati
+gurmukhi
+hebrew
+korean
+tamil
+telugu
+thai

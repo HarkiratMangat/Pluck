@@ -1,0 +1,114 @@
+import AppKit
+import PluckCore
+
+enum Model: String, CaseIterable, Identifiable {
+    case balanced, fast
+    var id: String { rawValue }
+}
+
+extension Language {
+    var stored: String {
+        switch self { case .automatic: "automatic"; case .standard: "standard"; case .script(let s): s.rawValue }
+    }
+    init(stored: String) { self = stored == "standard" ? .standard : Script(rawValue: stored).map(Language.script) ?? .automatic }
+}
+
+extension Script {
+    var title: String {
+        switch self {
+        case .korean: "Korean"
+        case .cyrillic: "Russian, Ukrainian and other Cyrillic"
+        case .greek: "Greek"
+        case .arabic: "Arabic, Persian and Urdu"
+        case .devanagari: "Hindi, Marathi and Nepali"
+        case .thai: "Thai"
+        case .tamil: "Tamil"
+        case .telugu: "Telugu"
+        }
+    }
+}
+
+enum Joiner: String, CaseIterable, Identifiable {
+    case newLine, blankLine, space
+    var id: String { rawValue }
+    var string: String { ["newLine": "\n", "blankLine": "\n\n", "space": " "][rawValue]! }
+}
+
+final class Preferences: ObservableObject {
+    static let shared = Preferences()
+    private let store = Place.defaults
+
+    @Published var keepLineBreaks: Bool { didSet { store.set(keepLineBreaks, forKey: "keepLineBreaks") } }
+    @Published var keepIndentation: Bool { didSet { store.set(keepIndentation, forKey: "keepIndentation") } }
+    @Published var tabsBetweenColumns: Bool { didSet { store.set(tabsBetweenColumns, forKey: "tabsBetweenColumns") } }
+    @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
+    @Published var joiner: Joiner { didSet { store.set(joiner.rawValue, forKey: "joiner") } }
+    @Published var model: Model { didSet { store.set(model.rawValue, forKey: "model") } }
+
+    @Published var language: Language { didSet { store.set(language.stored, forKey: "language") } }
+
+    @Published var showsResult: Bool { didSet { store.set(showsResult, forKey: "showsResult") } }
+    @Published var playsSound: Bool { didSet { store.set(playsSound, forKey: "playsSound") } }
+    @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
+    @Published var showsMenuIcon: Bool { didSet { store.set(showsMenuIcon, forKey: "showsMenuIcon") } }
+    @Published var historyLimit: Int { didSet { store.set(historyLimit, forKey: "historyLimit") } }
+
+    @Published var shortcuts: [Action: Shortcut] {
+        didSet {
+            let raw = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, shortcuts[$0]?.stored ?? "") })
+            store.set(raw, forKey: "shortcuts")
+        }
+    }
+
+    var hasWelcomed: Bool {
+        get { store.bool(forKey: "hasWelcomed") }
+        set { store.set(newValue, forKey: "hasWelcomed") }
+    }
+
+    /// The last captured area, in points from the top left of its display.
+    var lastArea: (display: CGDirectDisplayID, rect: CGRect)? {
+        get {
+            guard let a = store.array(forKey: "lastArea") as? [Double], a.count == 5 else { return nil }
+            return (CGDirectDisplayID(a[0]), CGRect(x: a[1], y: a[2], width: a[3], height: a[4]))
+        }
+        set {
+            guard let v = newValue else { return store.removeObject(forKey: "lastArea") }
+            store.set([Double(v.display), v.rect.minX, v.rect.minY, v.rect.width, v.rect.height], forKey: "lastArea")
+        }
+    }
+
+    var textOptions: TextOptions {
+        var o = TextOptions()
+        o.keepLineBreaks = keepLineBreaks
+        o.keepIndentation = keepIndentation
+        o.tabsBetweenColumns = tabsBetweenColumns
+        return o
+    }
+
+    private init() {
+        store.register(defaults: [
+            "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true,
+            "showsResult": true, "playsSound": true, "freezesScreen": false, "showsMenuIcon": true, "historyLimit": 50,
+        ])
+        keepLineBreaks = store.bool(forKey: "keepLineBreaks")
+        keepIndentation = store.bool(forKey: "keepIndentation")
+        tabsBetweenColumns = store.bool(forKey: "tabsBetweenColumns")
+        readsCodes = store.bool(forKey: "readsCodes")
+        joiner = Joiner(rawValue: store.string(forKey: "joiner") ?? "") ?? .newLine
+        model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
+        language = Language(stored: store.string(forKey: "language") ?? "")
+        showsResult = store.bool(forKey: "showsResult")
+        playsSound = store.bool(forKey: "playsSound")
+        freezesScreen = store.bool(forKey: "freezesScreen")
+        showsMenuIcon = store.bool(forKey: "showsMenuIcon")
+        historyLimit = store.integer(forKey: "historyLimit")
+        if let raw = store.dictionary(forKey: "shortcuts") as? [String: String] {
+            shortcuts = Dictionary(uniqueKeysWithValues: raw.compactMap { key, value in
+                guard let action = Action(rawValue: key), let shortcut = Shortcut(stored: value) else { return nil }
+                return (action, shortcut)
+            })
+        } else {
+            shortcuts = [.capture: .standard]
+        }
+    }
+}

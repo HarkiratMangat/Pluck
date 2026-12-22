@@ -1,0 +1,114 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="Pluck's icon: the letter a between crop marks" width="128">
+
+<h1>Pluck</h1>
+
+<p><b>Copy text off your screen, even when it can't be selected.</b></p>
+
+<a href="https://github.com/HarkiratMangat/Pluck/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Mac-2F7FB5?style=for-the-badge" alt="Download for Mac"></a>
+
+<p>
+<a href="https://github.com/HarkiratMangat/Pluck/releases/latest"><img src="https://img.shields.io/github/v/release/HarkiratMangat/Pluck?style=flat-square&label=&color=2F7FB5" alt="latest release"></a>
+<img src="https://img.shields.io/badge/macOS%2014%2B-E8E8ED?style=flat-square" alt="macOS 14 or later">
+<img src="https://img.shields.io/badge/Apple%20silicon-E8E8ED?style=flat-square" alt="Apple silicon">
+</p>
+
+<img src="docs/capture.png" alt="The words If you can see it, you can copy it, framed by crop marks" width="560">
+
+</div>
+
+Press a shortcut, drag across the text, let go. It's on your clipboard about a tenth of a second later, whether it came from a video, a picture, an error dialog or a scanned page.
+
+## Free for real
+
+No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app.
+
+Pluck goes online in exactly one case: when you press **Check for Updates**. It then asks GitHub for the latest version number, and sends nothing about you, your Mac or what you copied. The whole of that code is in [Updater.swift](Sources/Pluck/Updater.swift).
+
+## Install
+
+1. Download `Pluck-<version>.zip` from the [latest release](https://github.com/HarkiratMangat/Pluck/releases/latest), open it, and drag **Pluck** into Applications.
+2. Open it. macOS will refuse the first time, because Pluck is signed with a free certificate and not Apple's $99-a-year one.
+3. Go to **System Settings, Privacy & Security**, scroll down and press **Open Anyway**. You only do this once.
+4. Allow screen recording when Pluck asks. macOS wants it restarted after that, and the welcome window has a button for it.
+
+Prefer Terminal? This replaces step 3:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Pluck.app
+```
+
+## Use
+
+| To | Do this |
+|---|---|
+| Capture text | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>, then drag |
+| Add to what's on the clipboard | hold <kbd>⇧</kbd> as you let go |
+| Join the lines into one paragraph | hold <kbd>⌥</kbd> as you let go |
+| Move the selection | hold <kbd>Space</kbd> while dragging |
+| Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
+| Capture the same area again | menu bar, **Capture Last Area** |
+| Copy something from earlier | menu bar, **Copy Recent** |
+| Read a picture | menu bar, **Read Image**, or open it with Pluck |
+
+Shortcuts, language, notification, sound, history, line breaks, code indentation, table columns and QR codes are all in Settings.
+
+There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
+
+## What it reads
+
+| Script | Languages |
+|---|---|
+| Latin | English, French, German, Spanish, Polish, Czech, Turkish, Vietnamese and about 40 more |
+| Chinese, Japanese | simplified and traditional, kanji and kana |
+| Korean | |
+| Cyrillic | Russian, Ukrainian, Bulgarian, Serbian and more |
+| Greek | |
+| Arabic | Arabic, Persian, Urdu |
+| Devanagari | Hindi, Marathi, Nepali |
+| Thai, Tamil, Telugu | |
+
+It works out the script line by line, so mixed pages are fine. You can also fix one in Settings.
+
+Symbols come through as well: ⌘ ⌥ ⇧ ⌃ and the other keys, ✓ ✗ ★ →, currency signs, and maths such as ≤ ≠ √.
+
+Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. Pictures made of Braille dots are copied dot for dot.
+
+**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese. Handwriting isn't a target.
+
+## How it compares
+
+@COMPARE@
+
+## Build
+
+You need a Mac with Apple silicon, macOS 14 or later, and the Command Line Tools (`xcode-select --install`). Xcode isn't required.
+
+```bash
+git clone https://github.com/HarkiratMangat/Pluck.git
+cd Pluck
+scripts/make-app.sh
+```
+
+The first build downloads ONNX Runtime from Microsoft's release page and checks it. The app lands in `dist/Pluck.app`.
+
+Without a certificate, macOS treats every build as a new app and asks for screen recording again. `SIGN_IDENTITY="name" scripts/make-app.sh` signs with one from your keychain and avoids that.
+
+| Folder | What's in it |
+|---|---|
+| `Sources/Pluck` | the app: capture, menu, settings, history, updates |
+| `Sources/PluckCore` | finding and reading text, layout |
+| `Sources/PluckBench` | accuracy and speed checks |
+| `Models` | the reading models |
+| `scripts/teach` | how the model learned ⌘ and Vietnamese |
+
+## Contribute
+
+Fixes, ideas and pictures of text it got wrong are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the short version, and [SECURITY.md](SECURITY.md) says what Pluck can see and how to report a problem privately.
+
+## Licence
+
+Copyright © 2026 Harkirat Mangat. **GPL-3.0-or-later**, see [LICENSE](LICENSE). Use it for anything, change it, share it. If you hand out a changed version, its source has to be open too.
+
+Pluck reads with [PP-OCRv6 and PP-OCRv5](https://github.com/PaddlePaddle/PaddleOCR) by PaddlePaddle (Apache 2.0) on [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT).

@@ -1,0 +1,305 @@
+import Accelerate
+import CoreGraphics
+import CoreText
+import Foundation
+
+/// Reads emoji by comparing pictures. macOS draws each one from a single font, so the picture on the screen and the
+/// picture in the font are the same, and no network is needed to tell which it is.
+final class EmojiReader: @unchecked Sendable {
+    struct Match {
+        var text: String, rect: CGRect, distance: Float
+        /// Blank pixels between the picture and whatever stands left and right of it.
+        var before: CGFloat, after: CGFloat
+    }
+    private struct Spot { var rect: CGRect, paper: SIMD3<Float>, before: CGFloat, after: CGFloat }
+
+    static let shared = EmojiReader()
+    private static let side = 20, coarse = 5
+    private var texts: [String] = [], aspects: [Float] = [], colourless: [Bool] = []
+    /// Per emoji: side × side pixels of premultiplied B, G, R, then A. About 6 MB in all.
+    private var fine: [UInt8] = [], rough: [Float] = []
+    private let lock = NSLock()
+    private var isReady = false
+
+    /// Draws every emoji once. About a third of a second, in the background, the first time colour shows up in a capture.
+    func prepare() {
+        lock.lock(); defer { lock.unlock() }
+        guard !isReady else { return }
+        let font = CTFontCreateWithName("AppleColorEmoji" as CFString, 40, nil)
+        let list = Self.candidates().filter { Self.isOnePicture($0, font) }
+        let n = Self.side * Self.side * 4, m = Self.coarse * Self.coarse * 4
+        fine.reserveCapacity(list.count * n); rough.reserveCapacity(list.count * m)
+        var results = [(text: String, aspect: Float, fine: [Float])?](repeating: nil, count: list.count)
+        results.withUnsafeMutableBufferPointer { out in
+            nonisolated(unsafe) let out = out
+            DispatchQueue.concurrentPerform(iterations: list.count) { i in
+                guard let picture = Self.draw(list[i], font) else { return }
+                out[i] = (list[i], picture.aspect, picture.values)
+            }
+        }
+        for r in results.compactMap({ $0 }) where r.fine.count == n {
+            texts.append(r.text)
+            aspects.append(r.aspect)
+            colourless.append(!stride(from: 0, to: n, by: 4).contains { max(r.fine[$0], r.fine[$0 + 1], r.fine[$0 + 2]) - min(r.fine[$0], r.fine[$0 + 1], r.fine[$0 + 2]) > 0.25 })
+            fine += r.fine.map { UInt8(max(0, min(255, $0 * 255 + 0.5))) }
+            rough += Self.shrink(r.fine)
+        }
+        assert(rough.count == texts.count * m)
+        isReady = true
+    }
+
+    func release() {
+        lock.lock(); defer { lock.unlock() }
+        (texts, aspects, colourless, fine, rough, isReady) = ([], [], [], [], [], false)
+    }
+
+    // MARK: The font
+
+    private static func candidates() -> [String] {
+        var list: [String] = [], bases: [Unicode.Scalar] = []
+        for value in Array(0x203C...0x3299) + Array(0x1F000...0x1FAFF) {
+            guard let u = Unicode.Scalar(value), u.properties.isEmoji, !u.properties.isEmojiModifier, !(0x1F1E6...0x1F1FF).contains(u.value) else { continue }
+            bases.append(u)
+            list.append(u.properties.isEmojiPresentation ? String(u) : String(u) + "\u{FE0F}")
+        }
+        let tones = (0x1F3FB...0x1F3FF).map { String(Unicode.Scalar($0)!) }
+        for u in bases where u.properties.isEmojiModifierBase { list += tones.map { String(u) + $0 } }
+        // People at work, and people who are men or women.
+        let people = ["\u{1F9D1}", "\u{1F468}", "\u{1F469}"], work = ["⚕️", "⚖️", "✈️", "🌾", "🍳", "🎓", "🎤", "🎨", "🏫", "🏭", "💻", "💼", "🔧", "🔬", "🚀", "🚒", "🦰", "🦱", "🦲", "🦳", "🦯", "🦼", "🦽"]
+        for p in people { for t in [""] + tones { list += work.map { p + t + "\u{200D}" + $0 } } }
+        for u in bases where u.properties.isEmojiModifierBase { for t in [""] + tones { list += ["♂️", "♀️"].map { String(u) + (t.isEmpty && !u.properties.isEmojiPresentation ? "\u{FE0F}" : t) + "\u{200D}" + $0 } } }
+        list += ["❤️‍🔥", "❤️‍🩹", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️", "🐻‍❄️", "🐈‍⬛", "🐕‍🦺", "👁️‍🗨️", "😮‍💨", "😵‍💫", "😶‍🌫️", "🐦‍⬛", "🐦‍🔥", "🍋‍🟩", "🍄‍🟫", "⛓️‍💥", "🙂‍↔️", "🙂‍↕️",
+                 "👨‍👩‍👦", "👨‍👩‍👧", "👨‍👩‍👧‍👦", "👩‍❤️‍👨", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🏴󠁧󠁢󠁷󠁬󠁳󠁿"]
+        list += "0123456789#*".map { "\($0)\u{FE0F}\u{20E3}" }
+        for region in Locale.Region.isoRegions.map(\.identifier) + ["EU", "UN", "XK"] where region.count == 2 && region.allSatisfy({ $0.isASCII && $0.isLetter }) {
+            list.append(String(String.UnicodeScalarView(region.unicodeScalars.map { Unicode.Scalar(0x1F1E6 + $0.value - 65)! })))
+        }
+        var seen = Set<String>()
+        return list.filter { seen.insert($0).inserted }
+    }
+
+    private static func line(_ text: String, _ font: CTFont) -> CTLine {
+        CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary)!)
+    }
+
+    private static func isOnePicture(_ text: String, _ font: CTFont) -> Bool {
+        let runs = CTLineGetGlyphRuns(line(text, font)) as! [CTRun]
+        guard runs.count == 1, CTRunGetGlyphCount(runs[0]) == 1 else { return false }
+        let used = (CTRunGetAttributes(runs[0]) as NSDictionary)[kCTFontAttributeName as String] as! CTFont
+        return CTFontCopyPostScriptName(used) as String == "AppleColorEmoji"
+    }
+
+    private static func draw(_ text: String, _ font: CTFont) -> (aspect: Float, values: [Float])? {
+        let size = 64
+        var bytes = [UInt8](repeating: 0, count: size * size * 4)
+        let drawn = bytes.withUnsafeMutableBytes { b -> Bool in
+            guard let c = CGContext(data: b.baseAddress, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return false }
+            c.textPosition = CGPoint(x: 6, y: 16)
+            CTLineDraw(line(text, font), c)
+            return true
+        }
+        guard drawn else { return nil }
+        var (x0, y0, x1, y1) = (size, size, -1, -1)
+        for y in 0..<size { for x in 0..<size where bytes[(y * size + x) * 4 + 3] > 40 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+        guard x1 > x0 + 4, y1 > y0 + 4 else { return nil }
+        let values = bytes.withUnsafeBufferPointer { sample($0.baseAddress!, size, size, CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)) }
+        return (Float(x1 - x0 + 1) / Float(y1 - y0 + 1), values)
+    }
+
+    /// Averages a rectangle of four-byte pixels down to side × side.
+    private static func sample(_ p: UnsafePointer<UInt8>, _ width: Int, _ height: Int, _ r: CGRect) -> [Float] {
+        var out = [Float](repeating: 0, count: side * side * 4)
+        let sx = Float(r.width) / Float(side), sy = Float(r.height) / Float(side), ox = Float(r.minX), oy = Float(r.minY)
+        for j in 0..<side {
+            let a = oy + Float(j) * sy, b = a + sy
+            for i in 0..<side {
+                let c = ox + Float(i) * sx, d = c + sx
+                var sum = SIMD4<Float>(), weight: Float = 0
+                for y in max(0, Int(a))...min(height - 1, max(Int(a), Int(b.rounded(.up)) - 1)) {
+                    let wy = min(b, Float(y + 1)) - max(a, Float(y))
+                    guard wy > 0 else { continue }
+                    for x in max(0, Int(c))...min(width - 1, max(Int(c), Int(d.rounded(.up)) - 1)) {
+                        let w = wy * (min(d, Float(x + 1)) - max(c, Float(x)))
+                        guard w > 0 else { continue }
+                        let q = p + (y * width + x) * 4
+                        sum += SIMD4(Float(q[0]), Float(q[1]), Float(q[2]), Float(q[3])) * w
+                        weight += w
+                    }
+                }
+                let v = sum / (max(weight, 1e-4) * 255), k = (j * side + i) * 4
+                out[k] = v.x; out[k + 1] = v.y; out[k + 2] = v.z; out[k + 3] = v.w
+            }
+        }
+        return out
+    }
+
+    private static func shrink(_ v: [Float]) -> [Float] {
+        let step = side / coarse
+        var out = [Float](repeating: 0, count: coarse * coarse * 4)
+        for j in 0..<side { for i in 0..<side { for c in 0..<4 { out[((j / step) * coarse + i / step) * 4 + c] += v[(j * side + i) * 4 + c] / Float(step * step) } } }
+        return out
+    }
+
+    // MARK: Matching
+
+    /// Finds emoji in and beside the lines of text, and in rows of their own where the text finder saw nothing.
+    func find(in image: PixelImage, near boxes: [TextBox]) -> [Match] {
+        let sheet = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let rows = boxes.filter(Self.isRow)
+        var strips = rows.filter { $0.height >= 9 }.map { box in
+            box.bounds.insetBy(dx: -CGFloat(box.height) * 3, dy: -CGFloat(box.height) * 0.12).intersection(sheet).integral
+        }
+        strips += Self.colourfulRows(image, outside: rows.map(\.bounds))
+        let spots = strips.flatMap { strip in [36, 12, 4].flatMap { Self.spots(in: image, strip, contrast: $0) } }
+        guard !spots.isEmpty else { return [] }
+        prepare()
+        lock.lock(); defer { lock.unlock() }
+        // Several guesses can cover the same picture. The closest match wins.
+        var found: [Match] = []
+        for m in spots.compactMap({ match(image, $0) }).sorted(by: { $0.distance < $1.distance })
+        where !found.contains(where: { $0.rect.intersects(m.rect.insetBy(dx: m.rect.width * 0.2, dy: m.rect.height * 0.2)) }) { found.append(m) }
+        return found.sorted { $0.rect.minX < $1.rect.minX }
+    }
+
+    /// Emoji stacked in a column are sometimes taken for one tall line. That is no row to put them in.
+    static func isRow(_ box: TextBox) -> Bool { box.angle == 0 && box.height < box.width * 1.15 }
+
+    private static func isColourful(_ p: UnsafePointer<UInt8>) -> Bool { max(p[0], p[1], p[2]) - min(p[0], p[1], p[2]) > 60 }
+
+    /// Bands of rows that hold strong colour but no text, no taller than an emoji would be.
+    private static func colourfulRows(_ image: PixelImage, outside text: [CGRect]) -> [CGRect] {
+        image.pixels.withUnsafeBufferPointer { src in
+            var covered = [Bool](repeating: false, count: image.height), bands: [CGRect] = [], start: Int?
+            for r in text { for y in max(0, Int(r.minY))..<min(image.height, max(0, Int(r.maxY)) + 1) { covered[y] = true } }
+            for y in 0...image.height {
+                var count = 0
+                if y < image.height, !covered[y] {
+                    var p = src.baseAddress! + y * image.width * 4
+                    for _ in stride(from: 0, to: image.width, by: 2) { if isColourful(p) { count += 1 }; p += 8 }
+                }
+                if count >= 2 { if start == nil { start = y }; continue }
+                guard let from = start else { continue }
+                start = nil
+                if (10...220).contains(y - from) { bands.append(CGRect(x: 0, y: max(0, from - 3), width: image.width, height: min(image.height, y + 3) - max(0, from - 3))) }
+            }
+            return bands
+        }
+    }
+
+    /// Solid, roughly square stretches with some colour, between blank columns. Letters are thinner, even in coloured text.
+    private static func spots(in image: PixelImage, _ strip: CGRect, contrast: Int) -> [Spot] {
+        let (x0, y0, w, h) = (Int(strip.minX), Int(strip.minY), Int(strip.width), Int(strip.height))
+        guard h >= 10, w >= 8 else { return [] }
+        return image.pixels.withUnsafeBufferPointer { src -> [Spot] in
+            func pixel(_ x: Int, _ y: Int) -> UnsafePointer<UInt8> { src.baseAddress! + (y * image.width + x) * 4 }
+            // Any strong colour at all? Most text has none, and then there is nothing to do.
+            var colourful = 0
+            for y in stride(from: y0, to: y0 + h, by: 2) { for x in stride(from: x0, to: x0 + w, by: 2) where isColourful(pixel(x, y)) { colourful += 1 } }
+            guard colourful * 4 >= max(12, h * h / 12) else { return [] }
+            var counts: [UInt32: Int] = [:]
+            for y in stride(from: y0, to: y0 + h, by: 3) { for x in stride(from: x0, to: x0 + w, by: 3) { let p = pixel(x, y); counts[UInt32(p[0]) | UInt32(p[1]) << 8 | UInt32(p[2]) << 16, default: 0] += 1 } }
+            let usual = counts.max { $0.value < $1.value }!.key
+            let paper = SIMD3<Int>(Int(usual & 255), Int(usual >> 8 & 255), Int(usual >> 16 & 255))
+            func isInk(_ x: Int, _ y: Int) -> Bool { let p = pixel(x, y); return abs(Int(p[0]) - paper.x) + abs(Int(p[1]) - paper.y) + abs(Int(p[2]) - paper.z) > contrast }
+            var columns = [Bool](repeating: false, count: w)
+            for y in y0..<(y0 + h) { for x in 0..<w where !columns[x] && isInk(x0 + x, y) { columns[x] = true } }
+            var pieces: [Range<Int>] = [], start: Int?
+            for x in 0...w {
+                if x < w, columns[x] { if start == nil { start = x }; continue }
+                if let from = start { pieces.append(from..<x); start = nil }
+            }
+            var result: [Spot] = []
+            func consider(_ first: Int, _ last: Int) {
+                let from = pieces[first].lowerBound, to = pieces[last].upperBound, width = to - from
+                guard width >= 9, width <= h * 14 else { return }
+                var inked = [Int](repeating: 0, count: h), coloured = inked
+                for y in 0..<h { for k in from..<to where isInk(x0 + k, y0 + y) {
+                    inked[y] += 1
+                    let p = pixel(x0 + k, y0 + y)
+                    if max(p[0], p[1], p[2]) - min(p[0], p[1], p[2]) > 50 { coloured[y] += 1 }
+                } }
+                let before = CGFloat(first > 0 ? from - pieces[first - 1].upperBound : 999), after = CGFloat(last + 1 < pieces.count ? pieces[last + 1].lowerBound - to : 999)
+                // The strip can hold more than one row of emoji, one above the other.
+                var top: Int?
+                for y in 0...h {
+                    if y < h, inked[y] > 0 { if top == nil { top = y }; continue }
+                    guard let start = top else { continue }
+                    top = nil
+                    let height = y - start, ink = inked[start..<y].reduce(0, +), colour = coloured[start..<y].reduce(0, +)
+                    guard height >= 9, height * 10 >= h * 2, ink * 100 >= width * height * 22, colour * 100 >= ink * 6 else { continue }
+                    // Emoji set side by side can touch.
+                    let n = max(1, Int((Double(width) / Double(height)).rounded()))
+                    guard first == last || n == 1 else { continue }
+                    for k in 0..<n {
+                        let step = CGFloat(width) / CGFloat(n)
+                        result.append(Spot(rect: CGRect(x: CGFloat(x0 + from) + step * CGFloat(k), y: CGFloat(y0 + start), width: step, height: CGFloat(height)),
+                                           paper: SIMD3<Float>(paper) / 255, before: k == 0 ? before : 0, after: k == n - 1 ? after : 0))
+                    }
+                }
+            }
+            for i in pieces.indices {
+                consider(i, i)
+                // White parts of a flag vanish on white paper and leave two or three pieces.
+                for j in i + 1..<max(i + 1, min(i + 4, pieces.count)) where pieces[j].upperBound - pieces[i].lowerBound <= h * 3 / 2 { consider(i, j) }
+            }
+            return result
+        }
+    }
+
+    private func match(_ image: PixelImage, _ spot: Spot) -> Match? {
+        let r = spot.rect, paper = spot.paper
+        let seen = image.pixels.withUnsafeBufferPointer { Self.sample($0.baseAddress!, image.width, image.height, r) }
+        let small = Self.shrink(seen), aspect = Float(r.width / r.height)
+        let m = Self.coarse * Self.coarse, n = Self.side * Self.side
+        // The font's picture laid over this paper, against what is on the screen.
+        func distance(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ count: Int, _ limit: Float) -> Float {
+            var sum: Float = 0
+            for i in 0..<count {
+                let p = a + i * 4, q = b + i * 4, clear = 1 - q[3]
+                let d = SIMD3(p[0] - q[0] - clear * paper.x, p[1] - q[1] - clear * paper.y, p[2] - q[2] - clear * paper.z)
+                sum += (d * d).sum()
+                if sum > limit { return .infinity }
+            }
+            return (sum / Float(count * 3)).squareRoot()
+        }
+        var best: [(Int, Float)] = []
+        rough.withUnsafeBufferPointer { all in
+            small.withUnsafeBufferPointer { s in
+                for i in texts.indices where abs(aspects[i] - aspect) < 0.22 { best.append((i, distance(s.baseAddress!, all.baseAddress! + i * m * 4, m, .infinity))) }
+            }
+        }
+        best.sort { $0.1 < $1.1 }
+        var winner: (Int, Float)?
+        fine.withUnsafeBufferPointer { all in
+            seen.withUnsafeBufferPointer { s in
+                var one = [Float](repeating: 0, count: n * 4)
+                for (i, _) in best.prefix(40) {
+                    vDSP_vfltu8(all.baseAddress! + i * n * 4, 1, &one, 1, vDSP_Length(n * 4))
+                    vDSP.multiply(1 / 255, one, result: &one)
+                    let d = distance(s.baseAddress!, one, n, .infinity)
+                    if d < winner?.1 ?? .infinity { winner = (i, d) }
+                }
+            }
+        }
+        // Greyish pictures, a mouse or a moon, are close to any round letter on a grey tint. They have to match exactly.
+        if let (i, d) = winner, d > 0.06, colourless[i] { return nil }
+        guard let (i, d) = winner, d < (r.height < 16 && aspect > 1.2 ? 0.165 : r.height < 24 ? 0.135 : 0.118) else { return nil }
+        return Match(text: texts[i], rect: r, distance: d, before: spot.before, after: spot.after)
+    }
+    // The same picture scores about 0.03, or 0.1 when it is only 16 pixels tall. Anything else scores 0.15 and up.
+}
+
+extension PixelImage {
+    /// Fills a rectangle with the colour around it.
+    mutating func erase(_ r: CGRect) {
+        let (x0, y0) = (max(0, Int(r.minX) - 1), max(0, Int(r.minY) - 1)), (x1, y1) = (min(width, Int(r.maxX.rounded(.up)) + 1), min(height, Int(r.maxY.rounded(.up)) + 1))
+        guard x1 > x0, y1 > y0 else { return }
+        for y in y0..<y1 {
+            // The nearest pixel to the left outside the rectangle, or to the right at the edge of the picture.
+            let from = (y * width + (x0 > 0 ? x0 - 1 : min(x1, width - 1))) * 4
+            let c = (pixels[from], pixels[from + 1], pixels[from + 2])
+            for x in x0..<x1 { let k = (y * width + x) * 4; pixels[k] = c.0; pixels[k + 1] = c.1; pixels[k + 2] = c.2 }
+        }
+    }
+}

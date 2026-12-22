@@ -1,0 +1,162 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+/// Makes windows once, keeps them, and brings them forward over whatever app is in front.
+@MainActor
+final class Windows: NSObject, NSWindowDelegate {
+    static let shared = Windows()
+    private var settings: NSWindow?
+    private var history: NSWindow?
+    private var welcome: NSWindow?
+    private let selection = HistorySelection()
+
+    func showSettings(_ pane: SettingsPane? = nil) {
+        if settings == nil {
+            let tabs = SettingsTabs()
+            let window = NSWindow(contentViewController: tabs)
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
+            window.center()
+            settings = window
+        }
+        if let pane { (settings?.contentViewController as? SettingsTabs)?.selectedTabViewItemIndex = pane.rawValue }
+        front(settings)
+    }
+
+    func showHistory(_ entry: Entry? = nil) {
+        if history == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(selection: selection)))
+            window.title = "History"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.setContentSize(NSSize(width: 760, height: 460))
+            window.center()
+            window.setFrameAutosaveName("History")
+            history = window
+        }
+        if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
+        front(history)
+    }
+
+    func showWelcome() {
+        if welcome == nil {
+            let host = NSHostingController(rootView: WelcomeView(close: { [weak self] in self?.welcome?.close() }))
+            host.safeAreaRegions = []  // The picture runs up under the title bar.
+            let window = NSWindow(contentViewController: host)
+            window.title = "Welcome to Pluck"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.isMovableByWindowBackground = true
+            for button in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
+            window.delegate = self
+            window.center()
+            welcome = window
+        }
+        front(welcome)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === welcome else { return }
+        // Released so that its permission check stops running.
+        Preferences.shared.hasWelcomed = true
+        DispatchQueue.main.async { self.welcome = nil }
+    }
+
+    private func front(_ window: NSWindow?) {
+        guard let window else { return }
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+
+enum SettingsPane: Int, CaseIterable {
+    case general, shortcuts, text, about
+    var title: String { ["General", "Shortcuts", "Text", "About"][rawValue] }
+    var symbol: String { ["gearshape", "command", "text.alignleft", "info.circle"][rawValue] }
+}
+
+final class SettingsTabs: NSTabViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tabStyle = .toolbar
+        for pane in SettingsPane.allCases {
+            let host: NSViewController
+            switch pane {
+            case .general: host = NSHostingController(rootView: GeneralPane())
+            case .shortcuts: host = NSHostingController(rootView: ShortcutsPane())
+            case .text: host = NSHostingController(rootView: TextPane())
+            case .about: host = NSHostingController(rootView: AboutPane())
+            }
+            (host as? any SizedHost)?.fitWindowToContent()
+            host.title = pane.title
+            let item = NSTabViewItem(viewController: host)
+            item.label = pane.title
+            item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
+            addTabViewItem(item)
+        }
+    }
+}
+
+private protocol SizedHost { func fitWindowToContent() }
+extension NSHostingController: SizedHost { fileprivate func fitWindowToContent() { sizingOptions = [.preferredContentSize] } }
+
+enum LoginItem {
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+    static func set(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+}
+
+/// Screen recording is granted in System Settings and noticed here.
+@MainActor
+final class Permission: ObservableObject {
+    @Published private(set) var isGranted = ScreenGrabber.isAllowed
+    /// Granted, but only a fresh start of the app will feel it.
+    @Published private(set) var needsRestart = false
+    private var timer: Timer?
+    private var checking = false
+
+    func watch() {
+        check()
+        guard timer == nil, !isGranted else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func stop() { timer?.invalidate(); timer = nil }
+
+    private func check() {
+        if ScreenGrabber.isAllowed { isGranted = true; needsRestart = false; return stop() }
+        guard !checking, let me = Bundle.main.executableURL else { return }
+        checking = true
+        let probe = Process()
+        probe.executableURL = me
+        probe.arguments = ["--preflight"]
+        probe.terminationHandler = { [weak self] p in
+            let allowed = p.terminationStatus == 0 && p.terminationReason == .exit
+            DispatchQueue.main.async {
+                self?.checking = false
+                self?.needsRestart = allowed && !ScreenGrabber.isAllowed
+            }
+        }
+        do { try probe.run() } catch { checking = false }
+    }
+
+    /// The system's own dialog appears once per app; after that only System Settings can change the answer.
+    static func ask() {
+        if !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
+    }
+
+    static func restart() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\" --args --welcome", "sh", "\(ProcessInfo.processInfo.processIdentifier)", Bundle.main.bundlePath]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+}

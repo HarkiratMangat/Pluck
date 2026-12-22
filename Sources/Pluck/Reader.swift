@@ -1,0 +1,113 @@
+import AppKit
+import CoreImage
+import PluckCore
+
+struct Result {
+    var page: Page
+    var codes: [(text: String, bounds: CGRect)] = []
+
+    func text(_ options: TextOptions) -> String {
+        guard !codes.isEmpty else { return page.text(options) }
+        // The pattern of a QR code can be mistaken for letters. Whatever sits inside one is not text.
+        let outside = Page(page.lines.filter { line in !codes.contains { $0.bounds.insetBy(dx: -4, dy: -4).contains(CGPoint(x: line.bounds.midX, y: line.bounds.midY)) } })
+        return ([outside.text(options)] + codes.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
+/// Owns the models. They load in the time it takes to press the mouse button and leave memory when idle.
+final class Reader: @unchecked Sendable {  // Everything mutable is touched only on `queue`.
+    static let shared = Reader()
+    private let queue = DispatchQueue(label: "pluck.reader", qos: .userInitiated)
+    private var engine: Engine?
+    private var loaded: Model?
+    private var idle: DispatchWorkItem?
+    private let idleTime: TimeInterval = {
+        #if DEBUG
+        if let s = ProcessInfo.processInfo.environment["PLUCK_IDLE"], let t = TimeInterval(s) { return t }
+        #endif
+        return 90
+    }()
+
+    static func directory(_ model: Model) -> URL {
+        Bundle.main.resourceURL!.appendingPathComponent("Models/\(model.rawValue)")
+    }
+
+    /// Called the moment a capture starts, so the wait happens while the area is being drawn.
+    func prepare(_ model: Model) {
+        queue.async { _ = try? self.load(model) }
+    }
+
+    func read(_ image: CGImage, model: Model, language: Language, codes: Bool) async throws -> Result {
+        async let found = codes ? Self.codes(in: image) : []
+        let page = try await withCheckedThrowingContinuation { done in
+            queue.async { done.resume(with: Swift.Result { try self.load(model).read(image, language: language) }) }
+        }
+        return Result(page: page, codes: await found)
+    }
+
+    private func load(_ model: Model) throws -> Engine {
+        idle?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.engine = nil
+            self?.loaded = nil
+            malloc_zone_pressure_relief(nil, 0)
+        }
+        idle = work
+        queue.asyncAfter(deadline: .now() + idleTime, execute: work)
+        if let engine, loaded == model { return engine }
+        engine = nil
+        let fresh: Engine
+        do { fresh = try Engine(directory: Self.directory(model)) } catch {
+            NSLog("Pluck: %@", error.localizedDescription)
+            throw EngineError("Pluck’s reading model is missing or damaged. Install Pluck again to repair it.")
+        }
+        engine = fresh
+        loaded = model
+        return fresh
+    }
+
+    private static func codes(in image: CGImage) async -> [(text: String, bounds: CGRect)] {
+        guard min(image.width, image.height) >= 40 else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+            let features = detector?.features(in: CIImage(cgImage: image)) ?? []
+            return features.compactMap { feature in
+                guard let code = feature as? CIQRCodeFeature, let text = code.messageString, !text.isEmpty else { return nil }
+                let b = code.bounds
+                return (text, CGRect(x: b.minX, y: CGFloat(image.height) - b.maxY, width: b.width, height: b.height))
+            }
+        }.value
+    }
+}
+
+/// `Pluck --read image.png` prints the text and exits.
+enum CommandLineReader {
+    static func run(path: String) -> Int32 {
+        guard let image = ImageFile.load(URL(fileURLWithPath: path)) else {
+            FileHandle.standardError.write(Data("Could not open \(path)\n".utf8))
+            return 1
+        }
+        do {
+            print(try Engine(directory: Reader.directory(Preferences.shared.model)).read(image, language: Preferences.shared.language).text(Preferences.shared.textOptions))
+            return 0
+        } catch {
+            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            return 1
+        }
+    }
+}
+
+enum ImageFile {
+    /// Upright, and no larger than needed: phone photos carry far more pixels than their text requires.
+    static func load(_ url: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(load)
+    }
+    static func load(_ data: Data) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap(load)
+    }
+    private static func load(_ source: CGImageSource) -> CGImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 5000,
+        ] as CFDictionary)
+    }
+}

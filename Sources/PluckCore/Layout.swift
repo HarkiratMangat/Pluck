@@ -1,0 +1,168 @@
+import CoreGraphics
+import Foundation
+
+public struct TextOptions: Equatable {
+    /// Off: lines of a paragraph are joined into one, and only paragraphs are kept apart.
+    public var keepLineBreaks = true
+    public var keepIndentation = true
+    /// Wide gaps on a line become tabs, so a table pastes into separate cells.
+    public var tabsBetweenColumns = false
+    public init() {}
+}
+
+/// Everything found in one image, in reading order.
+public struct Page {
+    public private(set) var lines: [TextLine]
+    /// Set when most of the text is in a script no model here can read, such as "hebrew". The lines are then guesses.
+    public internal(set) var unreadable: String?
+    private var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
+
+    public init(_ found: [TextLine]) {
+        lines = found
+        blocks = Self.split(found).map(Self.rows)
+        lines = blocks.flatMap { $0.flatMap { $0 } }
+    }
+
+    /// A picture made of characters keeps every line and blank as it is, whatever the options say.
+    init(drawing: [TextLine], around others: [TextLine]) {
+        self.init(others)
+        drawn = drawing.map(\.text).joined(separator: "\n")
+        lines = drawing + lines
+    }
+    private var drawn: String?
+
+    public var isEmpty: Bool { lines.isEmpty }
+
+    // MARK: Reading order
+
+    /// Side-by-side columns of prose are read one after the other. Tables, menus and forms are read across.
+    private static func split(_ lines: [TextLine]) -> [[TextLine]] {
+        guard lines.count >= 6 else { return [lines] }
+        if let (left, right) = columns(lines) { return split(left) + split(right) }
+        // A heading across the top hides the gap between columns below it, so try again under each full-width line.
+        let sorted = lines.sorted { $0.bounds.minY < $1.bounds.minY }
+        var bottom = -CGFloat.infinity
+        for i in sorted.indices.dropLast(5) {
+            bottom = max(bottom, sorted[i].bounds.maxY)
+            guard sorted[i + 1].bounds.midY > bottom else { continue }
+            let rest = Array(sorted[(i + 1)...])
+            if let (left, right) = columns(rest) { return [Array(sorted[...i])] + split(left) + split(right) }
+        }
+        return [lines]
+    }
+
+    private static func columns(_ lines: [TextLine]) -> ([TextLine], [TextLine])? {
+        let sorted = lines.sorted { $0.bounds.minX < $1.bounds.minX }
+        let height = median(lines.map(\.bounds.height))
+        var edge = -CGFloat.infinity
+        for i in sorted.indices.dropLast(3) {
+            edge = max(edge, sorted[i].bounds.maxX)
+            guard i >= 2, sorted[i + 1].bounds.minX - edge > height * 0.5 else { continue }
+            let left = Array(sorted[...i]), right = Array(sorted[(i + 1)...])
+            if isProse(left), isProse(right) { return (left, right) }
+        }
+        return nil
+    }
+
+    private static func isProse(_ lines: [TextLine]) -> Bool {
+        lines.count >= 3 && median(lines.map { CGFloat($0.text.count) }) >= 20
+    }
+
+    private static func rows(_ lines: [TextLine]) -> [[TextLine]] {
+        var rows: [(minY: CGFloat, maxY: CGFloat, items: [TextLine])] = []
+        for line in lines.sorted(by: { $0.bounds.midY < $1.bounds.midY }) {
+            let b = line.bounds
+            if let k = rows.lastIndex(where: { row in
+                let overlap = min(row.maxY, b.maxY) - max(row.minY, b.minY)
+                return overlap > 0.5 * min(row.maxY - row.minY, b.height)
+                    && !row.items.contains { min($0.bounds.maxX, b.maxX) - max($0.bounds.minX, b.minX) > 0.4 * min($0.bounds.width, b.width) }
+            }) {
+                rows[k].items.append(line)
+            } else {
+                rows.append((b.minY, b.maxY, [line]))
+            }
+        }
+        return rows.map { $0.items.sorted { $0.bounds.minX < $1.bounds.minX } }
+    }
+
+    // MARK: Text
+
+    public func text(_ options: TextOptions = TextOptions()) -> String {
+        ([drawn] + blocks.map { Self.text(Self.readsLeftwards($0) ? $0.map { $0.reversed() } : $0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+    }
+
+    private static func text(_ rows: [[TextLine]], _ options: TextOptions) -> String {
+        let height = median(rows.flatMap { $0.map(\.bounds.height) })
+        let strings = rows.map { row -> String in
+            var s = "", edge: CGFloat = 0, start: CGFloat = 0
+            for (i, piece) in row.enumerated() {
+                if i > 0 {
+                    let gap = max(piece.bounds.minX - edge, start - piece.bounds.maxX)
+                    s += options.tabsBetweenColumns && gap > height * 0.6 ? "\t" : joiner(s, piece.text)
+                }
+                s += piece.text.trimmingCharacters(in: .whitespaces)
+                edge = piece.bounds.maxX
+                start = piece.bounds.minX
+            }
+            return s
+        }
+        let advance = monospacedAdvance(rows)
+        let gaps = zip(rows, rows.dropFirst()).map { $1[0].bounds.midY - $0[0].bounds.midY }
+
+        if options.keepLineBreaks || advance != nil && rows.count > 1 {
+            var lines = strings
+            if options.keepIndentation, let advance, let left = rows.map({ $0[0].bounds.minX }).min() {
+                for (i, row) in rows.enumerated() { lines[i] = String(repeating: " ", count: max(0, Int(((row[0].bounds.minX - left) / advance).rounded()))) + lines[i] }
+            }
+            // A gap that would have fitted another line was a blank line.
+            let pitch = gaps.count >= 2 ? gaps.sorted()[(gaps.count - 1) / 3] : .infinity
+            return lines.indices.map { i in (i > 0 && gaps[i - 1] > pitch * 1.55 ? "\n" : "") + lines[i] }.joined(separator: "\n")
+        }
+
+        let right = rows.map { $0.last!.bounds.maxX }.max() ?? 0
+        let usual = median(gaps)
+        var result = strings.first ?? ""
+        for i in rows.indices.dropFirst() {
+            let previous = strings[i - 1], next = strings[i]
+            let endedEarly = right - rows[i - 1].last!.bounds.maxX > height * 6 && ".!?:。！？：".contains(previous.last ?? " ")
+            if gaps[i - 1] > usual * 1.35 || startsItem(next) || endedEarly {
+                result += (gaps[i - 1] > usual * 1.35 ? "\n\n" : "\n") + next
+            } else if previous.hasSuffix("-"), previous.dropLast().last?.isLetter == true, next.first?.isLowercase == true {
+                result.removeLast()
+                result += next
+            } else {
+                result += joiner(previous, next) + next
+            }
+        }
+        return result
+    }
+
+    /// The width of one character when the text is set in a single fixed-width font, otherwise nil.
+    static func monospacedAdvance(_ rows: [[TextLine]]) -> CGFloat? {
+        let long = rows.compactMap { $0.count == 1 && $0[0].text.count >= 8 ? $0[0] : nil }
+        let pitches = long.compactMap(\.pitch)
+        guard pitches.count >= 2, pitches.count * 4 >= long.count * 3 else { return nil }
+        let middle = median(pitches)
+        return pitches.filter { abs($0 - middle) < middle * 0.06 }.count * 4 >= pitches.count * 3 ? middle : nil
+    }
+
+    private static func startsItem(_ s: String) -> Bool {
+        if let c = s.first, "•◦▪‣●○–—*·☐☑✓".contains(c) { return true }
+        return s.range(of: #"^(\(?\d{1,3}[.)]|[-+]) "#, options: .regularExpression) != nil
+    }
+
+    private static func joiner(_ a: String, _ b: String) -> String {
+        func wide(_ c: Character?) -> Bool { (c?.unicodeScalars.first?.value ?? 0) >= 0x2E80 }
+        return a.isEmpty || wide(a.last) && wide(b.first) ? "" : " "
+    }
+
+    /// Arabic pages run from right to left: the first piece of a row is the rightmost.
+    private static func readsLeftwards(_ rows: [[TextLine]]) -> Bool {
+        let all = rows.flatMap { $0 }
+        return all.filter { Script.arabic.appears(in: $0.text) }.count * 2 > all.count
+    }
+
+    static func median(_ values: [CGFloat]) -> CGFloat {
+        values.isEmpty ? 0 : values.sorted()[values.count / 2]
+    }
+}

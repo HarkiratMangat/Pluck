@@ -1,0 +1,6 @@
+.build/
+dist/
+Vendor/
+.DS_Store
+venv/
+corpus/

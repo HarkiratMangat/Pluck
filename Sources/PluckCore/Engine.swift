@@ -1,0 +1,171 @@
+import CoreGraphics
+import Foundation
+
+public struct TextLine {
+    public var text: String
+    public var confidence: Float
+    /// In pixels of the source image, origin top left.
+    public var bounds: CGRect
+    /// Distance between characters when they sit on a fixed grid, as in code. Nil for ordinary text.
+    public var pitch: CGFloat?
+    public init(text: String, confidence: Float, bounds: CGRect, pitch: CGFloat? = nil) {
+        self.text = text; self.confidence = confidence; self.bounds = bounds; self.pitch = pitch
+    }
+}
+
+public final class Engine {
+    private let detector: Detector
+    private let recognizer: Recognizer
+    private let workers: Int
+    private let scripts: URL
+    /// Loaded the first time a line needs them.
+    private var readers: [Script: Recognizer] = [:]
+    public struct Timing { public var detect = 0.0, read = 0.0, boxes = 0 }
+    public private(set) var timing = Timing()
+    /// Overrides the detection scale. For measurement only.
+    public var forcedScale: Float?
+    public var readsEmoji = true
+
+    public init(directory: URL) throws {
+        // Performance cores only: a thread on an efficiency core makes every other thread wait for it.
+        var cores: Int32 = 0, size = MemoryLayout<Int32>.size
+        sysctlbyname("hw.perflevel0.physicalcpu", &cores, &size, nil, 0)
+        workers = min(max(Int(cores), 2), 8)
+        scripts = directory.deletingLastPathComponent().appendingPathComponent("scripts")
+        detector = try Detector(path: directory.appendingPathComponent("det.onnx").path, threads: workers)
+        recognizer = try Recognizer(path: directory.appendingPathComponent("rec.onnx").path,
+                                    dictionary: directory.appendingPathComponent("dict.txt").path, workers: workers)
+    }
+
+    deinit { EmojiReader.shared.release() }
+
+    public func read(_ image: CGImage, language: Language = .automatic) throws -> Page {
+        // Text that touches the edge of a tight selection is easily missed, so give it a margin to stand on.
+        guard var pixels = PixelImage(image)?.padded(by: Self.margin) else { return Page([]) }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let boxes = try detector.detect(pixels, scale: forcedScale ?? Self.detectionScale(pixels))
+        let t1 = CFAbsoluteTimeGetCurrent()
+        // Emoji are read by their picture and taken out, or the letters next to them suffer.
+        let emoji = readsEmoji ? EmojiReader.shared.find(in: pixels, near: boxes) : []
+        for e in emoji { pixels.erase(e.rect) }
+        var readings = try read(boxes, in: pixels, language)
+        var loose: [TextLine] = []
+        for e in emoji.sorted(by: { abs($0.rect.midY - $1.rect.midY) < $0.rect.height / 2 ? $0.rect.minX < $1.rect.minX : $0.rect.midY < $1.rect.midY }) {
+            let point = CGPoint(x: e.rect.midX, y: e.rect.midY)
+            if let i = boxes.firstIndex(where: { EmojiReader.isRow($0) && $0.bounds.contains(point) && CGFloat($0.height) < e.rect.height * 2 }) {
+                let box = boxes[i], unit = 48 / box.height, left = box.center.x - max(box.width, box.height * 1.25) / 2
+                readings[i].insert(e.text, at: Int((Float(point.x) - left) * unit), spaceBefore: Float(e.before) > box.height * 0.15, spaceAfter: Float(e.after) > box.height * 0.15)
+                readings[i].confidence = max(readings[i].confidence, 0.9)
+            } else {
+let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin))
+                // Emoji in a row of their own make one line.
+                if let k = loose.indices.last, abs(loose[k].bounds.midY - place.midY) < place.height * 0.5, place.minX - loose[k].bounds.maxX < place.height * 1.2 {
+                    loose[k].text += (e.before > place.height * 0.15 ? " " : "") + e.text
+                    loose[k].bounds = loose[k].bounds.union(place)
+                } else {
+                    loose.append(TextLine(text: e.text, confidence: 1, bounds: place))
+                }
+            }
+        }
+        timing = Timing(detect: t1 - t0, read: CFAbsoluteTimeGetCurrent() - t1, boxes: boxes.count)
+        let lines = zip(boxes, readings).compactMap { box, reading -> TextLine? in
+            let text = Cleanup.normalise(reading.text)
+            guard !text.isEmpty, reading.confidence >= minimumConfidence else { return nil }
+            return TextLine(text: text, confidence: reading.confidence, bounds: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)),
+                            pitch: reading.pitch.map { CGFloat($0 * box.height) })
+        }
+        // Dots confuse the reader, so an unsure page may be a picture made of them.
+        if lines.filter({ $0.confidence < 0.8 }).count * 3 >= lines.count, let art = DotArt.read(pixels) {
+            let height = art.bounds.height / CGFloat(art.rows.count), place = art.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin))
+            let drawn = art.rows.enumerated().map { TextLine(text: $1, confidence: 1, bounds: CGRect(x: place.minX, y: place.minY + height * CGFloat($0), width: place.width, height: height * 0.9)) }
+            return Page(drawing: drawn, around: (lines + loose).filter { !$0.bounds.intersects(place.insetBy(dx: height / 2, dy: height / 2)) })
+        }
+        var page = Page(Self.withoutIcons(Self.withoutSlivers(lines + loose, height: CGFloat(image.height))))
+        let strange = readings.compactMap(\.unreadable)
+        if language == .automatic, strange.count * 2 > readings.filter({ !$0.characters.isEmpty }).count { page.unreadable = strange[0] }
+        return page
+    }
+
+    /// Every line found, cut out the way the reading model gets it. For training only.
+    public func crops(_ image: CGImage) throws -> [(bounds: CGRect, width: Int, bytes: [UInt8])] {
+        guard let pixels = PixelImage(image)?.padded(by: Self.margin) else { return [] }
+        return try detector.detect(pixels, scale: Self.detectionScale(pixels)).map { box in
+            let p = recognizer.planes(box, in: pixels)
+            return (box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)), p.width, p.bytes)
+        }
+    }
+
+    private func read(_ boxes: [TextBox], in pixels: PixelImage, _ language: Language) throws -> [Reading] {
+        if case .script(let script) = language, let reader = try reader(for: script) {
+            // The chosen model reads English too, but the main one is better at it, code above all.
+            var readings = try reader.read(boxes, in: pixels)
+            let others = readings.indices.filter { !script.appears(in: readings[$0].text) }
+            for (i, reading) in zip(others, try recognizer.read(others.map { boxes[$0] }, in: pixels)) where reading.confidence >= readings[i].confidence { readings[i] = reading }
+            return readings.map(Self.inSpokenOrder)
+        }
+        var readings = try recognizer.read(boxes, in: pixels)
+        guard language == .automatic else { return readings }
+        var foreign = Dictionary(grouping: readings.indices.filter { readings[$0].script != nil }, by: { readings[$0].script! })
+        // Short lines say little about their script. Where the main model is unsure, try the one the rest of the page is in.
+        if let (usual, _) = foreign.max(by: { $0.value.count < $1.value.count }) {
+            foreign[usual]! += readings.indices.filter { readings[$0].script == nil && readings[$0].confidence < 0.93 && !readings[$0].characters.isEmpty }
+        }
+        for (script, lines) in foreign {
+            guard let reader = try reader(for: script) else { continue }
+            for (i, reading) in zip(lines, try reader.read(lines.map { boxes[$0] }, in: pixels))
+            where script.appears(in: reading.text) && reading.confidence > min(readings[i].confidence, 0.9) {
+                readings[i] = reading.borrowing(from: readings[i], unless: script.appears)
+            }
+        }
+        return readings.map(Self.inSpokenOrder)
+    }
+
+    private static func inSpokenOrder(_ reading: Reading) -> Reading {
+        var r = reading
+        r.characters = Bidi.spokenOrder(r.characters)
+        return r
+    }
+
+    private func reader(for script: Script) throws -> Recognizer? {
+        if let reader = readers[script] { return reader }
+        let folder = scripts.appendingPathComponent(script.rawValue)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return nil }
+        let reader = try Recognizer(path: folder.appendingPathComponent("rec.onnx").path, dictionary: folder.appendingPathComponent("dict.txt").path, workers: workers)
+        readers[script] = reader
+        return reader
+    }
+
+    /// Small pictures, such as toolbar icons, look like Chinese characters to the reader. One or two of those, unsure
+    /// and alone among text in another script, are icons.
+    static func withoutIcons(_ lines: [TextLine]) -> [TextLine] {
+        func isHan(_ c: Character) -> Bool { c.unicodeScalars.allSatisfy { (0x2E80...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) } }
+        let suspects = lines.map { $0.text.count <= 3 && $0.confidence < 0.95 && $0.text.allSatisfy { isHan($0) || $0.isWhitespace || $0.isPunctuation } }
+        let others = zip(lines, suspects).filter { !$1 }.map(\.0)
+        guard !others.isEmpty, !others.contains(where: { $0.text.contains(where: isHan) }) else { return lines }
+        return zip(lines, suspects).filter { line, suspect in !suspect || !line.text.contains(where: isHan) }.map(\.0)
+    }
+
+    private static let margin = 16
+
+    /// A loose selection often clips the tops or tails of the lines next to it. Those read as nonsense, so drop them.
+    static func withoutSlivers(_ lines: [TextLine], height: CGFloat) -> [TextLine] {
+        let whole = lines.filter { $0.bounds.minY > 0 && $0.bounds.maxY < height }
+        guard !whole.isEmpty else { return lines }
+        let usual = Page.median(whole.map(\.bounds.height))
+        return lines.filter { line in
+            let b = line.bounds
+            if b.minY > 0, b.maxY < height { return true }
+            let visible = min(b.maxY, height) - max(b.minY, 0)
+            return visible > usual * 0.72 || line.confidence > 0.93
+        }
+    }
+
+    /// Finding text needs far less detail than reading it, so big captures are searched at reduced size.
+    private static func detectionScale(_ image: PixelImage) -> Float {
+        let area = Float(image.width * image.height)
+        return min(1, max(0.5, (1_500_000 / area).squareRoot()))
+    }
+
+    /// Icons and photographs produce unsure readings. Below this they are noise, not text.
+    private let minimumConfidence: Float = 0.4
+}

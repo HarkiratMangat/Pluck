@@ -1,0 +1,180 @@
+import AppKit
+import Combine
+import UniformTypeIdentifiers
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
+    private var status: NSStatusItem?
+    private var watching: Set<AnyCancellable> = []
+    private let preferences = Preferences.shared
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = Self.mainMenu()
+        HotKeys.shared.perform = { action in MainActor.assumeIsolated { self.perform(action) } }
+        preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
+        preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
+        CaptureController.shared.needsPermission = { Windows.shared.showWelcome() }
+        ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
+        if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") { Windows.shared.showWelcome() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(); ResultCard.shared.warm() }
+        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck is up to date", "Version \(Updater.version) is installed."), near: nil) }
+        #if DEBUG
+        Rehearsal.runIfAsked()
+        #endif
+    }
+
+    /// Opening the app a second time is how people look for it when the icon is hidden or lost behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { Windows.shared.showSettings() }
+        return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if let url = urls.first(where: \.isFileURL) { readFile(url) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { History.shared.flush() }
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
+    private func perform(_ action: Action) {
+        switch action {
+        case .capture: CaptureController.shared.begin()
+        case .captureJoined: CaptureController.shared.begin(Intent(joinsLines: preferences.keepLineBreaks))
+        case .captureAdding: CaptureController.shared.begin(Intent(addsToClipboard: true))
+        case .captureAgain: CaptureController.shared.again()
+        case .history: Windows.shared.showHistory()
+        }
+    }
+
+    // MARK: Menu bar
+
+    private func showIcon(_ visible: Bool) {
+        if visible, status == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            item.button?.image = Ink.menuIcon
+            item.button?.toolTip = "Pluck"
+            let menu = NSMenu()
+            menu.delegate = self
+            item.menu = menu
+            status = item
+        } else if !visible, let item = status {
+            NSStatusBar.system.removeStatusItem(item)
+            status = nil
+        }
+    }
+
+    #if DEBUG
+    var statusMenu: NSMenu? { status?.menu }
+    func openMenu() { status?.button?.performClick(nil) }
+    /// Opens a submenu the way a click does, for pictures.
+    func openSubmenu(_ title: String) { status?.menu?.items.first { $0.title == title }.map { item in item.submenu?.popUp(positioning: nil, at: NSPoint(x: 700, y: 850), in: nil) } }
+    func closeMenu() { status?.menu?.cancelTracking(); status?.menu?.items.forEach { $0.submenu?.cancelTracking() } }
+    #endif
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === status?.menu else { return }
+        menu.removeAllItems()
+        func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", to target: NSMenu? = nil) {
+            let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
+            item.target = self
+            if let action, let s = preferences.shortcuts[action] {
+                item.keyEquivalent = s.menuKey
+                item.keyEquivalentModifierMask = s.modifiers
+            }
+            (target ?? menu).addItem(item)
+        }
+        func submenu(_ title: String) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), inner = NSMenu()
+            item.submenu = inner
+            menu.addItem(item)
+            return inner
+        }
+        // Short on purpose: the shortcut does the everyday work, and whatever is occasional waits one level down.
+        if ScreenGrabber.isAllowed {
+            add("Capture Text", #selector(capture), .capture)
+            add("Capture Last Area", #selector(captureAgain), .captureAgain)
+        } else {
+            add("Allow Screen Recording…", #selector(allow))
+        }
+        if preferences.historyLimit > 0 {
+            let recent = submenu("Copy Recent")
+            for entry in History.shared.entries.prefix(8) {
+                let preview = entry.preview
+                add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
+                recent.items.last?.representedObject = entry.text
+                recent.items.last?.toolTip = String(entry.text.prefix(600))
+            }
+            if !recent.items.isEmpty { recent.addItem(.separator()) }
+            add("Show History", #selector(showHistory), .history, to: recent)
+        }
+        let read = submenu("Read Image")
+        add("From Clipboard", #selector(readClipboard), to: read)
+        add("From File…", #selector(chooseFile), to: read)
+        menu.addItem(.separator())
+        add("Settings…", #selector(showSettings), key: ",")
+        add("Quit Pluck", #selector(quit), key: "q")
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(readClipboard): CaptureController.clipboardHasImage
+        case #selector(captureAgain): preferences.lastArea != nil
+        default: true
+        }
+    }
+
+    // The menu needs a moment to leave the screen, or it ends up in the picture.
+    @objc private func capture() { afterMenu { CaptureController.shared.begin() } }
+    @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
+    @objc private func allow() { Windows.shared.showWelcome() }
+    @objc private func readClipboard() { CaptureController.shared.readClipboardImage() }
+    @objc private func copyEntry(_ item: NSMenuItem) { if let text = item.representedObject as? String { Clipboard.copy(text) } }
+    @objc private func showHistory() { Windows.shared.showHistory() }
+    @objc private func showSettings() { Windows.shared.showSettings() }
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    private func afterMenu(_ work: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { MainActor.assumeIsolated(work) }
+    }
+
+    @objc private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.message = "Choose an image to read the text from."
+        panel.prompt = "Read"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        readFile(url)
+    }
+
+    private func readFile(_ url: URL) {
+        guard let image = ImageFile.load(url) else {
+            return ResultCard.shared.show(.failure("“\(url.lastPathComponent)” could not be opened", "Choose a PNG, JPEG, HEIC or other image file."), near: nil)
+        }
+        CaptureController.shared.read(image)
+    }
+
+    /// Never shown for a menu bar app, but without it ⌘C, ⌘V, ⌘Z and ⌘W do nothing in its windows.
+    private static func mainMenu() -> NSMenu {
+        let main = NSMenu()
+        func submenu(_ title: String, _ items: [(String, Selector, String, NSEvent.ModifierFlags)]) {
+            let menu = NSMenu(title: title)
+            for (name, action, key, modifiers) in items {
+                let item = NSMenuItem(title: name, action: action, keyEquivalent: key)
+                item.keyEquivalentModifierMask = modifiers
+                menu.addItem(item)
+            }
+            let holder = NSMenuItem()
+            holder.submenu = menu
+            main.addItem(holder)
+        }
+        submenu("Pluck", [("Settings…", #selector(showSettings), ",", .command), ("Quit Pluck", #selector(NSApplication.terminate(_:)), "q", .command)])
+        submenu("Edit", [
+            ("Undo", Selector(("undo:")), "z", .command), ("Redo", Selector(("redo:")), "z", [.command, .shift]),
+            ("Cut", #selector(NSText.cut(_:)), "x", .command), ("Copy", #selector(NSText.copy(_:)), "c", .command),
+            ("Paste", #selector(NSText.paste(_:)), "v", .command), ("Select All", #selector(NSText.selectAll(_:)), "a", .command),
+        ])
+        submenu("Window", [("Close", #selector(NSWindow.performClose(_:)), "w", .command), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m", .command)])
+        return main
+    }
+}

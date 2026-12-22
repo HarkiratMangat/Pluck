@@ -1,0 +1,17 @@
+import AppKit
+
+let arguments = CommandLine.arguments
+if arguments.contains("--preflight") {
+    // A new process sees a permission change at once; a running one may not.
+    exit(ScreenGrabber.isAllowed ? 0 : 1)
+}
+if let i = arguments.firstIndex(of: "--read"), arguments.count > i + 1 {
+    exit(CommandLineReader.run(path: arguments[i + 1]))
+}
+
+MainActor.assumeIsolated {
+    let delegate = AppDelegate()
+    NSApplication.shared.delegate = delegate
+    NSApplication.shared.setActivationPolicy(.accessory)
+    withExtendedLifetime(delegate) { NSApplication.shared.run() }
+}

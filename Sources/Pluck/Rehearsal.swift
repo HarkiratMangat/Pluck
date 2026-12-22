@@ -1,0 +1,171 @@
+import AppKit
+import PluckCore
+import Carbon.HIToolbox
+
+/// Where Pluck keeps things. Debug builds started with PLUCK_REHEARSAL use a private set.
+enum Place {
+    #if DEBUG
+    static let isRehearsal = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil
+    #else
+    static let isRehearsal = false
+    #endif
+    static let defaults = isRehearsal ? UserDefaults(suiteName: "app.pluck.rehearsal.data")! : .standard
+    static let clipboard = isRehearsal ? NSPasteboard(name: .init("app.pluck.rehearsal")) : .general
+    static let folder = isRehearsal ? "Pluck Rehearsal" : "Pluck"
+}
+
+/// Prints how long after the mouse button came up each step finished. Compiled out of release builds.
+enum Trace {
+    #if DEBUG
+    static var zero = CFAbsoluteTimeGetCurrent()
+    static func start() { zero = CFAbsoluteTimeGetCurrent() }
+    static func mark(_ name: String) { print("  \(name) +\(Int((CFAbsoluteTimeGetCurrent() - zero) * 1000)) ms") }
+    #else
+    @inline(__always) static func start() {}
+    @inline(__always) static func mark(_ name: @autoclosure () -> String) {}
+    #endif
+}
+
+#if DEBUG
+private extension NSImage {
+    func tinted(_ color: NSColor) -> NSImage {
+        NSImage(size: size, flipped: false) { r in self.draw(in: r); color.set(); r.fill(using: .sourceAtop); return true }
+    }
+}
+
+/// Drives the real overlay with made-up mouse and key events and prints what happened.
+@MainActor
+enum Rehearsal {
+    static func runIfAsked() {
+        guard let script = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] else { return }
+        setbuf(stdout, nil)
+        Task {
+            for step in script.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) { await perform(step) }
+        }
+    }
+
+    private static var held: NSEvent.ModifierFlags = []
+    private static var overlays: [OverlayPanel] { NSApp.windows.compactMap { $0 as? OverlayPanel }.filter(\.isVisible) }
+
+    private static func perform(_ step: String) async {
+        let words = step.split(separator: " ").map(String.init)
+        let started = CFAbsoluteTimeGetCurrent()
+        switch words[0] {
+        case "wait": try? await Task.sleep(for: .milliseconds(Int(words[1])!))
+        case "begin": CaptureController.shared.begin()
+        case "begin-append": CaptureController.shared.begin(Intent(addsToClipboard: true))
+        case "begin-join": CaptureController.shared.begin(Intent(joinsLines: true))
+        case "again": CaptureController.shared.again()
+        case "set":
+            let p = Preferences.shared, on = words[2] == "true"
+            switch words[1] {
+            case "freezesScreen": p.freezesScreen = on
+            case "showsResult": p.showsResult = on
+            case "keepLineBreaks": p.keepLineBreaks = on
+            case "historyLimit": p.historyLimit = Int(words[2])!; History.shared.trim()
+            case "model": p.model = Model(rawValue: words[2])!
+            default: Place.defaults.set(on, forKey: words[1])
+            }
+        case "icon":
+            let image = NSImage(size: NSSize(width: 36, height: 22), flipped: false) { r in
+                NSColor(white: 0.1, alpha: 1).setFill(); r.fill()
+                Ink.menuIcon.tinted(.white).draw(at: NSPoint(x: 9, y: 2), from: .zero, operation: .sourceOver, fraction: 1)
+                return true
+            }
+            if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
+        case "update":
+            Updater.shared.check()
+            for _ in 0..<100 { if case .checking = Updater.shared.state { try? await Task.sleep(for: .milliseconds(50)) } else { break } }
+            print("update: \(Updater.shared.state)".prefix(170))
+        case "install":
+            guard case .available(let release) = Updater.shared.state else { return print("nothing to install") }
+            Updater.shared.install(release)
+            for _ in 0..<200 {
+                try? await Task.sleep(for: .milliseconds(50))
+                if case .failed(let why) = Updater.shared.state { return print("refused: \(why)") }
+            }
+        case "language": Preferences.shared.language = Language(stored: words[1])
+        case "menuitems":
+            guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            for item in menu.items { print("  \(item.isSeparatorItem ? "---" : item.title)\(item.submenu.map { " > " + $0.items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ") } ?? "")") }
+        case "menu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openMenu() } }  // Not on the main queue, which a menu would hold up.
+        case "submenu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openSubmenu(words[1...].joined(separator: " ")) } }
+        case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()
+        case "settings": Windows.shared.showSettings(SettingsPane(rawValue: Int(words[1])!))
+        case "close": NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
+        case "deactivate": NSApp.hide(nil)
+        case "history": Windows.shared.showHistory()
+        case "welcome": Windows.shared.showWelcome()
+        case "card":
+            let area = NSRect(x: 500, y: 500, width: 300, height: 60)
+            if words[1] == "text" { ResultCard.shared.show(.text(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), added: false), near: area) }
+            else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
+            else { ResultCard.shared.show(.working, near: area) }
+        case "copy": Clipboard.copy(step.dropFirst(5).description)
+        case "seed":
+            for text in ["npm run build -- --watch", "Meeting moved to 3:45 PM on Thursday; bring the Q3 report.", "https://example.com/help?id=42", "func render(_ size: CGSize) -> CGImage? {\n    guard let ctx = makeContext(size) else { return nil }\n    return ctx.makeImage()\n}", "The ferry leaves at nine, so be at the pier by half past eight."] { History.shared.add(text) }
+        case "shot": // shot file window-title, or shot file x y w h
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            if words.count == 6 { shot.arguments = ["-x", "-C", "-R" + words[2...5].joined(separator: ","), words[1]] }
+            else {
+                let title = words.dropFirst(2).joined(separator: " ")
+                guard let w = NSApp.windows.first(where: { $0.isVisible && ($0.title == title || "\(type(of: $0))" == title) }) else { return print("no window \(title)") }
+                shot.arguments = ["-x", "-o", "-l\(w.windowNumber)", words[1]]
+            }
+            await withCheckedContinuation { c in
+                shot.terminationHandler = { _ in c.resume() }
+                do { try shot.run() } catch { c.resume() }
+            }
+        case "move": // move title x y: put a window at a known place, measured from the top left
+            guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == words[1...].dropLast(2).joined(separator: " ") }) else { return print("no window") }
+            w.setFrameTopLeftPoint(NSPoint(x: Double(words[words.count - 2])!, y: NSScreen.screens[0].frame.height - Double(words[words.count - 1])!))
+        case "drag", "press":
+            // drag x y w h [steps] in points from the top left of the main screen; press leaves the button down.
+            let n = words[1...4].map { Double($0)! }, count = words.count > 5 ? Int(words[5])! : 12
+            guard let panel = overlays.first(where: { $0.displayID == NSScreen.screens[0].displayID }) else { return print("no overlay") }
+            func event(_ type: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: panel.frame.height - y), modifierFlags: held, timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            }
+            panel.sendEvent(event(.leftMouseDown, n[0], n[1]))
+            for i in 1...count {
+                let t = Double(i) / Double(count)
+                panel.sendEvent(event(.leftMouseDragged, n[0] + n[2] * t, n[1] + n[3] * t))
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            if words[0] == "drag" { panel.sendEvent(event(.leftMouseUp, n[0] + n[2], n[1] + n[3])) }
+        case "hotkey": // What macOS sends when the shortcut is pressed, delivered the same way.
+            print("shortcuts refused by macOS: \(HotKeys.shared.failed.count)")
+            var event: EventRef?, id = EventHotKeyID(signature: 0x504C_434B, id: 0)
+            CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+            SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+            SendEventToEventTarget(event, GetApplicationEventTarget())
+        case "modifiers": // modifiers none|shift|option
+            let flags: NSEvent.ModifierFlags = words[1] == "shift" ? .shift : words[1] == "option" ? .option : []
+            let e = NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!
+            overlays.first?.surface.flagsChanged(with: e)
+            held = flags
+        case "appearance": NSApp.appearance = NSAppearance(named: words[1] == "light" ? .aqua : .darkAqua)
+        case "escape":
+            let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+            overlays.first?.surface.keyDown(with: e)
+        case "file": (NSApp.delegate as? AppDelegate)?.application(NSApp, open: [URL(fileURLWithPath: words[1...].joined(separator: " "))])
+        case "until": // until the clipboard changes
+            let before = Place.clipboard.changeCount
+            while Place.clipboard.changeCount == before, CFAbsoluteTimeGetCurrent() - started < 5 { try? await Task.sleep(for: .milliseconds(1)) }
+            print("clipboard after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
+        case "paste": print("clipboard: [\(Place.clipboard.string(forType: .string) ?? "nothing")]")
+        case "state": print("overlays \(overlays.count) ink \(NSApp.windows.filter { $0 is InkPanel && $0.isVisible }.count) keywindow \(NSApp.keyWindow.map { "\(type(of: $0))" } ?? "none") key \(overlays.contains(where: \.isKeyWindow)) active \(NSApp.isActive) selecting \(CaptureController.shared.isSelecting) cursor \(NSCursor.currentSystem?.image.size ?? .zero) front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-")")
+        case "memory":
+            var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+            print("memory \(info.phys_footprint / 1_048_576) MB")
+        case "windows": for w in NSApp.windows where w.isVisible { print("window \(w.windowNumber) \(type(of: w)) \(w.title) \(w.frame)") }
+        case "quit": NSApp.terminate(nil)
+        default: print("unknown step \(step)")
+        }
+    }
+}
+#endif
