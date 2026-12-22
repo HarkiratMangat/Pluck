@@ -83,17 +83,17 @@ strip -x "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null || true
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
 identity="${SIGN_IDENTITY:--}"
 
-# The helper that holds the key to history. Pluck's own releases all carry the same file, signed once, because the keychain
+# The service that holds the key to history. Pluck's own releases all carry the same files, signed once, because the keychain
 # knows it by its exact contents: see Sources/Keeper. Rebuilding it would lock everyone out of their history.
 if [ "$identity" != "-" ]; then
-  mkdir -p "$app/Contents/Helpers"
+  mkdir -p "$app/Contents/XPCServices"
   leaf=$(security find-certificate -c "$identity" -p | openssl x509 -outform der | shasum | cut -c1-40)
   if [ -z "${REHEARSAL:-}" ] && grep -q "$leaf" Resources/Helpers/certificate 2>/dev/null; then
-    cp Resources/Helpers/keeper "$app/Contents/Helpers/keeper"
+    cp -R "Resources/Helpers/$id.keeper.xpc" "$app/Contents/XPCServices/"
   else
-    scripts/make-keeper.sh "$id" "$leaf" "$identity" "$app/Contents/Helpers/keeper"
+    scripts/make-keeper.sh "$id" "$leaf" "$identity" "$app/Contents/XPCServices"
   fi
-  codesign --verify --strict "$app/Contents/Helpers/keeper"
+  codesign --verify --strict "$app/Contents/XPCServices/$id.keeper.xpc"
 fi
 
 codesign --force --options runtime --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null

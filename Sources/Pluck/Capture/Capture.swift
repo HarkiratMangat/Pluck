@@ -19,6 +19,8 @@ final class CaptureController: NSObject, OverlayDelegate {
     private var intent = Intent()
     private var content: Task<SCShareableContent, Error>?
     private var frozen: [CGDirectDisplayID: CGImage] = [:]
+    /// Which windows were where when the screen was frozen.
+    private var frozenWindows: [[CFString: Any]]?
     private var early: (rect: CGRect, display: CGDirectDisplayID, taken: Date, work: Task<Result, Error>)?
     private var session = 0
     private var isStarting = false
@@ -51,6 +53,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         Task {
             do {
                 let content = try await ScreenGrabber.content()
+                let windows = Exclusions.windowList()
                 let screens = NSScreen.screens.map { ($0.displayID, $0.backingScaleFactor) }
                 let images = try await withThrowingTaskGroup(of: (CGDirectDisplayID, CGImage).self) { group in
                     for (id, scale) in screens {
@@ -61,6 +64,7 @@ final class CaptureController: NSObject, OverlayDelegate {
                 guard current == session, isStarting else { return }
                 isStarting = false
                 frozen = images
+                frozenWindows = windows
                 present()
             } catch {
                 guard current == session else { return }
@@ -175,29 +179,32 @@ final class CaptureController: NSObject, OverlayDelegate {
     private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID].compactMap { $0 }) }
 
     private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat) -> Task<Result, Error> {
+        let needsApps = Exclusions.shared.needsApps, frozenWindows = frozenWindows
         let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
         let still = frozen[display], content = content
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         return Task {
-            let image: CGImage
+            let image: CGImage, owners: Set<String>
             if let still {
                 let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
                 guard let crop = still.cropping(to: pixels) else { throw ScreenGrabber.GrabError.displayGone }
                 image = crop
+                owners = needsApps ? Exclusions.owners(of: rect, on: display, in: frozenWindows) : []
             } else {
                 let found: SCShareableContent
                 if let content { found = try await content.value } else { found = try await ScreenGrabber.content() }
                 image = try await ScreenGrabber.image(of: display, rect: rect, scale: scale, hiding: hidden, in: found)
+                owners = needsApps ? Exclusions.owners(of: rect, on: display) : []
             }
             Trace.mark("picture taken")
             try Task.checkCancellation()
-            return try await Reader.shared.read(image, model: model, language: language, codes: codes)
+            var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+            result.owners = owners
+            return result
         }
     }
 
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
-        // Looked up while the text is being read, so nobody waits for it.
-        let owners = Exclusions.shared.needsApps ? Task.detached { Exclusions.owners(of: rect, on: display) } : nil
         let slow = Task {
             try await Task.sleep(for: .milliseconds(450))
             if !Task.isCancelled { ResultCard.shared.show(.working, near: area) }
@@ -208,7 +215,7 @@ final class CaptureController: NSObject, OverlayDelegate {
                 let result = try await work.value
                 Trace.mark("text read")
                 slow.cancel()
-                _ = Delivery.deliver(result, intent: intent, near: area, owners: await owners?.value ?? [])
+                _ = Delivery.deliver(result, intent: intent, near: area, owners: result.owners)
             } catch {
                 slow.cancel()
                 fail(error, near: area)
@@ -238,9 +245,9 @@ final class CaptureController: NSObject, OverlayDelegate {
             // Shown only once the picture is safely taken, since it is not on the list of windows to leave out.
             _ = try? await work.value
             panel.orderFrontRegardless()
-            panel.ink.fadeAway { [weak self] in
+            panel.ink.fadeAway {
                 panel.orderOut(nil)
-                self?.fading.removeAll { $0 === panel }
+                self.fading.removeAll { $0 === panel }
             }
         }
         let area = CGRect(x: screen.frame.minX + last.rect.minX, y: screen.frame.maxY - last.rect.maxY, width: last.rect.width, height: last.rect.height)
@@ -307,6 +314,8 @@ enum Delivery {
         }
         let board = Place.clipboard
         var full = text, added = false
+        // Something private stays private when more is added to it.
+        let marks = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"].map { NSPasteboard.PasteboardType($0) }.filter { board.types?.contains($0) == true }
         if intent.addsToClipboard, let existing = board.string(forType: .string), !existing.isEmpty {
             full = existing + preferences.joiner.string + text
             added = true
@@ -316,6 +325,7 @@ enum Delivery {
         Trace.mark("on the clipboard")
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let isKept = preferences.historyLimit > 0 && !intent.isUnsaved && Exclusions.shared.reason(for: text, owners: owners) == nil
+        if added { for mark in marks { board.setData(Data(), forType: mark) } }
         // The agreed sign for clipboard managers to leave something alone.
         if !isKept, preferences.historyLimit > 0, preferences.hidesUnsaved { board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) }
         let entry = isKept ? History.shared.add(text) : Entry(text: text)

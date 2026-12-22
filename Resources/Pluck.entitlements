@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <!-- macOS only recognises a bundled library as ours if both are signed through Apple, which Pluck is not. -->
-  <key>com.apple.security.cs.disable-library-validation</key><true/>
+  <!-- Asked for by the history service. Never give it to a build that turns off any part of the hardened runtime. -->
+  <key>app.pluck.history</key><true/>
 </dict></plist>

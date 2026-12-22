@@ -10,7 +10,7 @@ final class Exclusions: ObservableObject {
         case except, only
         var id: String { rawValue }
     }
-    enum Reason: Equatable { case asked, app, phrase, secret, card, code }
+    enum Reason: Equatable { case asked, app, phrase, secret, card, code, notReady }
 
     private let store = Place.defaults
     @Published var appRule: Rule { didSet { store.set(appRule.rawValue, forKey: "appRule") } }
@@ -20,6 +20,8 @@ final class Exclusions: ObservableObject {
     /// As private as the captures themselves, so they are locked with the same key.
     @Published private(set) var phrases: [Rule: [String]] = [:]
     private var key: SymmetricKey?
+    /// The saved phrases could not be opened and have to be entered again.
+    @Published private(set) var lostPhrases = false
 
     private init() {
         appRule = Rule(rawValue: store.string(forKey: "appRule") ?? "") ?? .except
@@ -29,7 +31,13 @@ final class Exclusions: ObservableObject {
 
     func unlock(_ key: SymmetricKey) {
         self.key = key
-        guard let locked = store.data(forKey: "phrases"), let data = try? Vault.open(locked, key), let saved = try? JSONDecoder().decode([String: [String]].self, from: data) else { return }
+        guard let locked = store.data(forKey: "phrases") else { return }
+        guard let data = try? Vault.open(locked, key), let saved = try? JSONDecoder().decode([String: [String]].self, from: data) else {
+            // Locked with a key that is gone. Say so, or phrases someone relies on would quietly stop working.
+            store.removeObject(forKey: "phrases")
+            lostPhrases = true
+            return
+        }
         phrases = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in Rule(rawValue: k).map { ($0, v) } })
     }
 
@@ -46,8 +54,15 @@ final class Exclusions: ObservableObject {
     /// Whether finding out which apps lie under a selection is worth the trouble.
     var needsApps: Bool { appRule == .only || !(apps[.except] ?? []).isEmpty }
 
+    /// Under a selection, but nobody knows whose window it was.
+    nonisolated static let unknown = "?"
+
     /// Nil when the text may be saved. `owners` are the apps under the selection, nil if it did not come from the screen.
     func reason(for text: String, owners: Set<String>?) -> Reason? {
+        // There are phrases, and they can't be read yet.
+        if key == nil, store.data(forKey: "phrases") != nil || phraseRule == .only { return .notReady }
+        // Better one capture too few in history than one too many.
+        if needsApps, owners?.contains(Self.unknown) == true { return .app }
         let listed = Set(apps[appRule] ?? [])
         switch appRule {
         // One listed app under a corner of the selection is enough to leave it out.
@@ -63,11 +78,13 @@ final class Exclusions: ObservableObject {
         return nil
     }
 
+    nonisolated static func windowList() -> [[CFString: Any]]? { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] }
+
     /// The apps whose windows can be seen inside an area, in points from the top left of its display.
-    nonisolated static func owners(of area: CGRect, on display: CGDirectDisplayID) -> Set<String> {
+    nonisolated static func owners(of area: CGRect, on display: CGDirectDisplayID, in windows: [[CFString: Any]]? = windowList()) -> Set<String> {
         let origin = CGDisplayBounds(display).origin, place = area.offsetBy(dx: origin.x, dy: origin.y), me = getpid()
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] else { return [] }
-        let windows = list.compactMap { w -> (pid: pid_t, frame: CGRect)? in
+        guard let list = windows else { return [unknown] }
+        let shown = list.compactMap { w -> (pid: pid_t, frame: CGRect)? in
             guard let pid = w[kCGWindowOwnerPID] as? pid_t, pid != me, (w[kCGWindowAlpha] as? Double ?? 1) > 0.05,
                   let bounds = w[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds), frame.intersects(place) else { return nil }
             return (pid, frame)
@@ -77,9 +94,9 @@ final class Exclusions: ObservableObject {
         let n = 12
         for i in 0..<n { for j in 0..<n {
             let point = CGPoint(x: place.minX + place.width * (CGFloat(i) + 0.5) / CGFloat(n), y: place.minY + place.height * (CGFloat(j) + 0.5) / CGFloat(n))
-            if let w = windows.first(where: { $0.frame.contains(point) }) { seen.insert(w.pid) }
+            if let w = shown.first(where: { $0.frame.contains(point) }) { seen.insert(w.pid) }
         } }
-        return Set(seen.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier })
+        return Set(seen.map { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier ?? unknown })
     }
 }
 

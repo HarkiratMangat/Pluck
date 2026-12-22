@@ -5,6 +5,8 @@ import PluckCore
 struct Result {
     var page: Page
     var codes: [(text: String, bounds: CGRect)] = []
+    /// The apps whose windows were in the picture. Empty unless a rule asks for them.
+    var owners: Set<String> = []
 
     func text(_ options: TextOptions) -> String {
         guard !codes.isEmpty else { return page.text(options) }
