@@ -9,7 +9,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version=1.32.0
 commit=fab30a46491a40f5e4c968b80e8a59acbbb91b53
-[ -f Vendor/onnxruntime/libonnxruntime.a ] && exit 0
+library=Vendor/onnxruntime/libonnxruntime.a
+reports() { grep -qaE 'events\.data\.microsoft|OneCollector' "$1"; }
+if [ -f "$library" ]; then
+  if reports "$library"; then echo "Telemetry code in $library. Delete it and build again." >&2; exit 1; fi
+  exit 0
+fi
 root=$PWD; work="$root/.build/runtime"
 mkdir -p "$work"
 [ -d "$work/source" ] || git clone -q --depth 1 --branch "v$version" https://github.com/microsoft/onnxruntime.git "$work/source"
@@ -23,7 +28,11 @@ export PATH="$work/venv/bin:$PATH"
   --compile_no_warning_as_error --osx_arch arm64 --apple_deploy_target 14.0 --include_ops_by_config "$root/scripts/runtime-ops.config" \
   --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF CMAKE_POLICY_VERSION_MINIMUM=3.5 --build_dir "$work/out") > "$work/build.log" 2>&1 \
   || { tail -20 "$work/build.log" >&2; exit 1; }
+made="$work/libonnxruntime.a"
+rm -f "$made"
+find "$work/out/MinSizeRel" -name '*.a' | grep -vE 'gtest|gmock|test' | tr '\n' '\0' | xargs -0 libtool -static -no_warning_for_no_symbols -o "$made"
+if reports "$made"; then echo "Telemetry code in the runtime." >&2; exit 1; fi
+# Into place only once it has passed.
 mkdir -p Vendor/onnxruntime
-find "$work/out/MinSizeRel" -name '*.a' | grep -vE 'gtest|gmock|test' | tr '\n' '\0' | xargs -0 libtool -static -no_warning_for_no_symbols -o Vendor/onnxruntime/libonnxruntime.a
 cp "$work/source/LICENSE" "$work/source/ThirdPartyNotices.txt" Vendor/onnxruntime/
-if grep -qaE 'events\.data\.microsoft|OneCollector' Vendor/onnxruntime/libonnxruntime.a; then echo "Telemetry code in the runtime." >&2; exit 1; fi
+mv "$made" "$library"

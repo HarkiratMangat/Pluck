@@ -2,7 +2,7 @@
 # Compiles a product and prints only what matters. Usage: scripts/build.sh [Pluck|PluckBench]
 set -uo pipefail
 cd "$(dirname "$0")/.."
-scripts/build-runtime.sh
+scripts/build-runtime.sh || exit 1
 # The macOS 27 SDK needs Xcode's macro plugins for SwiftUI; the 26 SDK builds with the Command Line Tools alone.
 if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
   sdk=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.[0-9]*.sdk 2>/dev/null | sort -V | tail -1)
