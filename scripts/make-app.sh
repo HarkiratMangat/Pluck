@@ -5,7 +5,6 @@
 #   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/fetch-runtime.sh
 version="${VERSION:-1.0.0}"
 if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
   sdk=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.[0-9]*.sdk 2>/dev/null | sort -V | tail -1)
@@ -28,9 +27,8 @@ if [ ! -f Resources/AppIcon.icns ] || [ scripts/icon.swift -nt Resources/AppIcon
 fi
 
 rm -rf "$app"
-mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources/Models}
+mkdir -p "$app/Contents/"{MacOS,Resources/Models}
 cp "$binary" "$app/Contents/MacOS/Pluck"
-cp Vendor/onnxruntime/lib/libonnxruntime.1.dylib "$app/Contents/Frameworks/"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
 {
@@ -81,7 +79,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-strip -x "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null || true
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
 identity="${SIGN_IDENTITY:--}"
 
@@ -98,7 +95,6 @@ if [ "$identity" != "-" ]; then
   codesign --verify --strict "$app/Contents/XPCServices/$id.keeper.xpc"
 fi
 
-codesign --force --options runtime --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
 codesign --force --options runtime --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"
