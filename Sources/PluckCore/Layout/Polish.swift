@@ -21,8 +21,9 @@ public struct Polish: Equatable, Sendable {
         if removesBlankLines { lines = lines.filter { !$0.allSatisfy(\.isWhitespace) } }
         if plainPunctuation { lines = lines.map(Self.plain) }
         guard !isCode else { return lines.joined(separator: "\n") }
-        if calmsCapitals { lines = Self.calmed(lines) }
-        if capitalisesSentences { lines = Self.capitalised(lines) }
+        let loud = lines.map(Self.shouts)
+        if calmsCapitals { lines = Self.calmed(lines, loud) }
+        if capitalisesSentences { lines = Self.capitalised(lines, loud) }
         return lines.joined(separator: "\n")
     }
 
@@ -51,8 +52,9 @@ public struct Polish: Equatable, Sendable {
         return body.isEmpty ? nil : (line.first == " " && isCode ? String(indent) : "") + body
     }
 
+    /// "J. Smith" is a name, so a capital counts only with a bracket.
     private static func withoutBullet(_ line: String) -> String {
-        line.replacingOccurrences(of: #"^\s*([•◦▪‣●○–—*·☐☑✓✔➤➜→-]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)])\s+(?=\S)"#, with: "", options: .regularExpression)
+        line.replacingOccurrences(of: #"^\s*([•◦▪‣●○–—*·☐☑✓✔➤➜→-]|\(?\d{1,3}[.)]|\(?[a-zA-Z]\)|[a-z]\.)\s+(?=\S)"#, with: "", options: .regularExpression)
     }
 
     private static func plain(_ line: String) -> String {
@@ -78,13 +80,13 @@ public struct Polish: Equatable, Sendable {
         return Dictionary(uniqueKeysWithValues: days.map { ($0, $0.prefix(1).uppercased() + $0.dropFirst()) })
     }()
 
+    private static func shouts(_ s: String) -> Bool {
+        let letters = s.filter(\.isLetter)
+        return letters.count >= 5 && letters.filter { $0.isUppercase }.count * 10 >= letters.filter { $0.isUppercase || $0.isLowercase }.count * 9 && letters.contains(where: \.isUppercase)
+    }
+
     /// TURNS THIS into this. Lines with ordinary writing in them are not touched, nor is a lone word, which may be a name.
-    private static func calmed(_ lines: [String]) -> [String] {
-        func shouts(_ s: String) -> Bool {
-            let letters = s.filter(\.isLetter)
-            return letters.count >= 5 && letters.filter { $0.isUppercase }.count * 10 >= letters.filter { $0.isUppercase || $0.isLowercase }.count * 9 && letters.contains(where: \.isUppercase)
-        }
-        let loud = lines.map(shouts)
+    private static func calmed(_ lines: [String], _ loud: [Bool]) -> [String] {
         guard loud.contains(true), lines.enumerated().contains(where: { loud[$0.offset] && $0.element.split(separator: " ").count >= 2 }) else { return lines }
         var result = lines
         for i in lines.indices where loud[i] {
@@ -100,18 +102,18 @@ public struct Polish: Equatable, Sendable {
                 return lower
             }.joined(separator: " ")
         }
-        return capitalised(result, only: loud)
+        return capitalised(result, loud, only: loud)
     }
 
     private static let shortened: Set<String> = ["e.g.", "i.e.", "etc.", "vs.", "mr.", "mrs.", "ms.", "dr.", "prof.", "st.", "no.", "approx.", "a.m.", "p.m.", "inc.", "ltd.", "jr.", "sr.", "cf.", "fig."]
 
-    private static func capitalised(_ lines: [String], only: [Bool]? = nil) -> [String] {
+    private static func capitalised(_ lines: [String], _ loud: [Bool], only: [Bool]? = nil) -> [String] {
         let longest = lines.map(\.count).max() ?? 0
         var starts = true, result: [String] = []
         for (i, line) in lines.enumerated() {
             if line.allSatisfy(\.isWhitespace) { starts = true; result.append(line); continue }
-            // A short line before this one was a heading or an item of its own, not half a sentence.
-            if i > 0, lines[i - 1].count * 10 < longest * 6 || longest < 24 { starts = true }
+            // A short or loud line before this one was a heading or an item of its own, not half a sentence.
+            if i > 0, lines[i - 1].count * 10 < longest * 6 || longest < 24 || loud[i - 1] && !loud[i] { starts = true }
             var words: [String] = []
             for word in line.split(separator: " ", omittingEmptySubsequences: false).map(String.init) {
                 var w = word

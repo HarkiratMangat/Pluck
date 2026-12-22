@@ -18,7 +18,7 @@ enum Vault {
 
     /// Nil while the keychain is locked or says no. Takes about a tenth of a second, so it is asked once, off the main thread.
     static func key() -> SymmetricKey? {
-        switch keeper("get") {
+        switch keeper("key") {
         case .done(let data) where data.count == 32: return SymmetricKey(data: data)
         case .refused: return nil
         default: return ownKey()
@@ -35,19 +35,26 @@ enum Vault {
 
     private enum Answer { case done(Data), refused, absent }
 
-    /// See Sources/Keeper: a helper that stays the same from version to version, so an update keeps its access to the key.
+    /// See Sources/Keeper: a service that stays the same from version to version, so an update keeps its access to the key.
     private static func keeper(_ request: String) -> Answer {
-        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/keeper")
-        guard FileManager.default.isExecutableFile(atPath: helper.path) else { return .absent }
-        let process = Process(), output = Pipe()
-        process.executableURL = helper
-        process.arguments = [request]
-        process.environment = [:]
-        process.standardOutput = output
-        guard (try? process.run()) != nil else { return .absent }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? .done(data) : process.terminationStatus == 3 ? .refused : .absent
+        let name = "\(Bundle.main.bundleIdentifier ?? "").keeper"
+        guard FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/XPCServices/\(name).xpc").path) else { return .absent }
+        for _ in 1...2 {
+            let connection = xpc_connection_create(name, nil)
+            xpc_connection_set_event_handler(connection) { _ in }
+            xpc_connection_resume(connection)
+            defer { xpc_connection_cancel(connection) }
+            let message = xpc_dictionary_create(nil, nil, 0)
+            xpc_dictionary_set_string(message, "ask", request)
+            let reply = xpc_connection_send_message_with_reply_sync(connection, message)
+            // It may only have been interrupted, so ask once more.
+            guard xpc_get_type(reply) == XPC_TYPE_DICTIONARY else { continue }
+            var length = 0
+            if let bytes = xpc_dictionary_get_data(reply, "key", &length) { return .done(Data(bytes: bytes, count: length)) }
+            return xpc_dictionary_get_bool(reply, "done") ? .done(Data()) : .refused
+        }
+        // The service is there and won't talk. Saving pauses: making a second key here would orphan the first one's history.
+        return .refused
     }
 
     // MARK: Without the keeper

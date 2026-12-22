@@ -1,36 +1,23 @@
 // Keeps the key that history is encrypted with, in the login keychain.
 //
 // macOS ties a keychain item to the exact build that made it. Pluck is not signed through Apple, so every update would be a
-// stranger to its own key and people would be asked for their password. This program is that one build: it is compiled once,
-// and the same file goes into every release. It answers only to Pluck, signed with Pluck's certificate, and never asks for
-// anything on screen.
+// stranger to its own key and people would be asked for their password. This service is that one build: it is compiled once,
+// and the same files go into every release.
 //
-//     keeper get      writes the 32-byte key to standard output, making one first if there is none
-//     keeper forget   deletes it
+// It is an XPC service, so macOS itself tells it who is asking. It answers only a program that is signed with Pluck's
+// certificate, carries Pluck's name, and has PluckHistory in its sealed Info.plist, which only hardened builds are given.
+// The key travels in the reply and nowhere else. Checking the caller by its process number would not do: a program can ask
+// first and turn into Pluck afterwards.
 //
-// Exit status: 0 done, 2 bad request, 3 the keychain is locked or refused, 4 the caller is not Pluck.
+//     {"ask": "key"}      answers {"key": 32 bytes}, making one first if there is none, or {"refused": true}
+//     {"ask": "forget"}   deletes it and answers {"done": true}, or {"refused": true}
 #include <Security/Security.h>
 #include <string.h>
-#include <unistd.h>
+#include <xpc/xpc.h>
 
-#ifndef CALLER
-#error "CALLER is the code requirement the calling app has to meet"
+#if !defined(CALLER) || !defined(SERVICE)
+#error "CALLER is the code requirement the calling app has to meet, SERVICE the name of the keychain item"
 #endif
-#ifndef SERVICE
-#define SERVICE "app.pluck.mac.history"
-#endif
-
-static int caller_is_pluck(void) {
-    pid_t pid = getppid();
-    CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &pid);
-    CFDictionaryRef who = CFDictionaryCreate(NULL, (const void *[]){kSecGuestAttributePid}, (const void *[]){number}, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    SecCodeRef code = NULL;
-    SecRequirementRef requirement = NULL;
-    if (SecCodeCopyGuestWithAttributes(NULL, who, kSecCSDefaultFlags, &code) != errSecSuccess) return 0;
-    if (SecRequirementCreateWithString(CFSTR(CALLER), kSecCSDefaultFlags, &requirement) != errSecSuccess) return 0;
-    // Still the same parent afterwards, so the answer goes to the process that was checked.
-    return SecCodeCheckValidity(code, kSecCSDefaultFlags, requirement) == errSecSuccess && getppid() == pid;
-}
 
 static CFMutableDictionaryRef item(void) {
     CFMutableDictionaryRef q = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -40,39 +27,62 @@ static CFMutableDictionaryRef item(void) {
     return q;
 }
 
-int main(int argc, char **argv) {
-    if (argc != 2) return 2;
-    if (!caller_is_pluck()) return 4;
+static bool get(UInt8 key[32]) {
+    CFMutableDictionaryRef query = item();
+    CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
+    CFDataRef found = NULL;
+    OSStatus status = SecItemCopyMatching(query, (CFTypeRef *)&found);
+    CFRelease(query);
+    if (status == errSecSuccess) {
+        bool whole = CFDataGetLength(found) == 32;
+        if (whole) CFDataGetBytes(found, CFRangeMake(0, 32), key);
+        CFRelease(found);
+        return whole;
+    }
+    if (status != errSecItemNotFound || SecRandomCopyBytes(kSecRandomDefault, 32, key) != errSecSuccess) return false;
+    CFMutableDictionaryRef new = item();
+    CFDataRef data = CFDataCreate(NULL, key, 32);
+    CFDictionarySetValue(new, kSecValueData, data);
+    CFDictionarySetValue(new, kSecAttrLabel, CFSTR("Pluck history"));
+    CFDictionarySetValue(new, kSecAttrDescription, CFSTR("encryption key"));
+    CFDictionarySetValue(new, kSecAttrSynchronizable, kCFBooleanFalse);
+    status = SecItemAdd(new, NULL);
+    CFRelease(data);
+    CFRelease(new);
+    return status == errSecSuccess;
+}
+
+static bool forget(void) {
+    CFMutableDictionaryRef query = item();
+    OSStatus status = SecItemDelete(query);
+    CFRelease(query);
+    return status == errSecSuccess || status == errSecItemNotFound;
+}
+
+static void answer(xpc_connection_t peer, xpc_object_t message) {
+    if (xpc_get_type(message) != XPC_TYPE_DICTIONARY) return;
+    xpc_object_t reply = xpc_dictionary_create_reply(message);
+    if (!reply) return;
+    const char *ask = xpc_dictionary_get_string(message, "ask");
+    UInt8 key[32];
+    if (ask && strcmp(ask, "key") == 0 && get(key)) xpc_dictionary_set_data(reply, "key", key, sizeof key);
+    else if (ask && strcmp(ask, "forget") == 0 && forget()) xpc_dictionary_set_bool(reply, "done", true);
+    else xpc_dictionary_set_bool(reply, "refused", true);
+    memset_s(key, sizeof key, 0, sizeof key);
+    xpc_connection_send_message(peer, reply);
+    xpc_release(reply);
+}
+
+static void accept_peer(xpc_connection_t peer) {
+    if (xpc_connection_set_peer_code_signing_requirement(peer, CALLER) != 0) { xpc_connection_cancel(peer); return; }
+    xpc_connection_set_event_handler(peer, ^(xpc_object_t message) { answer(peer, message); });
+    xpc_connection_resume(peer);
+}
+
+int main(void) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    SecKeychainSetUserInteractionAllowed(false);
+    SecKeychainSetUserInteractionAllowed(false);  // It may be refused, but never puts a question on the screen.
 #pragma clang diagnostic pop
-
-    if (strcmp(argv[1], "forget") == 0) {
-        OSStatus s = SecItemDelete(item());
-        return s == errSecSuccess || s == errSecItemNotFound ? 0 : 3;
-    }
-    if (strcmp(argv[1], "get") != 0) return 2;
-
-    CFMutableDictionaryRef q = item();
-    CFDictionarySetValue(q, kSecReturnData, kCFBooleanTrue);
-    CFDataRef found = NULL;
-    OSStatus s = SecItemCopyMatching(q, (CFTypeRef *)&found);
-    UInt8 key[32];
-    if (s == errSecSuccess && CFDataGetLength(found) == sizeof key) {
-        CFDataGetBytes(found, CFRangeMake(0, sizeof key), key);
-    } else if (s == errSecItemNotFound) {
-        if (SecRandomCopyBytes(kSecRandomDefault, sizeof key, key) != errSecSuccess) return 3;
-        CFMutableDictionaryRef add = item();
-        CFDictionarySetValue(add, kSecValueData, CFDataCreate(NULL, key, sizeof key));
-        CFDictionarySetValue(add, kSecAttrLabel, CFSTR("Pluck history"));
-        CFDictionarySetValue(add, kSecAttrDescription, CFSTR("encryption key"));
-        CFDictionarySetValue(add, kSecAttrSynchronizable, kCFBooleanFalse);
-        if (SecItemAdd(add, NULL) != errSecSuccess) return 3;
-    } else {
-        return 3;
-    }
-    ssize_t n = write(STDOUT_FILENO, key, sizeof key);
-    memset_s(key, sizeof key, 0, sizeof key);
-    return n == 32 ? 0 : 3;
+    xpc_main(accept_peer);
 }

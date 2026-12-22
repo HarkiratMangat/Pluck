@@ -22,5 +22,4 @@ A release is installed only if its checksum matches the one GitHub lists, it is 
 ## Limits worth knowing
 
 - Pluck is signed with a free certificate, not one from Apple. macOS can't vouch for it, so download it only from this repository.
-- Because of that certificate, macOS can't tie the bundled ONNX Runtime library to Pluck, and one check that normally does this is turned off. Everything else in the hardened runtime is on.
-- The history key is held by a helper that answers only to Pluck. Someone who controls your logged-in Mac could still get at it.
+- The history key is held by a service that answers only to Pluck, and macOS itself checks who is asking. Someone who controls your logged-in Mac could still get at it.

@@ -74,7 +74,7 @@ final class OverlayView: NSView {
     private var spaceHeld = false
     private var restTimer: Timer?
     /// The shortcut's own keys are usually still down when the overlay appears. They mean nothing until let go once.
-    private var modifiersArmed = false
+    private var modifiersArmed = NSEvent.modifierFlags.isDisjoint(with: Shortcut.allowed)
     private var finished = false
 
     override var isFlipped: Bool { true }
@@ -105,8 +105,12 @@ final class OverlayView: NSView {
         Ink.crosshair.set()
     }
 
+    /// Another display may have been the one listening when the keys came up.
+    private func arm(_ event: NSEvent) { if event.modifierFlags.isDisjoint(with: Shortcut.allowed) { modifiersArmed = true } }
+
     override func mouseMoved(with event: NSEvent) {
         guard !finished else { return }
+        arm(event)
         pointer = convert(event.locationInWindow, from: nil)
         if NSCursor.current != Ink.crosshair { Ink.crosshair.set() }
         ink.placeHint(at: pointer)
@@ -116,6 +120,7 @@ final class OverlayView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard !finished else { return }
+        arm(event)
         pointer = clamped(convert(event.locationInWindow, from: nil))
         anchor = pointer
         ink.showHint(nil, at: pointer)
@@ -123,6 +128,7 @@ final class OverlayView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard !finished, let from = anchor else { return }
+        arm(event)
         let next = clamped(convert(event.locationInWindow, from: nil))
         if spaceHeld, let s = selection {
             // Slide the whole selection, stopping at the edges without changing its size.
@@ -172,8 +178,8 @@ final class OverlayView: NSView {
 
     override func flagsChanged(with event: NSEvent) {
         guard !finished else { return }
-        let held = event.modifierFlags.intersection([.shift, .option, .command, .control])
-        if held.isEmpty { modifiersArmed = true }
+        arm(event)
+        let held = event.modifierFlags.intersection(Shortcut.allowed)
         ink.showHint(modifiersArmed ? delegate?.overlayHint(for: held) : nil, at: pointer)
     }
 

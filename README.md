@@ -86,7 +86,16 @@ Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. 
 
 ## How it compares
 
-@COMPARE@
+| | Wait | Peak memory | Errors, English | Errors, small text |
+|---|--:|--:|--:|--:|
+| **Pluck, Accurate** | 0.12 s | 228 MB | 0.3 | 0.4 |
+| **Pluck, Fastest** | 0.05 s | 135 MB | 0.6 | 1.2 |
+| Tesseract | 0.29 s | 169 MB | 0.5 | 3.9 |
+| docTR | 0.36 s | 910 MB | 2.0 | 6.0 |
+| EasyOCR | 2.0 s | 4.8 GB | 4.8 | 14.1 |
+| PaddleOCR-VL | 1.4 s | 2.3 GB | 0.1 | 0.7 |
+
+Errors are wrong, missing or extra letters per 100. Measured on an M1 Pro with screen text only. PaddleOCR-VL is better at Arabic, Persian and a few other scripts, for about twelve times the wait. We made the test ourselves, so read [how it was done](docs/comparison.md) before trusting it, with every engine and the reasons to doubt it.
 
 ## Build
 
@@ -98,7 +107,7 @@ cd Pluck
 scripts/make-app.sh
 ```
 
-The first build downloads ONNX Runtime from Microsoft's release page and checks it. The app lands in `dist/Pluck.app`.
+The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. The app lands in `dist/Pluck.app`.
 
 Without a certificate, macOS treats every build as a new app and asks for screen recording again. `SIGN_IDENTITY="name" scripts/make-app.sh` signs with one from your keychain and avoids that.
 

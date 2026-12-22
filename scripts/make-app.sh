@@ -5,7 +5,6 @@
 #   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/fetch-runtime.sh
 version="${VERSION:-1.0.0}"
 if [ -z "${SDKROOT:-}" ] && [ ! -d /Applications/Xcode.app ]; then
   sdk=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.[0-9]*.sdk 2>/dev/null | sort -V | tail -1)
@@ -28,9 +27,8 @@ if [ ! -f Resources/AppIcon.icns ] || [ scripts/icon.swift -nt Resources/AppIcon
 fi
 
 rm -rf "$app"
-mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources/Models}
+mkdir -p "$app/Contents/"{MacOS,Resources/Models}
 cp "$binary" "$app/Contents/MacOS/Pluck"
-cp Vendor/onnxruntime/lib/libonnxruntime.1.dylib "$app/Contents/Frameworks/"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
 {
@@ -58,6 +56,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <!-- Asked for by the history service. Never in a build that turns off any part of the hardened runtime. -->
+  <key>PluckHistory</key><string>1</string>
   <!-- Memory the models used goes straight back to the system when they close, about 100 MB. -->
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>LSMultipleInstancesProhibited</key><true/>
@@ -79,24 +79,22 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-strip -x "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null || true
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
 identity="${SIGN_IDENTITY:--}"
 
-# The helper that holds the key to history. Pluck's own releases all carry the same file, signed once, because the keychain
+# The service that holds the key to history. Pluck's own releases all carry the same files, signed once, because the keychain
 # knows it by its exact contents: see Sources/Keeper. Rebuilding it would lock everyone out of their history.
 if [ "$identity" != "-" ]; then
-  mkdir -p "$app/Contents/Helpers"
+  mkdir -p "$app/Contents/XPCServices"
   leaf=$(security find-certificate -c "$identity" -p | openssl x509 -outform der | shasum | cut -c1-40)
   if [ -z "${REHEARSAL:-}" ] && grep -q "$leaf" Resources/Helpers/certificate 2>/dev/null; then
-    cp Resources/Helpers/keeper "$app/Contents/Helpers/keeper"
+    cp -R "Resources/Helpers/$id.keeper.xpc" "$app/Contents/XPCServices/"
   else
-    scripts/make-keeper.sh "$id" "$leaf" "$identity" "$app/Contents/Helpers/keeper"
+    scripts/make-keeper.sh "$id" "$leaf" "$identity" "$app/Contents/XPCServices"
   fi
-  codesign --verify --strict "$app/Contents/Helpers/keeper"
+  codesign --verify --strict "$app/Contents/XPCServices/$id.keeper.xpc"
 fi
 
-codesign --force --options runtime --sign "$identity" "$app/Contents/Frameworks/libonnxruntime.1.dylib" 2>/dev/null
-codesign --force --options runtime --entitlements Resources/Pluck.entitlements --sign "$identity" --identifier "$id" "$app" 2>/dev/null
+codesign --force --options runtime --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

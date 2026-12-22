@@ -3,7 +3,7 @@
 # Usage: scripts/check-public.sh            checks every tracked file
 #        scripts/check-public.sh --staged   checks what is about to be committed (scripts/link-private.sh installs this)
 set -uo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(git rev-parse --show-toplevel)" || exit
 if [ "${1:-}" = "--staged" ]; then files=$(git diff --cached --name-only --diff-filter=ACMR); else files=$(git ls-files); fi
 [ -z "$files" ] && exit 0
 bad=0
