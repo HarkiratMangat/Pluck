@@ -4,6 +4,8 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- Pluck goes back to about 20 MB between captures. After one with colour in it, some 50 MB of emoji pictures used to stay behind.
+- Captures with colour in them are up to a quarter of a second faster.
 - The welcome window keeps asking for screen recording when a picture was read before it was allowed.
 - The Clean Up tab has its icon on macOS 14.
 - After an update, or a step back, Pluck names the version it installed.

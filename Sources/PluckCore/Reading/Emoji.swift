@@ -21,10 +21,28 @@ final class EmojiReader: @unchecked Sendable {
     private let lock = NSLock()
     private var isReady = false
 
-    /// Draws every emoji once. About a third of a second, in the background, the first time colour shows up in a capture.
+    /// Has the pictures ready, the first time colour shows up in a capture: from the table on disk, or by drawing them.
     func prepare() {
         lock.lock(); defer { lock.unlock() }
         guard !isReady else { return }
+        if let table = EmojiTable.load() {
+            (texts, aspects, colourless, fine, rough) = (table.texts, table.aspects, table.colourless.map { $0 == 1 }, table.fine, table.rough)
+            isReady = true
+            return
+        }
+        draw()
+    }
+
+    /// Everything that was drawn, to be kept for next time.
+    func table() -> EmojiTable.Contents {
+        lock.lock(); defer { lock.unlock() }
+        if !isReady { draw() }
+        return .init(texts: texts, aspects: aspects, colourless: colourless.map { $0 ? 1 : 0 }, fine: fine, rough: rough)
+    }
+
+    /// Draws every emoji once, which takes about a third of a second. macOS keeps some 55 MB of their pictures for as long as
+    /// the program runs and offers no way to let go of them, so the app has this done elsewhere: see EmojiTable.
+    private func draw() {
         let font = CTFontCreateWithName("AppleColorEmoji" as CFString, 40, nil)
         let list = Self.candidates().filter { Self.isOnePicture($0, font) }
         let n = Self.side * Self.side * 4, m = Self.coarse * Self.coarse * 4
@@ -52,6 +70,8 @@ final class EmojiReader: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         (texts, aspects, colourless, fine, rough, isReady) = ([], [], [], [], [], false)
     }
+
+    fileprivate static let perEmoji = (fine: side * side * 4, rough: coarse * coarse * 4)
 
     // MARK: The font
 
@@ -288,6 +308,85 @@ final class EmojiReader: @unchecked Sendable {
         return Match(text: texts[i], rect: r, distance: d, before: spot.before, after: spot.after)
     }
     // The same picture scores about 0.03, or 0.1 when it is only 16 pixels tall. Anything else scores 0.15 and up.
+}
+
+/// The emoji's pictures, small enough to compare, kept in a file. Drawn from this Mac's own font by a second, short-lived
+/// Pluck, so that the memory macOS spends on drawing them goes when that one quits. Made again after a macOS update.
+public enum EmojiTable {
+    struct Contents: Codable {
+        var texts: [String], aspects: [Float], colourless: [UInt8], fine: [UInt8], rough: [Float]
+
+        /// Sizes that fit together, and texts that can only be emoji.
+        var isSound: Bool {
+            let n = texts.count, per = EmojiReader.perEmoji
+            return n > 1000 && n < 20_000 && aspects.count == n && colourless.count == n && fine.count == n * per.fine && rough.count == n * per.rough
+                && texts.allSatisfy { t in t.count <= 2 && t.unicodeScalars.count <= 12 && t.unicodeScalars.allSatisfy { !$0.isASCII || "0123456789#*".unicodeScalars.contains($0) } }
+        }
+    }
+
+    /// Where the file is kept and which program makes it. Without them the pictures are drawn on the spot.
+    nonisolated(unsafe) public static var folder: URL?
+    nonisolated(unsafe) public static var maker: URL?
+    private static let lock = NSLock()
+
+    private static var file: URL? {
+        var size = 0
+        sysctlbyname("kern.osversion", nil, &size, nil, 0)
+        var build = [CChar](repeating: 0, count: max(size, 1))
+        sysctlbyname("kern.osversion", &build, &size, nil, 0)
+        return folder?.appendingPathComponent("emoji-1-\(String(cString: build)).table")
+    }
+
+    /// Makes the file if this version of macOS has none yet.
+    @discardableResult
+    public static func makeIfMissing() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let file, let maker, let folder else { return false }
+        if FileManager.default.fileExists(atPath: file.path) { return true }
+        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where old.pathExtension == "table" { try? FileManager.default.removeItem(at: old) }
+        let process = Process()
+        process.executableURL = maker
+        process.arguments = ["--draw-emoji", file.path]
+        guard (try? process.run()) != nil else { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: file.path)
+    }
+
+    /// What the second Pluck does.
+    public static func draw(to file: URL) -> Bool {
+        let table = EmojiReader.shared.table(), encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard table.isSound, let data = try? encoder.encode(Packed(table)) else { return false }
+        return (try? data.write(to: file, options: .atomic)) != nil
+    }
+
+    static func load() -> Contents? {
+        guard makeIfMissing(), let file else { return nil }
+        if let data = try? Data(contentsOf: file), let table = (try? PropertyListDecoder().decode(Packed.self, from: data))?.contents, table.isSound { return table }
+        // Damaged: draw them here this once, and make a new file next time.
+        try? FileManager.default.removeItem(at: file)
+        return nil
+    }
+
+    /// Numbers as plain bytes, which load in a few milliseconds.
+    private struct Packed: Codable {
+        var texts: [String], aspects: Data, colourless: Data, fine: Data, rough: Data
+        init(_ c: Contents) {
+            texts = c.texts
+            aspects = c.aspects.withUnsafeBytes { Data($0) }
+            colourless = Data(c.colourless)
+            fine = Data(c.fine)
+            rough = c.rough.withUnsafeBytes { Data($0) }
+        }
+        var contents: Contents {
+            func floats(_ d: Data) -> [Float] {
+                var out = [Float](repeating: 0, count: d.count / 4)
+                _ = out.withUnsafeMutableBytes { d.copyBytes(to: $0) }
+                return out
+            }
+            return Contents(texts: texts, aspects: floats(aspects), colourless: [UInt8](colourless), fine: [UInt8](fine), rough: floats(rough))
+        }
+    }
 }
 
 extension PixelImage {

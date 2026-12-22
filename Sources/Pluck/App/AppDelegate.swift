@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import PluckCore
 import UniformTypeIdentifiers
 
 @MainActor
@@ -24,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(); ResultCard.shared.warm() }
         if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) is installed", "Your settings and history are as you left them."), near: nil) }
+        EmojiTable.folder = History.folder
+        EmojiTable.maker = Bundle.main.executableURL
+        // Once per version of macOS, and out of the way of starting up.
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { EmojiTable.makeIfMissing() }
         #if DEBUG
         Rehearsal.runIfAsked()
         #endif

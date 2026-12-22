@@ -11,6 +11,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 | Pictures of the screen | in memory while the text is read, then gone. Never written to disk |
 | Copied text | on your clipboard |
 | History | the last 50 captures, encrypted with a key in your keychain. You choose how many, for how long, or none |
+| Emoji table | small pictures of your Mac's own emoji, to compare with. Nothing of yours is in it |
 | Settings | in the usual place for app settings. Phrases you block are encrypted like history |
 
 **What history skips by itself:** text that looks like a password, an access key, a card number or a one-time code. These are guesses and can miss. You can also skip apps and phrases, or capture once without saving (hold Option in the menu, or set a shortcut).
