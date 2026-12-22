@@ -1,0 +1,65 @@
+# How Pluck compares
+
+Measured on 22 December 2026 on a MacBook Pro with an M1 Pro and 16 GB, macOS 27.0.1. One engine ran at a time.
+
+## Speed
+
+Fourteen pictures of ordinary screen text: English paragraphs, interface labels and code, light and dark. Models were already loaded.
+
+| Engine | Typical | Slowest | Processor time | Peak memory | Errors per 100 characters |
+|---|--:|--:|--:|--:|--:|
+| **Pluck, Fastest** | 0.05 s | 0.23 s | 0.26 s | 135 MB | 0.4 |
+| **Pluck, Accurate** | 0.12 s | 0.27 s | 0.62 s | 228 MB | 0.1 |
+| OpenOCR mobile | 0.26 s | 0.39 s | 0.98 s | 358 MB | 6.4 |
+| Tesseract, English | 0.29 s | 0.74 s | 0.34 s | 169 MB | 0.2 |
+| docTR, small | 0.36 s | 0.50 s | 1.2 s | 910 MB | 1.6 |
+| GLM-OCR | 0.95 s | 2.1 s | 0.83 s | 2.3 GB | 0.2 |
+| Granite-Docling | 1.3 s | 5.2 s | 0.62 s | 1.1 GB | 48.9 |
+| OpenOCR server | 1.3 s | 7.8 s | 5.2 s | 5.1 GB | 5.8 |
+| PaddleOCR-VL | 1.4 s | 3.6 s | 0.74 s | 2.3 GB | 0.0 |
+| docTR, PARSeq | 1.6 s | 2.8 s | 6.3 s | 1.3 GB | 1.6 |
+| EasyOCR | 2.0 s | 4.2 s | 6.7 s | 4.8 GB | 2.6 |
+| Florence-2 | 6.5 s | 10.1 s | 22.5 s | 1.2 GB | 20.9 |
+
+Processor time adds up all cores, so it can be longer than the wait. It leaves out the graphics chip, which PaddleOCR-VL, GLM-OCR and Granite-Docling use. Memory is for a small test program around each engine, and most of the others run in Python, which takes some of it.
+
+## Accuracy
+
+Up to 245 pictures with known text. An error is a letter that is wrong, missing or extra. The slower engines were stopped after a time limit and read fewer pictures, so each cell shows **the engine's errors, then Pluck's on the same pictures**.
+
+| Engine | English | Small text | Code | Symbols | European languages | Other scripts |
+|---|--:|--:|--:|--:|--:|--:|
+| **Pluck, Accurate** | **0.3** | **0.4** | **0.5** | **0.2** | **0.7** | **3.1** |
+| **Pluck, Fastest** | 0.6 · 0.3 | 1.2 · 0.4 | 0.7 · 0.5 | 0.3 · 0.2 | 2.0 · 0.7 | 8.7 · 3.1 |
+| Tesseract, English | 0.5 · 0.3 | 3.9 · 0.4 | 0.6 · 0.5 | 15.8 · 0.2 | - | - |
+| Tesseract, all scripts | 0.6 · 0.2 | 2.1 · 0.4 | 1.5 · 0.7 | 9.0 · 0.2 | 1.8 · 0.4 | 20.8 · 2.7 |
+| OpenOCR mobile | 4.0 · 0.3 | 9.7 · 0.4 | 5.5 · 0.5 | 43.4 · 0.2 | 17.5 · 0.7 | - |
+| OpenOCR server | 2.4 · 0.2 | 2.2 · 0.4 | - | 21.2 · 0.4 | 14.9 · 0.4 | - |
+| docTR, small | 2.0 · 0.2 | 6.0 · 0.4 | 2.9 · 0.7 | 14.4 · 0.2 | 8.3 · 0.4 | - |
+| docTR, PARSeq | 1.6 · 0.2 | 4.0 · 0.4 | - | 24.2 · 0.4 | 10.7 · 0.3 | - |
+| EasyOCR | 4.8 · 0.3 | 14.1 · 0.4 | - | - | 1.3 · 0.4 | - |
+| PaddleOCR-VL | 0.1 · 0.2 | 0.7 · 0.4 | - | 6.7 · 0.4 | 0.6 · 0.4 | 0.7 · 1.7 |
+| GLM-OCR | 1.0 · 0.2 | 3.5 · 0.4 | - | 26.1 · 0.4 | 0.9 · 0.4 | 20.5 · 2.0 |
+| Granite-Docling | 30.4 · 0.3 | 21.8 · 0.4 | - | - | 73.2 · 0.4 | 93.2 · 1.0 |
+| Florence-2 | 4.0 · 0.4 | 6.5 · 0.4 | - | - | - | - |
+
+A dash means it wasn't tried, or that the model isn't made for it. European languages are French, German, Spanish, Polish, Czech, Turkish, Vietnamese and Romanian. Other scripts are Chinese, Japanese, Korean, Russian, Ukrainian, Bulgarian, Greek, Arabic, Persian, Hindi and Thai. Hebrew and Punjabi were in the test too. Pluck can't read either and says so, so they are left out here.
+
+## What to make of it
+
+- **PaddleOCR-VL reads other scripts better than Pluck**, Arabic and Persian above all, and English by a hair. Pluck is ahead on small text, symbols and European languages. PaddleOCR-VL also takes about twelve times as long, ten times the memory, and a 1.8 GB download.
+- **Tesseract is close on clean English.** It falls behind on small text and symbols, and it has to be told the language.
+- **Pluck's weak spots** are Arabic and Persian, at 7 to 10 errors in 100 characters.
+- **The Fastest model** more than halves the wait. It can't read Japanese.
+
+## Why you should doubt this a little
+
+- We made the test, and picked Pluck's model by it. Symbols such as ⌘ and ⌥ were taught to Pluck afterwards, so its symbol score is flattering.
+- The pictures are clean text drawn by macOS and web pages in Chrome. Photos, handwriting and scans weren't tested.
+- Other engines ran with their usual settings. Someone who knows one well could do better with it.
+- docTR and the OpenOCR models aren't made for all eight European languages, which explains part of their numbers there.
+- A few pictures per language is enough to see a big gap and not a small one.
+
+## Versions
+
+PP-OCRv6 small in Pluck 1.0.0 · Tesseract 5.5.6, `best` for English and `fast` for all scripts · docTR models through OnnxTR 0.10.0 · OpenOCR 0.2.0 · EasyOCR 1.7.2 · Florence-2 base through Transformers 5.27.1 · PaddleOCR-VL 1.8, GLM-OCR and Granite-Docling 258M through llama.cpp build 13368.
