@@ -37,7 +37,7 @@ enum PhoneMenu {
         guard let list = item.submenu else { return }
         list.update()
         // Without a device nearby there is nothing to offer.
-        guard list.items.contains(where: { $0.action != nil }) else { return }
+        guard list.items.contains(where: { ($0.target as? NSMenuItemValidation)?.validateMenuItem($0) == true }) else { return }
         item.submenu = nil
         let row = NSMenuItem(title: "From iPhone or iPad", action: nil, keyEquivalent: "")
         row.submenu = list
@@ -75,7 +75,9 @@ final class MenuFooter: NSView {
         return NSRect(x: bounds.maxX - Self.inset - width, y: bounds.midY - 11, width: width, height: 22)
     }
 
-    var isLit: Bool { isOver || isChosen }
+    /// The pointer has to be on the pill, since a click beside it does nothing. The arrow keys can only mean the pill.
+    var isLit: Bool { isOver || isChosen && isByKeys }
+    private var isByKeys = false
 
     override func draw(_ dirtyRect: NSRect) {
         let label = NSAttributedString(string: version, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor])
@@ -101,6 +103,7 @@ final class MenuFooter: NSView {
         didSet {
             guard isChosen != oldValue else { return }
             needsDisplay = true
+            isByKeys = NSApp.currentEvent?.type == .keyDown
             if isChosen { window?.makeFirstResponder(self) } else if window?.firstResponder === self { window?.makeFirstResponder(nil) }
         }
     }

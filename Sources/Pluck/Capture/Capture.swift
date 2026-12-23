@@ -113,7 +113,6 @@ final class CaptureController: NSObject, OverlayDelegate {
         NSCursor.arrow.set()
     }
 
-    /// `kept` loses only its catcher; its ink stays to show what was read.
     private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
         for panel in panels {
@@ -238,7 +237,10 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     private func fail(_ error: Error, near area: CGRect?) {
         if error is CancellationError { return }
-        guard ScreenGrabber.isAllowed, (error as? SCStreamError)?.code != .userDeclined else { return needsPermission() }
+        guard ScreenGrabber.isAllowed, (error as? SCStreamError)?.code != .userDeclined else {
+            ResultCard.shared.hide()
+            return needsPermission()
+        }
         ResultCard.shared.show(.failure("The text could not be read", error.localizedDescription), near: area)
     }
 
@@ -279,7 +281,7 @@ final class CaptureController: NSObject, OverlayDelegate {
                     guard let image = page() else { continue }
                     results.append(try await Reader.shared.read(image, model: model, language: language, codes: codes))
                 }
-                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil) }
+                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
                 _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page))), intent: Intent(source: .image), near: nil, owners: nil)
             }
@@ -362,8 +364,8 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
-        let what: Copied = if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
-            else if added { .added }
+        let what: Copied = if added { .added }
+            else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }

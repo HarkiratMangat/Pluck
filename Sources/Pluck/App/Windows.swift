@@ -2,6 +2,27 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
+/// The app that was in front before Pluck. macOS does not go back to it by itself when an app without a Dock icon closes its
+/// last window, and typing would go nowhere.
+@MainActor
+enum Focus {
+    private static var before: NSRunningApplication?
+    private static var watch: Any?
+
+    static func start() {
+        watch = NotificationCenter.default.addObserver(forName: NSApplication.willBecomeActiveNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { remember() }
+        }
+    }
+    static func remember() { if let front = NSWorkspace.shared.frontmostApplication, front != .current { before = front } }
+
+    static func giveBack() {
+        guard NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }), let before, !before.isTerminated else { return }
+        NSApp.yieldActivation(to: before)
+        before.activate(from: .current)
+    }
+}
+
 /// Makes windows when they are asked for, lets go of them when they close, and brings them forward over whatever app is in front.
 @MainActor
 final class Windows: NSObject, NSWindowDelegate {
@@ -21,6 +42,10 @@ final class Windows: NSObject, NSWindowDelegate {
             window.toolbarStyle = .preference
             window.delegate = self
             window.center()
+            // High enough for the tallest tab, so that the tabs stay where they are while going through them.
+            if let room = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+                window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: min(room.maxY, max(window.frame.maxY, room.minY + 940))))
+            }
             if let last = lastPlace {
                 tabs.selectedTabViewItemIndex = last.pane
                 window.setFrameTopLeftPoint(last.corner)
@@ -32,6 +57,7 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 
     func showHistory(_ entry: Entry? = nil) {
+        if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
         if history == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(selection: selection)))
             window.title = "History"
@@ -42,7 +68,6 @@ final class Windows: NSObject, NSWindowDelegate {
             window.delegate = self
             history = window
         }
-        if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
         front(history)
     }
 
@@ -73,6 +98,7 @@ final class Windows: NSObject, NSWindowDelegate {
             if window === self.welcome { self.welcome = nil }
             if window === self.settings { self.settings = nil }
             if window === self.history { self.history = nil }
+            Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }
     }
@@ -84,6 +110,7 @@ final class Windows: NSObject, NSWindowDelegate {
         #if DEBUG
         if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
         #endif
+        Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }

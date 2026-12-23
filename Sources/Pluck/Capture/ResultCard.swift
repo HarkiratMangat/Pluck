@@ -38,6 +38,7 @@ enum Copied: Equatable {
         switch self {
         case .link(let url): return url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
         case .email: return ""
+        case .added where Entry(text: text).link?.host != nil: return Copied.link(Entry(text: text).link!).detail(text)
         case .table(let style): return [.csv: "As CSV", .markdown: "As Markdown", .tabs: "With tabs"][style] ?? ""
         default:
             let lines = text.split(separator: "\n").count, words = text.split(whereSeparator: \.isWhitespace).count

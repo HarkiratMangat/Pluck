@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.mainMenu()
+        Focus.start()
         HotKeys.shared.perform = { action in MainActor.assumeIsolated { self.perform(action) } }
         preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
@@ -45,7 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let url = urls.first(where: \.isFileURL) { readFile(url) }
+        let files = urls.filter(\.isFileURL)
+        guard files.count > 1 else { return files.first.map(readFile) ?? () }
+        CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
     func applicationWillTerminate(_ notification: Notification) { History.shared.flush() }
@@ -142,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         if preferences.historyLimit > 0 {
             let recent = submenu("Copy Recent", MenuIcon.image("clock", Ink.magenta))
-            for entry in History.shared.entries.prefix(8) {
+            for entry in History.shared.entries.filter({ !$0.preview.isEmpty }).prefix(8) {
                 let preview = entry.preview
                 add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
                 recent.items.last?.representedObject = entry.text
@@ -174,8 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         (menu.items.last?.view as? MenuFooter)?.isChosen = item?.view is MenuFooter
-        // Up to macOS 15 the chosen row turns the accent colour, where only a white icon shows.
-        if #available(macOS 26, *) { return }
+        // The chosen row turns the accent colour, where only a white icon shows. While a submenu is used, the row above stays chosen.
+        guard menu === status?.menu else { return }
         lit?.item.image?.isTemplate = lit?.wasTemplate ?? false
         lit = item.flatMap { i in i.image.map { (i, $0.isTemplate) } }
         item?.image?.isTemplate = true
@@ -195,7 +198,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
     @objc private func readClipboard() { CaptureController.shared.readClipboardImage() }
-    @objc private func copyEntry(_ item: NSMenuItem) { if let text = item.representedObject as? String { Clipboard.copy(text) } }
+    @objc private func copyEntry(_ item: NSMenuItem) { 
+        guard let text = item.representedObject as? String else { return }
+        Clipboard.copy(text)
+        mark?.copied()
+    }
     @objc private func showHistory() { Windows.shared.showHistory() }
     @objc private func showSettings() { Windows.shared.showSettings() }
     @objc private func showAbout() { Windows.shared.showSettings(.about) }
@@ -214,14 +221,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         panel.allowedContentTypes = [.image]
         panel.message = "Choose an image to read the text from."
         panel.prompt = "Read"
+        Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
+        defer { Focus.giveBack() }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         readFile(url)
     }
 
     /// macOS asks who would take a picture from a phone.
     @objc func validRequestor(forSendType send: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
-        send == nil && returnType.map { NSImage.imageTypes.contains($0.rawValue) } == true ? self : nil
+        // Not from the menu of a text field in Pluck's own windows: the text goes to the clipboard, not into the field.
+        if let click = NSApp.currentEvent, click.window?.styleMask.contains(.titled) == true,
+           click.type == .rightMouseDown || click.type == .leftMouseDown && click.modifierFlags.contains(.control) { return nil }
+        return send == nil && returnType.map { NSImage.imageTypes.contains($0.rawValue) } == true ? self : nil
     }
 
     func readSelection(from board: NSPasteboard) -> Bool {

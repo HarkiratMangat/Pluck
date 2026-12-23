@@ -86,8 +86,13 @@ struct Shortcut: Equatable, Hashable {
     var menuKey: String {
         if let f = Self.functionKeys[Int(key)], let n = Int(f.dropFirst()) { return String(UnicodeScalar(NSF1FunctionKey + n - 1)!) }
         if key == UInt32(kVK_Space) { return " " }
+        if let sign = Self.menuKeys[Int(key)] { return sign }
         return Self.namedKeys[Int(key)] == nil ? character.lowercased() : ""
     }
+    private static let menuKeys: [Int: String] = [
+        kVK_Return: "\r", kVK_Tab: "\t", kVK_Delete: "\u{8}", kVK_ForwardDelete: "\u{7F}", kVK_Escape: "\u{1B}", kVK_Home: "\u{F729}", kVK_End: "\u{F72B}",
+        kVK_PageUp: "\u{F72C}", kVK_PageDown: "\u{F72D}", kVK_LeftArrow: "\u{F702}", kVK_RightArrow: "\u{F703}", kVK_UpArrow: "\u{F700}", kVK_DownArrow: "\u{F701}",
+    ]
 
     private static let functionKeys: [Int: String] = [
         kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6", kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10",
