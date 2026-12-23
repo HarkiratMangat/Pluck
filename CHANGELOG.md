@@ -8,6 +8,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - The notification has a deeper background in dark mode, and a slightly deeper one in light mode, so its words are easier to read over anything bright. It matches Settings.
 - On the About pane, Source Code is now called GitHub.
 - From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
+- A selection need not be exact. A letter that the edge cuts through is read whole when most of it was meant, and left out when it only peeks in. Part of a "/" beside a word no longer comes out as an apostrophe, and a line drawn too flat keeps its tops and tails.
 - The language list names English, Spanish and French instead of "Latin". They were always read, accents included.
 - Pictures with a clear background are read when their text is light, and some grey ones no longer come out empty.
 

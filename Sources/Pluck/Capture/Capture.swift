@@ -188,7 +188,14 @@ final class CaptureController: NSObject, OverlayDelegate {
     /// What an earlier capture may still have on screen.
     private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID].compactMap { $0 }) }
 
+    /// The picture shows this much more than the selection on every side, in points. A letter that the edge runs through
+    /// can then be seen whole. What lies out there is never read otherwise.
+    private static let around: CGFloat = 32
+
     private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat) -> Task<Result, Error> {
+        let more = rect.insetBy(dx: -Self.around, dy: -Self.around).intersection(CGRect(origin: .zero, size: CGDisplayBounds(display).size))
+        func pixels(_ r: CGRect) -> CGRect { CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale).integral }
+        let area = pixels(rect.offsetBy(dx: -more.minX, dy: -more.minY))
         let needsApps = Exclusions.shared.needsApps, frozenWindows = frozenWindows
         let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
         let still = frozen[display], content = content
@@ -196,8 +203,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         return Task {
             let image: CGImage, owners: Set<String>
             if let still {
-                let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
-                guard let crop = still.cropping(to: pixels) else { throw ScreenGrabber.GrabError.displayGone }
+                guard let crop = still.cropping(to: pixels(more)) else { throw ScreenGrabber.GrabError.displayGone }
                 image = crop
                 owners = needsApps ? Exclusions.owners(of: rect, on: display, in: frozenWindows) : []
             } else {
@@ -205,16 +211,25 @@ final class CaptureController: NSObject, OverlayDelegate {
                 if let content { found = try await content.value } else { found = try await ScreenGrabber.content() }
                 // Asked before and after, since a window can come or go around the moment of the picture.
                 let before = needsApps ? Exclusions.owners(of: rect, on: display) : []
-                image = try await ScreenGrabber.image(of: display, rect: rect, scale: scale, hiding: hidden, in: found)
+                image = try await ScreenGrabber.image(of: display, rect: more, scale: scale, hiding: hidden, in: found)
                 owners = needsApps ? before.union(Exclusions.owners(of: rect, on: display)) : []
             }
             Trace.mark("picture taken")
             try Task.checkCancellation()
-            var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+            var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
             return result
         }
     }
+
+    #if DEBUG
+    /// Reads an area of a made-up screen, by the same way as a real one that was frozen.
+    func rehearse(_ screen: CGImage, _ rect: CGRect, scale: CGFloat) async -> Result? {
+        frozen = [CGMainDisplayID(): screen]
+        defer { frozen = [:] }
+        return try? await read(rect, display: CGMainDisplayID(), scale: scale).value
+    }
+    #endif
 
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
         let slow = Task {

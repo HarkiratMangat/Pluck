@@ -43,19 +43,22 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
         queue.async { _ = try? self.load(model) }
     }
 
-    func read(_ image: CGImage, model: Model, language: Language, codes: Bool) async throws -> Result {
-        async let found = codes ? Self.codes(in: image) : []
+    /// `area` is the part of the picture to read, in pixels, when the picture shows a little more than that. Nil for all of it.
+    func read(_ image: CGImage, area: CGRect? = nil, model: Model, language: Language, codes: Bool) async throws -> Result {
+        async let found = codes ? Self.codes(in: area.flatMap(image.cropping) ?? image) : []
         let ticket = Ticket()
-        let page = try await withTaskCancellationHandler {
+        let (page, shift) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { done in
                 queue.async { done.resume(with: Swift.Result {
                     // Waiting in line behind another one, it may not be wanted any more.
                     if ticket.isCancelled { throw CancellationError() }
-                    return try self.load(model).read(image, language: language, isCancelled: { ticket.isCancelled })
+                    let engine = try self.load(model)
+                    if let area { return try engine.read(image, area: area, language: language, isCancelled: { ticket.isCancelled }) }
+                    return (try engine.read(image, language: language, isCancelled: { ticket.isCancelled }), .zero)
                 }) }
             }
         } onCancel: { ticket.cancel() }
-        return Result(page: page, codes: await found)
+        return Result(page: page, codes: await found.map { ($0.text, $0.bounds.offsetBy(dx: shift.x, dy: shift.y)) })
     }
 
     private final class Ticket: @unchecked Sendable {

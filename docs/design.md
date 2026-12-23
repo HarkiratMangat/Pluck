@@ -134,6 +134,19 @@ One big row for the everyday action. Below it the other captures, then the app i
 ### Selection
 The screen dims to 28%, the pointer becomes a cross, and the frame is `pencil` with crop marks outside it. A small label by the pointer says what a held key will do. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
+What is read is what was meant, not what the frame happens to cut (`Sources/PluckCore/Reading/Edges.swift`):
+
+| The edge runs through | What happens |
+|---|---|
+| The first or last letter of a word that is inside | the whole letter is read, however little of it shows |
+| A letter in the middle of a word | read whole when a third of it shows, else left out |
+| The next word along | left out, unless most of its first letter shows |
+| A mark between words, such as / . - ( " | left out. One that is wholly inside stays |
+| The tops or tails of a line | the line is read whole. A line that barely shows is left out |
+| Anything else: a frame, a photograph, a pattern | cut where the edge is |
+
+Nothing beyond the edge is read otherwise, and a selection that cuts nothing is read exactly as it is.
+
 ### Notification
 `ResultCard`. Top centre, under the menu bar or notch, on the display the text came from. 32 pt icon between crop marks, a title, and a description of at most three lines.
 

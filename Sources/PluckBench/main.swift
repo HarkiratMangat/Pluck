@@ -66,6 +66,13 @@ func check(_ engine: Engine) throws {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
         expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
     }
+    let odd = try tryAwkward(engine, quiet: true)
+    expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
+    let slowest = anyArea(2000)
+    expect("any area of any picture comes through", slowest.slowest < 150, "\(slowest)")
+    let hand = try edges(engine, 240, slip: 1.6, seed: 7, verbose: false, quiet: true), every = hand["all"]!, exact = hand["exact"]!
+    expect("selections by an unsteady hand, \(every.settled) of \(every.of) right, \(every.plain) when cut off", every.settled * 100 >= every.of * 82 && every.settled > every.plain)
+    expect("careful selections stay as they were", exact.settled >= exact.plain - 1, "\(exact)")
     let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
     let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
     expect("a picture made of dots", dots == art, dots)
@@ -199,6 +206,9 @@ func run() throws {
     let engine = try Engine(directory: URL(fileURLWithPath: args[1]))
     print(String(format: "load %.0f ms", (CFAbsoluteTimeGetCurrent() - t0) * 1000))
     if args.contains("--check") { return try check(engine) }
+    if let i = args.firstIndex(of: "--any") { print(anyArea(Int(args[i + 1])!)); return }
+    if args.contains("--awkward") { let r = try tryAwkward(engine); print("\(r.right) right, \(r.worse) worse"); return }
+    if let i = args.firstIndex(of: "--edges") { for slip in [0.8, 1.6, 2.6] as [CGFloat] { print("slip \(slip) pt"); _ = try edges(engine, Int(args[i + 1])!, slip: slip, seed: UInt64(args.count > i + 2 ? args[i + 2] : "") ?? 7, verbose: args.contains("-v")) }; return }
     if args.contains("--scenes") {
         let joined: TextOptions = { var o = TextOptions(); o.keepLineBreaks = false; return o }()
         let tabs: TextOptions = { var o = TextOptions(); o.tables = .tabs; return o }()

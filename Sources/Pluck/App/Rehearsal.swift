@@ -394,6 +394,22 @@ enum Rehearsal {
             }
             print("pane \(words[1]) \(Int(host.view.bounds.width)) x \(Int(host.view.bounds.height)), needs \(Int(host.view.fittingSize.width)) x \(Int(host.view.fittingSize.height))")
         case "deactivate": NSApp.hide(nil)
+        case "cut": // selections whose edges run through letters, on a made-up screen: in the middle, in a corner of the display, and beside a code
+            let size = CGDisplayBounds(CGMainDisplayID()).size, scale: CGFloat = 2, words: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.black]
+            let sheet = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            sheet.scaleBy(x: scale, y: scale)
+            sheet.setFillColor(.white); sheet.fill(CGRect(origin: .zero, size: size))
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: sheet, flipped: false)
+            let line = "website.com/user/username", before = ("website.com/user/" as NSString).size(withAttributes: words).width, all = (line as NSString).size(withAttributes: words)
+            for (x, y) in [(400, 300), (0, 0), (size.width - all.width, size.height - all.height)] as [(CGFloat, CGFloat)] { (line as NSString).draw(at: NSPoint(x: x, y: size.height - y - all.height), withAttributes: words) }
+            let maker = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("a code".utf8)])!.outputImage!.transformed(by: .init(scaleX: 5, y: 5))
+            sheet.draw(CIContext().createCGImage(maker, from: maker.extent)!, in: CGRect(x: 700, y: size.height - 420, width: 110, height: 110))
+            NSGraphicsContext.current = nil
+            let screen = sheet.makeImage()!, after = all.width - before
+            for (name, rect) in [("middle", CGRect(x: 400 + before - 3, y: 296, width: after + 8, height: all.height + 6)), ("whole", CGRect(x: 396, y: 296, width: all.width + 8, height: all.height + 8)), ("top left", CGRect(x: 0, y: 0, width: ("website" as NSString).size(withAttributes: words).width + 1, height: all.height + 2)),
+                                 ("bottom right", CGRect(x: size.width - after - 3, y: size.height - all.height - 2, width: after + 3, height: all.height + 2)), ("with a code", CGRect(x: 400 + before - 3, y: 290, width: 440, height: 150))] {
+                print("cut \(name):", await CaptureController.shared.rehearse(screen, rect, scale: scale)?.text(TextOptions()).debugDescription ?? "failed")
+            }
         case "look": NSApp.appearance = NSAppearance(named: words[1] == "dark" ? .darkAqua : .aqua)
         case "tall": // tall w: how tall each pane's content is at a width; the same as at another width when nothing wraps
             var heights: [Int] = []
