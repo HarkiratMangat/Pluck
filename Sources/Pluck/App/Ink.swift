@@ -10,6 +10,8 @@ enum Ink {
     static let red = tone((0.80, 0.23, 0.17), (1, 0.55, 0.50)), green = tone((0.11, 0.54, 0.26), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75)), violet = tone((0.42, 0.31, 0.82), (0.73, 0.64, 1))
     /// The words of the way out, in the menu and in Settings.
     static let quit = tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
+    /// Small words that explain, on see-through ground, where the system's own grey is too faint.
+    static let detail = Color.primary.opacity(0.72)
     /// Headings of a group, on see-through ground.
     static let heading = tone((0.20, 0.20, 0.22), (0.80, 0.80, 0.82))
 
@@ -89,4 +91,10 @@ enum Ink {
         }
         return NSCursor(image: image, hotSpot: NSPoint(x: c, y: c))
     }()
+}
+
+/// Pluck's crop marks as a shape. The area they trim is `inset` from the edge; the marks stand outside it.
+struct CropMarks: Shape {
+    var gap: CGFloat, length: CGFloat, inset: CGSize
+    func path(in rect: CGRect) -> Path { Path(Ink.cropMarks(around: rect.insetBy(dx: inset.width, dy: inset.height), gap: gap, length: length)) }
 }

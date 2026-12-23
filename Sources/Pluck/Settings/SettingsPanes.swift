@@ -18,7 +18,7 @@ private struct StaySlider: View {
                 .accessibilityValue(stay.title)
             HStack(spacing: 0) {
                 ForEach(Stay.allCases) { s in
-                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? .primary : .secondary)
+                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? Color.primary : Ink.detail)
                         .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { choose(s) }
                 }
             }
@@ -57,7 +57,7 @@ struct GeneralPane: View {
             Card {
                 Toggle(isOn: $startsAtLogin) {
                     Text("Start at login")
-                    if let loginProblem { Text(loginProblem).font(.system(size: 11)).foregroundStyle(.secondary) }
+                    if let loginProblem { Text(loginProblem).font(.system(size: 11)).foregroundStyle(Ink.detail) }
                 }
                 .onChange(of: startsAtLogin) { _, on in changeLogin(on) }
                 Toggle(isOn: $preferences.showsMenuIcon) {
@@ -134,7 +134,7 @@ struct CleanUpPane: View {
                 }
             } footer: {
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
-                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
+                    .font(.callout).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
             Card("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") { ReplacementList() }
         }
@@ -148,7 +148,7 @@ struct CleanUpPane: View {
 
     private func sheet(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Ink.detail)
             // Room for the longer of the two, so that both stay level and nothing is cut off.
             ZStack(alignment: .topLeading) {
                 Text(Self.example).hidden()
@@ -181,8 +181,8 @@ struct ReplacementList: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(Self.shown(rule.find)).lineLimit(1)
-                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityLabel("becomes")
-                    if rule.with.isEmpty { Text("nothing").foregroundStyle(.secondary) } else { Text(Self.shown(rule.with)).lineLimit(1) }
+                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(Ink.detail).accessibilityLabel("becomes")
+                    if rule.with.isEmpty { Text("nothing").foregroundStyle(Ink.detail) } else { Text(Self.shown(rule.with)).lineLimit(1) }
                 }
             }
         }
@@ -294,7 +294,7 @@ private struct AppList: View {
         LabeledContent {
             Button("Add App…", action: choose)
         } label: {
-            Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(.secondary)
+            Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(Ink.detail)
         }
         ForEach(apps, id: \.self) { id in
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
@@ -584,7 +584,7 @@ private struct SamplePreview: View {
 
     private func side(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Ink.detail)
             content()
                 .padding(10)
                 .background(.background, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -602,8 +602,8 @@ struct AboutPane: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Pluck").font(.system(size: 22, weight: .semibold)).padding(.top, 10)
-            Text("Version \(version)").foregroundStyle(.secondary).padding(.top, 2)
+            Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 8)
+            Text("Version \(version)").foregroundStyle(Ink.detail).padding(.top, 2)
             UpdateRow().padding(.top, 14)
             Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
                 .multilineTextAlignment(.center).padding(.top, 4)
@@ -612,11 +612,11 @@ struct AboutPane: View {
                 Button("Licenses") {
                     if let url = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { NSWorkspace.shared.open(url) }
                 }
-                Button("Source Code") { NSWorkspace.shared.open(Updater.home) }
+                Button("GitHub") { NSWorkspace.shared.open(Updater.home) }
             }
             .padding(.top, 18)
             Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
-                .font(.caption).foregroundStyle(.secondary).padding(.top, 18)
+                .font(.caption).foregroundStyle(Ink.detail).padding(.top, 18)
         }
         .padding(.vertical, 16).padding(.horizontal, 24)
         .frame(maxWidth: .infinity)

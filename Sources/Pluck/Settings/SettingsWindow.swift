@@ -11,15 +11,8 @@ enum SettingsPane: Int, CaseIterable, Identifiable {
 @MainActor
 final class SettingsPlace: ObservableObject {
     @Published var pane = SettingsPane.general
-    /// Where the three window buttons end, and the line they stand on.
-    @Published fileprivate(set) var buttons = CGPoint(x: 80, y: 26)
 
     func move(_ by: Int) { if let next = SettingsPane(rawValue: pane.rawValue + by) { pane = next } }
-    func readButtons(of window: NSWindow) {
-        guard let zoom = window.standardWindowButton(.zoomButton), let whole = window.contentView?.superview else { return }
-        let r = zoom.convert(zoom.bounds, to: whole), y = whole.isFlipped ? r.midY : whole.bounds.height - r.midY
-        if r.maxX > 0, buttons != CGPoint(x: r.maxX, y: y) { buttons = CGPoint(x: r.maxX, y: y) }
-    }
 }
 
 struct SettingsView: View {
@@ -69,9 +62,9 @@ private struct SettingsSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Beside the window's own buttons, on their line.
-            Text("Pluck").font(.system(size: 13, weight: .semibold)).frame(height: place.buttons.y * 2).padding(.leading, place.buttons.x + 11)
-                .frame(height: SettingsView.bar, alignment: .top)
+            // The window's own buttons have the first line to themselves.
+            Text("Pluck").font(.system(size: 25, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
+                .frame(height: 38).padding(.leading, 21).padding(.top, SettingsView.bar - 4).padding(.bottom, 10)
             VStack(spacing: 3) {
                 ForEach(SettingsPane.allCases) { pane in
                     Button { place.pane = pane } label: { Label(pane.title, systemImage: pane.symbol) }
@@ -87,7 +80,7 @@ private struct SettingsSidebar: View {
             .accessibilityElement(children: .contain).accessibilityLabel("Settings")
             Spacer(minLength: 12)
             HStack {
-                Text("Version \(Updater.version)").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                Text("Version \(Updater.version)").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1)
                 Spacer(minLength: 6)
                 Button { NSApp.terminate(nil) } label: { HStack(spacing: 6) { Text("Quit").fontWeight(.medium); Text("⌘Q").opacity(0.75) } }
                     .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck")
@@ -101,19 +94,24 @@ private struct SettingsSidebar: View {
 private struct SidebarRow: ButtonStyle {
     var ink: Color
     var isChosen: Bool
+    private static let trim = CGSize(width: 6, height: 4)
     @State private var isOver = false
+    @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        // A slip of paper cut to size. The one that is chosen lies between crop marks, as the letter does in the app's icon.
+        let slip = RoundedRectangle(cornerRadius: 1.5), paper = Color.white.opacity(scheme == .dark ? 0.08 : 0.62)
         HStack(spacing: 10) {
             configuration.label.labelStyle(SidebarLabel(ink: ink))
             Spacer(minLength: 0)
         }
         .fontWeight(isChosen ? .semibold : .regular)
         .padding(.horizontal, 11).frame(height: 32)
-        .background(shape.fill(ink.opacity(configuration.isPressed ? 0.20 : isOver && !isChosen ? 0.12 : 0)))
-        .overlay { if isChosen { CornerMarks().stroke(ink.opacity(0.62), style: StrokeStyle(lineWidth: 1.25, lineCap: .round)) } }
-        .contentShape(shape)
+        .background {
+            slip.fill(isChosen ? paper : ink.opacity(configuration.isPressed ? 0.20 : isOver ? 0.12 : 0)).padding(.horizontal, Self.trim.width).padding(.vertical, Self.trim.height)
+        }
+        .overlay { if isChosen { CropMarks(gap: 1.5, length: 5, inset: Self.trim).stroke(ink.opacity(0.65), lineWidth: 1.5) } }
+        .contentShape(Rectangle())
         .onHover { isOver = $0 }
     }
 }
@@ -125,24 +123,6 @@ private struct SidebarLabel: LabelStyle {
             configuration.icon.font(.system(size: 14, weight: .medium)).foregroundStyle(ink).frame(width: 20)
             configuration.title.font(.system(size: 13)).lineLimit(1)
         }
-    }
-}
-
-/// Crop marks drawn close round a row: short, thin, and following its rounded corners.
-private struct CornerMarks: Shape {
-    var arm: CGFloat = 4, radius: CGFloat = 5
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 0.625, dy: 0.625)
-        var p = Path()
-        for (x, dx) in [(r.minX, 1.0), (r.maxX, -1.0)] {
-            for (y, dy) in [(r.minY, 1.0), (r.maxY, -1.0)] {
-                p.move(to: CGPoint(x: x, y: y + dy * (radius + arm)))
-                p.addLine(to: CGPoint(x: x, y: y + dy * radius))
-                p.addQuadCurve(to: CGPoint(x: x + dx * radius, y: y), control: CGPoint(x: x, y: y))
-                p.addLine(to: CGPoint(x: x + dx * (radius + arm), y: y))
-            }
-        }
-        return p
     }
 }
 

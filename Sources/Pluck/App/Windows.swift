@@ -53,7 +53,6 @@ final class Windows: NSObject, NSWindowDelegate {
             window.setFrameAutosaveName("Settings")
             window.delegate = self
             settings = window
-            place.readButtons(of: window)
         }
         front(settings)
     }
@@ -107,10 +106,6 @@ final class Windows: NSObject, NSWindowDelegate {
     func windowWillResize(_ window: NSWindow, to size: NSSize) -> NSSize {
         guard window === settings else { return size }
         return NSSize(width: max(size.width, SettingsView.smallest.width), height: max(size.height, SettingsView.smallest.height))
-    }
-
-    func windowDidResize(_ notification: Notification) {
-        if let window = notification.object as? NSWindow, window === settings { place.readButtons(of: window) }
     }
 
     private func front(_ window: NSWindow?) {

@@ -31,7 +31,7 @@ struct Card<Rows: View, Foot: View>: View {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.heading)).accessibilityAddTraits(.isHeader)
-                    if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(Ink.detail) }
                 }
                 .padding(.horizontal, 12)
             }
@@ -88,7 +88,7 @@ private struct Row<Words: View, Thing: View>: View {
 }
 
 private struct RowStyle: LabeledContentStyle {
-    func makeBody(configuration: Configuration) -> some View { Row { configuration.label } thing: { configuration.content.foregroundStyle(.secondary) } }
+    func makeBody(configuration: Configuration) -> some View { Row { configuration.label } thing: { configuration.content.foregroundStyle(Ink.detail) } }
 }
 
 private struct RowSwitch: ToggleStyle {
@@ -120,7 +120,7 @@ struct Labelled: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(detail).font(.system(size: 11)).foregroundStyle(Ink.detail)
         }
     }
 }

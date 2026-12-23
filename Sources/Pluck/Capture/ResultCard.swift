@@ -250,7 +250,7 @@ struct CardView: View {
     private var words: some View {
         HStack(spacing: 12) {
             ZStack {
-                CropMarks().stroke(Color(nsColor: look.color), lineWidth: 1.5)
+                CropMarks(gap: 1, length: 5, inset: CGSize(width: 6.5, height: 6.5)).stroke(Color(nsColor: look.color), lineWidth: 1.5)
                 if let symbol = look.symbol { Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Color(nsColor: look.color)) } else { ProgressView().controlSize(.small).scaleEffect(0.9) }
             }
             .frame(width: 32, height: 32)
@@ -258,7 +258,7 @@ struct CardView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(look.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 if !look.detail.isEmpty {
-                    Text(look.detail).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.72)).lineLimit(3)
+                    Text(look.detail).font(.system(size: 11)).foregroundStyle(Ink.detail).lineLimit(3)
                         .frame(width: look.detail.count > 46 ? 250 : nil, alignment: .leading)  // Long ones wrap; short ones keep the card small.
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -266,10 +266,6 @@ struct CardView: View {
         }
         .padding(.leading, 10).padding(.trailing, 17).padding(.vertical, 9)
     }
-}
-
-private struct CropMarks: Shape {
-    func path(in rect: CGRect) -> Path { Path(Ink.cropMarks(around: rect.insetBy(dx: 6.5, dy: 6.5), gap: 1, length: 5)) }
 }
 
 /// Frosted, so that the colours behind it come through and their shapes do not. The ink of the icon soaks into it.
