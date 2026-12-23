@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Many apps can say what they show. Their words are never taken as they come: they may be scrolled away, covered or
 /// cut short. They only settle what a line that was read off the picture says exactly.
@@ -19,7 +20,7 @@ public extension Page {
             // Labels side by side may have been found as one line.
             let row = near.filter { min($0.1.maxY, line.bounds.maxY) - max($0.1.minY, line.bounds.minY) > line.bounds.height / 2 && $0.1.height < line.bounds.height * 2.5 }.sorted { $0.1.minX < $1.1.minX }
             if row.count > 1 { near.append((Exact.Source(joining: row.map(\.0)), line.bounds)) }
-            func settle(_ text: String) -> String? { Exact.settle(text, by: near.map(\.0)) }
+            func settle(_ text: String) -> String? { Exact.settle(text, by: near.map(\.0), isUnsure: line.confidence < 0.9) }
             var better = line
             if line.parts.isEmpty {
                 guard let text = settle(line.text) else { return line }
@@ -43,9 +44,7 @@ enum Exact {
         init(_ text: String) {
             for c in text {
                 if c.isWhitespace { if let last = characters.last, last != " " { characters.append(" ") }; continue }
-                if c.isASCII { characters.append(c); continue }
-                let seen = c.unicodeScalars.filter { !Self.unseen.contains($0.value) && !(0xE000...0xF8FF).contains($0.value) }
-                if !seen.isEmpty { characters.append(Character(String(String.UnicodeScalarView(seen)))) }
+                if let plain = Self.visible(c) { characters.append(plain) }
             }
             keys = characters.map(Exact.key)
         }
@@ -53,19 +52,49 @@ enum Exact {
             characters = Array(sources.map(\.characters).joined(separator: [" "]))
             keys = characters.map(Exact.key)
         }
-        /// Marks without a shape: soft hyphen, zero width space, marks of direction, and the stand-in for a picture.
-        private static let unseen: Set<UInt32> = [0xAD, 0x200B, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF, 0xFFFC, 0xFFFD]
+        /// The character with nothing in it that can't be seen: hidden marks could carry words of their own onto the clipboard.
+        private static func visible(_ c: Character) -> Character? {
+            let all = c.unicodeScalars
+            if all.count == 1, let one = all.first, one.isASCII { return one.value >= 0x20 && one.value != 0x7F ? c : nil }
+            // Emoji are held together by such marks, and so are letters in the scripts of India and Arabia. After any other letter they mean nothing.
+            let first = all.first!, joins = !first.isASCII && (first.properties.isEmoji || (0x0600...0x0DFF).contains(first.value))
+            let seen = all.filter { s in
+                if joins, [0x200C, 0x200D, 0xFE0E, 0xFE0F].contains(s.value) { return true }
+                if s.properties.isDefaultIgnorableCodePoint { return false }
+                return ![.format, .control, .privateUse, .unassigned, .surrogate, .lineSeparator, .paragraphSeparator].contains(s.properties.generalCategory)
+            }
+            // No letter is made of this many parts. The largest family of emoji has eleven.
+            guard let start = seen.first, !start.properties.isGraphemeExtend, start.value != 0xFFFC, start.value != 0xFFFD, seen.count <= 11 else { return nil }
+            return Character(String(String.UnicodeScalarView(seen)))
+        }
     }
 
-    /// The same for a letter and its capital, so that lines can be compared by number.
+    /// The same for characters that are drawn much the same: a letter, its capital and its accents, 0 and O, 1 and l, all
+    /// kinds of quotes and of dashes. Lines are compared by it, so that only real differences count as slips.
     private static func key(_ c: Character) -> Int {
-        if let a = c.asciiValue { return Int(a >= 65 && a <= 90 ? a + 32 : a) }
-        let small = c.lowercased().unicodeScalars
-        return small.count == 1 ? Int(small.first!.value) : c.lowercased().hashValue
+        if let a = c.asciiValue { return Int(plain[Int(a)]) }
+        if let k = drawnAs[c] { return k }
+        let small = bare(c).unicodeScalars
+        guard small.count == 1, let one = small.first else { return bare(c).hashValue }
+        return one.isASCII ? Int(plain[Int(one.value)]) : Int(one.value)
     }
+    private static let plain: [UInt8] = (0..<128).map { a in
+        switch Character(Unicode.Scalar(UInt8(a))) {
+        case "0", "O", "o", "Q": UInt8(ascii: "o")
+        case "1", "l", "L", "I", "i", "|": UInt8(ascii: "l")
+        case "`": UInt8(ascii: "'")
+        default: UInt8(a >= 65 && a <= 90 ? a + 32 : a)
+        }
+    }
+    private static let drawnAs: [Character: Int] = {
+        var result: [Character: Int] = [:]
+        for (group, sign) in [("’‘´ʼ′", "'"), ("“”„″", "\""), ("–—−‐‑", "-"), ("·•∙", "."), ("×✕", "x")] as [(String, Character)] { for c in group { result[c] = Int(sign.asciiValue!) } }
+        return result
+    }()
+    private static func isSameLetter(_ a: Character, _ b: Character) -> Bool { a == b || a.lowercased() == b.lowercased() }
 
     /// Nil when no source has the line.
-    static func settle(_ read: String, by sources: [Source]) -> String? {
+    static func settle(_ read: String, by sources: [Source], isUnsure: Bool = false) -> String? {
         let line = Array(read), keys = line.map(key)
         guard line.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
         // One slip in seven letters. A short word may differ by one letter, and one of three or less by none.
@@ -74,7 +103,7 @@ enum Exact {
         for limit in [0, 1, 3].filter({ $0 < most }) + [most] {
             var best: (cost: Int, text: [Character])?
             for source in sources {
-                guard let found = closest(line, keys, in: source, most: best.map { $0.cost - 1 } ?? limit) else { continue }
+                guard let found = closest(line, keys, in: source, most: best.map { $0.cost - 1 } ?? limit, isUnsure) else { continue }
                 best = found
                 if found.cost == 0 { break }
             }
@@ -84,7 +113,7 @@ enum Exact {
     }
 
     /// With at most `most` slips, one of `most` + 1 pieces of the line has none. Only where one turns up is it worth looking closer.
-    private static func closest(_ line: [Character], _ keys: [Int], in source: Source, most: Int) -> (cost: Int, text: [Character])? {
+    private static func closest(_ line: [Character], _ keys: [Int], in source: Source, most: Int, _ isUnsure: Bool) -> (cost: Int, text: [Character])? {
         let n = keys.count, m = source.keys.count
         guard most >= 0, n > most, m + most >= n else { return nil }
         var starts = Set<Int>()
@@ -107,13 +136,13 @@ enum Exact {
         var best: (cost: Int, text: [Character])?
         for start in starts.sorted() {
             let window = max(0, start - most)..<min(m, start + 16 + n + most)
-            if let found = align(line, keys, source, window, most: best.map { $0.cost - 1 } ?? most) { best = found }
+            if let found = align(line, keys, source, window, most: best.map { $0.cost - 1 } ?? most, isUnsure) { best = found }
         }
         return best
     }
 
     /// The stretch of the window closest to the line, and the line written with its letters.
-    private static func align(_ line: [Character], _ keys: [Int], _ source: Source, _ window: Range<Int>, most: Int) -> (cost: Int, text: [Character])? {
+    private static func align(_ line: [Character], _ keys: [Int], _ source: Source, _ window: Range<Int>, most: Int, _ isUnsure: Bool) -> (cost: Int, text: [Character])? {
         guard most >= 0 else { return nil }
         let n = keys.count, m = window.count, wide = m + 1
         // Row by row over the line; the match may start and end anywhere in the window.
@@ -136,31 +165,54 @@ enum Exact {
         while i > 0 {
             let here = cost[i * wide + j]
             if j > 0, here == cost[(i - 1) * wide + j - 1] + differs(i, j) {
-                let a = line[i - 1], b = source.characters[window.lowerBound + j - 1], c = choose(a, b, isLast: i == n)
-                if a != b, key(a) == key(b), !lookAlike.contains(a) { restyled = true }
-                out.append(c); asRead.append(key(a) == key(b) ? a : c); i -= 1; j -= 1
+                let a = line[i - 1], b = source.characters[window.lowerBound + j - 1], c = choose(a, b, isLast: i == n, isUnsure)
+                let isCase = isSameLetter(a, b)
+                if a != b, isCase, !lookAlike.contains(a) { restyled = true }
+                out.append(c); asRead.append(isCase ? a : c); i -= 1; j -= 1
             } else if j > 0, here == cost[i * wide + j - 1] + 1 {
-                out.append(source.characters[window.lowerBound + j - 1]); asRead.append(out.last!); j -= 1
+                // A letter that was not seen comes in only where the reading was poor, and a figure never.
+                let b = source.characters[window.lowerBound + j - 1]
+                if !b.isNumber, isUnsure || !b.isLetter { out.append(b); asRead.append(b) }
+                j -= 1
             } else {
-                // The line has something the app does not mention, such as an emoji or a tick drawn beside the words.
+                // Seen, but not mentioned: an emoji drawn beside the words, or a figure that is new. Only a poor reading invents letters.
                 let c = line[i - 1]
-                if !(c.isLetter || c.isNumber || c.isPunctuation || c == " ") || c == "…" { out.append(c); asRead.append(c) }
+                if !(c == " " || c.isPunctuation && c != "…" || c.isLetter && isUnsure) { out.append(c); asRead.append(c) }
                 i -= 1
             }
         }
         return (Int(cost[n * wide + end]), (restyled ? asRead : out).reversed())
     }
 
-    /// What was seen, `a`, against what the app says, `b`.
-    private static func choose(_ a: Character, _ b: Character, isLast: Bool) -> Character {
+    /// What was seen, `a`, against what the app says, `b`. The app is believed only where the eye could have been wrong:
+    /// what it says may be out of date, or not what it shows.
+    private static func choose(_ a: Character, _ b: Character, isLast: Bool, _ isUnsure: Bool) -> Character {
         if a == b { return b }
         // The app may hold the whole title where the screen shows its beginning.
         if a == "…", isLast { return a }
+        if isSameLetter(a, b) { return lookAlike.contains(a) ? b : a }
+        if alike[a]?.contains(b) == true { return b }
         // A figure may have changed since. The screen is what was asked for.
-        if a.isNumber, b.isNumber { return a }
-        return key(a) == key(b) && !lookAlike.contains(a) ? a : b
+        if a.isNumber || b.isNumber { return a }
+        // Letters from two alphabets that look the same: nobody could tell, so the one that fits the line stays.
+        if a.isLetter, b.isLetter, isLatin(a) != isLatin(b) { return a }
+        // The same letter with another accent, or none.
+        if a.isLetter, b.isLetter, bare(a) == bare(b) { return b }
+        return isUnsure ? b : a
     }
+
+    private static func isLatin(_ c: Character) -> Bool { c.unicodeScalars.first.map { $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) } ?? false }
+    private static func bare(_ c: Character) -> String { String(c).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
 
     /// Only letters that look the same in both sizes can be taken for one another.
     private static let lookAlike: Set<Character> = Set("cCoOsSvVwWxXzZkKpPuUjJ")
+
+    /// Signs that are drawn almost the same.
+    private static let alike: [Character: Set<Character>] = {
+        var result: [Character: Set<Character>] = [:]
+        for group in ["0OoQD", "1lI|i!j", "5Ss", "8B", "2Zz", "6bG", "9gq", "ce", "uv", "UV", "hbn", "nr", "'’‘`´ʼ′", "\"“”„″", "-–—−‐‑", ".,·•∙", ":;", "({[", ")}]", "*×x✕", "~∼˜", "/|"] {
+            for c in group { result[c, default: []].formUnion(group.filter { $0 != c }) }
+        }
+        return result
+    }()
 }

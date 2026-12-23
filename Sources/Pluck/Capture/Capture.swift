@@ -223,7 +223,7 @@ final class CaptureController: NSObject, OverlayDelegate {
             var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
             if let words {
-                let answer = await words.value
+                let answer = await SharedWords.answer(of: words, within: 0.05)
                 Trace.mark("apps answered")
                 result.settle(by: answer, at: rect.offsetBy(dx: CGDisplayBounds(display).minX, dy: CGDisplayBounds(display).minY).origin, scale: scale)
                 Trace.mark("words compared")
@@ -375,7 +375,10 @@ enum Delivery {
         // Judged as it stood on the screen too: a replacement or a table's bars could hide what makes it private.
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
-        let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
+        // And as it was read, before an app had its say.
+        var plain = result
+        plain.page = result.asRead ?? result.page
+        let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched), result.asRead == nil ? text : plain.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")

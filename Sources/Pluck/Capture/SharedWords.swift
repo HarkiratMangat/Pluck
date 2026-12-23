@@ -17,23 +17,43 @@ enum SharedWords {
         Task.detached(priority: .userInitiated) {
             guard let windows = Exclusions.windowList() else { return Answer() }
             let origin = CGDisplayBounds(display).origin
-            return ask(Array(Exclusions.processes(under: rect, on: display, in: windows)), in: rect.offsetBy(dx: origin.x, dy: origin.y))
+            return ask(Exclusions.windows(under: rect, on: display, in: windows), in: rect.offsetBy(dx: origin.x, dy: origin.y))
         }
     }
 
+    /// What has been answered by then, or nothing. An app that hangs can hold up its own answer and not the capture.
+    static func answer(of task: Task<Answer, Never>, within seconds: Double) async -> Answer {
+        let once = Once()
+        return await withCheckedContinuation { done in
+            Task { let a = await task.value; if once.first() { done.resume(returning: a) } }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + seconds) { if once.first() { task.cancel(); done.resume(returning: Answer()) } }
+        }
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var isUsed = false
+        func first() -> Bool { lock.withLock { defer { isUsed = true }; return !isUsed } }
+    }
+
     /// `area` is in points from the top left of the main display, as macOS counts windows.
-    static func ask(_ apps: [pid_t], in area: CGRect, limits: Limits = Limits()) -> Answer {
+    static func ask(_ apps: [pid_t: [CGRect]], in area: CGRect, limits: Limits = Limits()) -> Answer {
         let start = CFAbsoluteTimeGetCurrent(), end = start + limits.time
         var answer = Answer()
-        for pid in apps {
+        // Counts for every element of every app. An app that is busy is not waited for.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Float(min(0.04, limits.time)))
+        for (pid, frames) in apps {
             let app = AXUIElementCreateApplication(pid)
-            // An app that is busy is not waited for.
-            AXUIElementSetMessagingTimeout(app, Float(limits.time))
             var windows: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success, let list = windows as? [AXUIElement] else { continue }
-            var queue = list, next = 0
+            // A window behind the others is not what was selected.
+            var queue = list.filter { w in
+                guard let f = frame(of: w) else { return false }
+                return frames.contains { abs($0.minX - f.minX) < 3 && abs($0.minY - f.minY) < 3 && abs($0.width - f.width) < 3 && abs($0.height - f.height) < 3 }
+            }
+            var next = 0
             while next < queue.count {
-                if answer.elements >= limits.elements || CFAbsoluteTimeGetCurrent() > end { answer.ranOut = true; break }
+                if Task.isCancelled || answer.elements >= limits.elements || CFAbsoluteTimeGetCurrent() > end { answer.ranOut = true; break }
                 let element = queue[next]
                 next += 1
                 answer.elements += 1
@@ -43,6 +63,13 @@ enum SharedWords {
         }
         answer.seconds = CFAbsoluteTimeGetCurrent() - start
         return answer
+    }
+
+    private static func frame(of element: AXUIElement) -> CGRect? {
+        var value: CFTypeRef?, frame = CGRect.null
+        guard AXUIElementCopyAttributeValue(element, "AXFrame" as CFString, &value) == .success, let value, CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(value as! AXValue, .cgRect, &frame) else { return nil }
+        return frame
     }
 
     private static let wanted = [kAXRoleAttribute, "AXFrame", kAXSubroleAttribute, kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXNumberOfCharactersAttribute, kAXVisibleChildrenAttribute, kAXChildrenAttribute] as CFArray
@@ -64,7 +91,8 @@ enum SharedWords {
             if let count = v[6] as? Int, count > limits.characters {
                 if let text = visible(element) { answer.words.append((text, frame)) }
             } else {
-                for i in 3...5 { if let text = v[i] as? String, !text.isEmpty { answer.words.append((text, frame)) } }
+                // What it holds before what it is called, and that before what is said about it.
+                if let text = (3...5).lazy.compactMap({ v[$0] as? String }).first(where: { !$0.isEmpty }) { answer.words.append((text, frame)) }
             }
         }
         if role == kAXStaticTextRole || role == kAXTextAreaRole || role == kAXTextFieldRole { return }
@@ -83,6 +111,7 @@ enum SharedWords {
 extension Result {
     /// `corner` is the top left of the area that was read, in points on the screen.
     mutating func settle(by answer: SharedWords.Answer, at corner: CGPoint, scale: CGFloat) {
+        asRead = page
         page = page.settled(by: answer.words.map { text, f in
             SharedText(text, CGRect(x: (f.minX - corner.x) * scale + shift.x, y: (f.minY - corner.y) * scale + shift.y, width: f.width * scale, height: f.height * scale))
         })

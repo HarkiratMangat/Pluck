@@ -103,14 +103,14 @@ func check(_ engine: Engine) throws {
         expect("exact: " + name, got == want, got)
     }
     agree("letters that look alike", "sk-lIO0OOlI1x9", ["sk-lIO0O0lI1x9"], "sk-lIO0O0lI1x9")
-    agree("a line out of a longer text", "harbour rnarket opens at nine", ["Every Saturday the harbour\u{00A0}market opens\nat nine, rain or shine"], "harbour market opens at nine")
+    agree("a line out of a longer text", "harb0ur market opens at nlne", ["Every Saturday the harbour\u{00A0}market opens\nat nine, rain or shine"], "harbour market opens at nine")
     agree("a figure that has moved on", "Downloading 41 of 96", ["Downloading 42 of 96"], "Downloading 41 of 96")
     agree("a title cut short", "A very long tit…", ["A very long title that goes on"], "A very long tit…")
     agree("shown in capitals", "SEND MESSAGE", ["Send message"], "SEND MESSAGE")
     agree("a small letter taken for a capital", "Colour of the Sky", ["Colour of the sky"], "Colour of the sky")
     agree("something else altogether", "Save as template", ["Delete everything now"], "Save as template")
     agree("a short word that only resembles it", "Son", ["Sun"], "Son")
-    agree("labels side by side", "Nane Kind", ["Name", "Kind"], "Name Kind")
+    agree("labels side by side", "S1ze Kind", ["Size", "Kind"], "Size Kind")
     agree("an emoji the app leaves out", "Done 🎉", ["Done"], "Done 🎉")
     // A screen full of text against apps that say a lot, with a slip in every line.
     let long = (0..<60).map { "line \($0) of the timetable: the ferry number \($0 * 37) leaves the harbour at nine and is back by noon" }
@@ -118,6 +118,14 @@ func check(_ engine: Engine) throws {
     let whole = SharedText(long.joined(separator: "\n"), CGRect(x: 0, y: 0, width: 800, height: 1200)), t0 = CFAbsoluteTimeGetCurrent()
     let settled = Page(lines).settled(by: Array(repeating: whole, count: 5)), took = (CFAbsoluteTimeGetCurrent() - t0) * 1000
     expect("exact: a full screen, in \(Int(took)) ms", took < 60 && !settled.text().contains("harb0ur"), settled.text())
+    agree("a price that is not what is shown", "Total 1,284.50 due", ["Total 9,284.50 due"], "Total 1,284.50 due")
+    agree("a figure the app adds", "Pay 100 now", ["Pay 1000 now"], "Pay 100 now")
+    agree("another word in the same place", "Never send the file", ["Never lend the file"], "Never send the file")
+    agree("a Russian letter in a Latin word", "Log in to paypal", ["Log in to p\u{0430}ypal"], "Log in to paypal")
+    agree("words hidden in marks nobody sees", "Copy this line", ["Co\u{E0061}\u{E0062}py\u{200B} th\u{034F}is\u{FE01} li\u{2063}ne"], "Copy this line")
+    agree("emoji keep what holds them together", "Hello 👩‍👩‍👧 all!", ["Hello 👩‍👩‍👧 all!"], "Hello 👩‍👩‍👧 all!")
+    agree("accents", "Zurich cafe naive", ["Zürich café naïve"], "Zürich café naïve")
+    agree("quotes and dashes", "\"It's\" 5-7 km", ["“It’s” 5–7 km"], "“It’s” 5–7 km")
     agree("nothing to compare with", "Hello", [""], "Hello")
     if failures > 0 { exit(1) }
 }
