@@ -7,6 +7,8 @@ struct Result {
     var codes: [(text: String, bounds: CGRect)] = []
     /// The apps whose windows were in the picture. Empty unless a rule asks for them.
     var owners: Set<String> = []
+    /// How far the page lies from the area that was asked for, in pixels.
+    var shift = CGPoint.zero
 
     /// The pattern of a QR code can be mistaken for letters. Whatever sits inside one is not text.
     private var outside: Page {
@@ -58,7 +60,7 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
                 }) }
             }
         } onCancel: { ticket.cancel() }
-        return Result(page: page, codes: await found.map { ($0.text, $0.bounds.offsetBy(dx: shift.x, dy: shift.y)) })
+        return Result(page: page, codes: await found.map { ($0.text, $0.bounds.offsetBy(dx: shift.x, dy: shift.y)) }, shift: shift)
     }
 
     private final class Ticket: @unchecked Sendable {

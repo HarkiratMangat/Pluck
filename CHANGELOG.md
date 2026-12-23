@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- **Use exact text from apps**, off by default. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Where an app doesn't share its text, everything works as before.
+
 ## 1.3.0
 
 - Settings has a new look: a sidebar where the open pane lies between Pluck's crop marks, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.

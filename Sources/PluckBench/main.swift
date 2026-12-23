@@ -97,6 +97,28 @@ func check(_ engine: Engine) throws {
     expect("rules that feed each other stop growing", hungry.apply(to: "a").utf16.count <= 1_000_000)
     tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
+    func agree(_ name: String, _ read: String, _ app: [String], _ want: String) {
+        let place = CGRect(x: 0, y: 0, width: 400, height: 20)
+        let got = Page([TextLine(text: read, confidence: 1, bounds: place)]).settled(by: app.map { SharedText($0, place) }).text()
+        expect("exact: " + name, got == want, got)
+    }
+    agree("letters that look alike", "sk-lIO0OOlI1x9", ["sk-lIO0O0lI1x9"], "sk-lIO0O0lI1x9")
+    agree("a line out of a longer text", "harbour rnarket opens at nine", ["Every Saturday the harbour\u{00A0}market opens\nat nine, rain or shine"], "harbour market opens at nine")
+    agree("a figure that has moved on", "Downloading 41 of 96", ["Downloading 42 of 96"], "Downloading 41 of 96")
+    agree("a title cut short", "A very long tit…", ["A very long title that goes on"], "A very long tit…")
+    agree("shown in capitals", "SEND MESSAGE", ["Send message"], "SEND MESSAGE")
+    agree("a small letter taken for a capital", "Colour of the Sky", ["Colour of the sky"], "Colour of the sky")
+    agree("something else altogether", "Save as template", ["Delete everything now"], "Save as template")
+    agree("a short word that only resembles it", "Son", ["Sun"], "Son")
+    agree("labels side by side", "Nane Kind", ["Name", "Kind"], "Name Kind")
+    agree("an emoji the app leaves out", "Done 🎉", ["Done"], "Done 🎉")
+    // A screen full of text against apps that say a lot, with a slip in every line.
+    let long = (0..<60).map { "line \($0) of the timetable: the ferry number \($0 * 37) leaves the harbour at nine and is back by noon" }
+    let lines = long.enumerated().map { TextLine(text: $1.replacingOccurrences(of: "harbour", with: "harb0ur"), confidence: 1, bounds: CGRect(x: 0, y: CGFloat($0) * 20, width: 800, height: 18)) }
+    let whole = SharedText(long.joined(separator: "\n"), CGRect(x: 0, y: 0, width: 800, height: 1200)), t0 = CFAbsoluteTimeGetCurrent()
+    let settled = Page(lines).settled(by: Array(repeating: whole, count: 5)), took = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+    expect("exact: a full screen, in \(Int(took)) ms", took < 60 && !settled.text().contains("harb0ur"), settled.text())
+    agree("nothing to compare with", "Hello", [""], "Hello")
     if failures > 0 { exit(1) }
 }
 /// What is left once the models are let go, which is what a menu bar app costs all day.

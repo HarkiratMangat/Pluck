@@ -22,7 +22,7 @@ enum SettingsFile {
 
     private static let switches: [(key: String, name: String, path: ReferenceWritableKeyPath<Preferences, Bool>)] = [
         ("keepLineBreaks", "Keep line breaks", \.keepLineBreaks), ("keepIndentation", "Keep indentation in code", \.keepIndentation),
-        ("readsCodes", "Read QR codes", \.readsCodes),
+        ("readsCodes", "Read QR codes", \.readsCodes), ("usesExactText", "Use exact text from apps", \.usesExactText),
         ("showsResult", "Show a notification", \.showsResult),
         ("freezesScreen", "Freeze the screen while selecting", \.freezesScreen), ("showsMenuIcon", "Show in menu bar", \.showsMenuIcon),
         ("skipsSecrets", "Skip passwords and keys", \.skipsSecrets), ("skipsCards", "Skip card numbers", \.skipsCards),

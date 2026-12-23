@@ -200,8 +200,12 @@ final class CaptureController: NSObject, OverlayDelegate {
         let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
         let still = frozen[display], content = content
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
+        let exact = Preferences.shared.usesExactText && SharedWords.isAllowed
         return Task {
             let image: CGImage, owners: Set<String>
+            // A frozen screen shows a moment that the apps have left behind.
+            let words = still == nil && exact ? SharedWords.ask(under: rect, on: display) : nil
+            defer { words?.cancel() }
             if let still {
                 guard let crop = still.cropping(to: pixels(more)) else { throw ScreenGrabber.GrabError.displayGone }
                 image = crop
@@ -218,6 +222,12 @@ final class CaptureController: NSObject, OverlayDelegate {
             try Task.checkCancellation()
             var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
+            if let words {
+                let answer = await words.value
+                Trace.mark("apps answered")
+                result.settle(by: answer, at: rect.offsetBy(dx: CGDisplayBounds(display).minX, dy: CGDisplayBounds(display).minY).origin, scale: scale)
+                Trace.mark("words compared")
+            }
             return result
         }
     }

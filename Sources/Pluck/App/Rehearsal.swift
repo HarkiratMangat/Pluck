@@ -410,6 +410,23 @@ enum Rehearsal {
                                  ("bottom right", CGRect(x: size.width - after - 3, y: size.height - all.height - 2, width: after + 3, height: all.height + 2)), ("with a code", CGRect(x: 400 + before - 3, y: 290, width: 440, height: 150))] {
                 print("cut \(name):", await CaptureController.shared.rehearse(screen, rect, scale: scale)?.text(TextOptions()).debugDescription ?? "failed")
             }
+        case "askwords": SharedWords.request(); print("words allowed:", SharedWords.isAllowed)
+        case "waitwords": // until the Accessibility permission is there
+            for _ in 0..<3600 where !SharedWords.isAllowed { try? await Task.sleep(for: .seconds(1)) }
+            print("words allowed:", SharedWords.isAllowed); fflush(stdout)
+        case "words": // words picture.png x y w h: a picture of the whole screen, and an area read off it with and without the apps' own text
+            guard let shot = NSImage(contentsOfFile: words[1])?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return print("no picture") }
+            let n = words[2...5].map { Double($0)! }, area = CGRect(x: n[0], y: n[1], width: n[2], height: n[3]), scale = CGFloat(shot.width) / CGDisplayBounds(CGMainDisplayID()).width
+            guard let crop = shot.cropping(to: CGRect(x: area.minX * scale, y: area.minY * scale, width: area.width * scale, height: area.height * scale)),
+                  var result = try? await Reader.shared.read(crop, model: Preferences.shared.model, language: .automatic, codes: false) else { return print("not read") }
+            print("READ\n" + result.text(TextOptions()))
+            var answer = SharedWords.Answer(), times: [String] = []
+            for _ in 0..<5 { answer = await SharedWords.ask(under: area, on: CGMainDisplayID()).value; times.append(String(format: "%.0f", answer.seconds * 1000)) }
+            let t = CFAbsoluteTimeGetCurrent()
+            result.settle(by: answer, at: area.origin, scale: scale)
+            print("SETTLED\n" + result.text(TextOptions()))
+            print("END asked in \(times.joined(separator: " ")) ms, \(answer.elements) elements, \(answer.words.count) texts\(answer.ranOut ? ", ran out" : ""), compared in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms")
+            fflush(stdout)
         case "look": NSApp.appearance = NSAppearance(named: words[1] == "dark" ? .darkAqua : .aqua)
         case "tall": // tall w: how tall each pane's content is at a width; the same as at another width when nothing wraps
             var heights: [Int] = []

@@ -87,6 +87,8 @@ final class Preferences: ObservableObject {
     /// Find and replace, as pairs.
     @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
+    /// Needs the Accessibility permission as well. Without it nothing is asked.
+    @Published var usesExactText: Bool { didSet { store.set(usesExactText, forKey: "usesExactText") } }
     @Published var joiner: Joiner { didSet { store.set(joiner.rawValue, forKey: "joiner") } }
     @Published var model: Model { didSet { store.set(model.rawValue, forKey: "model") } }
 
@@ -158,6 +160,7 @@ final class Preferences: ObservableObject {
         tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
         replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
         readsCodes = store.bool(forKey: "readsCodes")
+        usesExactText = store.bool(forKey: "usesExactText")
         joiner = Joiner(rawValue: store.string(forKey: "joiner") ?? "") ?? .newLine
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
         language = Language(stored: store.string(forKey: "language") ?? "")

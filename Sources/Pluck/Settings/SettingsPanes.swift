@@ -492,6 +492,7 @@ struct TextPane: View {
                     Text("A space").tag(Joiner.space)
                 }
                 Toggle("Read QR codes", isOn: $preferences.readsCodes)
+                ExactTextRow()
             }
             Card {
                 Choice(selection: $preferences.language) {
@@ -513,6 +514,28 @@ struct TextPane: View {
                         ? "Best with small text, code and symbols."
                         : "Quicker on long passages, with more slips. Not for Japanese.")
                 }
+            }
+        }
+    }
+}
+
+/// On, but not allowed yet, it says what is missing and leads there.
+private struct ExactTextRow: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @State private var isAllowed = SharedWords.isAllowed
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        let waits = preferences.usesExactText && !isAllowed
+        Toggle(isOn: Binding(get: { preferences.usesExactText }, set: { preferences.usesExactText = $0; if $0, !isAllowed { SharedWords.request() } })) {
+            Labelled("Use exact text from apps", "Fixes reading mistakes with the app’s own text, in apps that share it.")
+        }
+        .onReceive(tick) { _ in if preferences.usesExactText { isAllowed = SharedWords.isAllowed } }
+        if waits {
+            LabeledContent {
+                Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }
+            } label: {
+                Labelled("Accessibility isn’t allowed yet", "Until then Pluck only reads the picture.")
             }
         }
     }

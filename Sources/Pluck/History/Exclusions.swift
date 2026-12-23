@@ -83,8 +83,12 @@ final class Exclusions: ObservableObject {
 
     /// The apps whose windows can be seen inside an area, in points from the top left of its display.
     nonisolated static func owners(of area: CGRect, on display: CGDirectDisplayID, in windows: [[CFString: Any]]? = windowList()) -> Set<String> {
+        guard let windows else { return [unknown] }
+        return Set(processes(under: area, on: display, in: windows).map { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier ?? unknown })
+    }
+
+    nonisolated static func processes(under area: CGRect, on display: CGDirectDisplayID, in list: [[CFString: Any]]) -> Set<pid_t> {
         let origin = CGDisplayBounds(display).origin, place = area.offsetBy(dx: origin.x, dy: origin.y), me = getpid()
-        guard let list = windows else { return [unknown] }
         let shown = list.compactMap { w -> (pid: pid_t, frame: CGRect)? in
             guard let pid = w[kCGWindowOwnerPID] as? pid_t, pid != me, (w[kCGWindowAlpha] as? Double ?? 1) > 0.05,
                   let bounds = w[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds), frame.intersects(place) else { return nil }
@@ -97,7 +101,7 @@ final class Exclusions: ObservableObject {
             let point = CGPoint(x: place.minX + place.width * (CGFloat(i) + 0.5) / CGFloat(n), y: place.minY + place.height * (CGFloat(j) + 0.5) / CGFloat(n))
             if let w = shown.first(where: { $0.frame.contains(point) }) { seen.insert(w.pid) }
         } }
-        return Set(seen.map { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier ?? unknown })
+        return seen
     }
 }
 
