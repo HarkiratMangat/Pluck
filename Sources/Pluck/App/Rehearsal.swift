@@ -76,6 +76,10 @@ enum Rehearsal {
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
         case "types": print("clipboard types:", Place.clipboard.types?.map(\.rawValue) ?? [])
         case "polish": for x in Polish.switches where words.contains(x.key) { Preferences.shared.polish[keyPath: x.path] = true }
+        case "tables": Preferences.shared.tables = TableStyle(rawValue: words[1])!
+        case "replace": // replace one=>two,three=>four
+            Preferences.shared.replacements = step.dropFirst(8).components(separatedBy: ",").filter { !$0.isEmpty }.map { let p = $0.components(separatedBy: "=>"); return .init(find: p[0], with: p[1]) }
+        case "rules": print("rules", Preferences.shared.replacements.map { "\($0.find)=>\($0.with)" }, Preferences.shared.tables.rawValue)
         case "storage": print("history \(History.shared.storage) \(History.shared.entries.count) entries")
         case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).description); History.shared.flush()
         case "check": // check owner,owner|text
@@ -89,7 +93,7 @@ enum Rehearsal {
         case "import":
             do {
                 let c = try SettingsFile.read(Data(contentsOf: URL(fileURLWithPath: words[1])))
-                print("import:", (c.changes + c.lists).map(\.line))
+                print("import:", (c.changes + c.lists).map(\.line), c.rules)
                 if words.count > 2 { print("left:", SettingsFile.apply(c, addingToLists: words[2] == "add")) }
             } catch { print("import refused:", error.localizedDescription) }
         case "update":
@@ -109,6 +113,36 @@ enum Rehearsal {
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             menu.delegate?.menuNeedsUpdate?(menu)
             for item in menu.items { print("  \(item.isSeparatorItem ? "---" : item.title)\(item.submenu.map { " > " + $0.items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ") } ?? "")") }
+        case "menupicture": // menupicture file [dark]: the rows of the menu as a picture, laid out by hand, without opening it
+            guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            let rows = menu.items.filter { !$0.isHidden && !$0.isAlternate }, width: CGFloat = 256
+            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6) }
+            let total = rows.map(height).reduce(12, +), sheet = NSView(frame: NSRect(x: 0, y: 0, width: width, height: total))
+            let map = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * 2), pixelsHigh: Int(total * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            map.size = sheet.frame.size
+            NSAppearance(named: words.count > 2 ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: map)
+                NSColor.windowBackgroundColor.setFill(); sheet.bounds.fill()
+                var y = total - 6
+                for i in rows {
+                    let h = height(i); y -= h
+                    if i.isSeparatorItem { NSColor.separatorColor.setFill(); NSRect(x: 15, y: y + 5, width: width - 30, height: 1).fill(); continue }
+                    if let v = i.view {
+                        v.frame.size.width = width
+                        let shift = NSAffineTransform(); shift.translateX(by: 0, yBy: y); shift.concat()
+                        v.draw(v.bounds)
+                        shift.invert(); shift.concat(); continue
+                    }
+                    if let image = i.image { (image.isTemplate ? image.tinted(.secondaryLabelColor) : image).draw(in: NSRect(x: 15, y: y + (h - image.size.height) / 2, width: image.size.width, height: image.size.height)) }
+                    let title = NSMutableAttributedString(attributedString: i.attributedTitle ?? NSAttributedString(string: i.title, attributes: [.font: NSFont.menuFont(ofSize: 13)]))
+                    title.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: title.length))
+                    title.draw(at: NSPoint(x: 47, y: y + (h - title.size().height) / 2))
+                }
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "menu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openMenu() } }  // Not on the main queue, which a menu would hold up.
         case "submenu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openSubmenu(words[1...].joined(separator: " ")) } }
         case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()
@@ -157,9 +191,10 @@ enum Rehearsal {
             default:
                 let state = ResultCard.State()
                 state.isShown = true
-                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first, then try again.")
-                    : words[1] == "nothing" ? .nothing : .text(Entry(text: words[1] == "link" ? "https://example.com/help" : "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), added: false, isKept: words[1] != "unsaved")
-                view = NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
+                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first", symbol: "photo")
+                    : words[1] == "nothing" ? .nothing : words[1] == "link" ? .copied(Entry(text: "https://example.com/help"), .link(URL(string: "https://example.com/help")!), isKept: true)
+                    : .copied(Entry(text: "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), .text, isKept: words[1] != "unsaved", isPrivate: words[1] == "unsaved")
+                view = NSHostingView(rootView: CardView(state: state, isSolid: true, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
             }
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -176,6 +211,102 @@ enum Rehearsal {
                 view.cacheDisplay(in: view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
+        case "poster": // the picture in the README, in sight for three seconds: selecting, then the notification
+            let corner = NSScreen.main!.frame.origin, stage = NSRect(x: corner.x + 40, y: corner.y + 120, width: 500, height: 248)
+            let state = ResultCard.State(); state.isShown = true
+            state.message = .copied(Entry(text: "Harbour Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine"), .text, isKept: true)
+            let ink = InkView(frame: NSRect(origin: .zero, size: stage.size), scale: 2, frozen: nil)
+            let room = CardView.room, place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 12 + CardView.margin - room.height, width: room.width, height: room.height)
+            let sheets: [(NSRect, NSView)] = [(stage, NSHostingView(rootView: Poster())), (stage, ink), (place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))]
+            let windows = sheets.map { frame, view in
+                let w = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                (w.contentView, w.isOpaque, w.backgroundColor, w.hasShadow, w.level, w.ignoresMouseEvents, w.isReleasedWhenClosed) = (view, false, .clear, false, .floating, true, false)
+                w.appearance = NSAppearance(named: .aqua)
+                return w
+            }
+            windows[0].orderFrontRegardless(); windows[1].orderFrontRegardless()
+            ink.dim(); ink.show(CGRect(x: 66, y: 74, width: 368, height: 132))
+            print("poster", windows.map { String($0.windowNumber) }.joined(separator: ",")); fflush(stdout)
+            try? await Task.sleep(for: .seconds(1.6))
+            windows[1].orderOut(nil); windows[2].orderFrontRegardless()
+            try? await Task.sleep(for: .seconds(1.6))
+            windows.forEach { $0.orderOut(nil) }
+        case "underneath": // underneath light|dark [over] [against]: every notification over a made-up desktop, below the wallpaper where only a window capture sees it. macOS draws the blur only with `over`, in sight. `against` puts dark cards on a light desk and light ones on a dark desk.
+            let isDark = words[1] == "dark", look = NSAppearance(named: isDark ? .darkAqua : .aqua), low = words.contains("over") ? NSWindow.Level.floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 20)
+            let origin = NSScreen.main!.frame.origin, stage = NSRect(x: origin.x, y: origin.y, width: 1200, height: 560)
+            let desk = NSWindow(contentRect: stage, styleMask: .borderless, backing: .buffered, defer: false)
+            desk.contentView = NSHostingView(rootView: MadeUpDesk(isOpposite: words.contains("against")))
+            var windows = [desk], x: CGFloat = 0, y = stage.maxY - 150
+            let link = URL(string: "https://www.example.com/help?id=42")!, mail = URL(string: "mailto:ferry@example.com")!, prosaic = Entry(text: "One line\nand another\nand a third")
+            let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
+                .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbour"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
+                .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
+                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", symbol: "checkmark", Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red)]
+            for message in messages {
+                let state = ResultCard.State(); state.isShown = true; state.message = message
+                let panel = NSPanel(contentRect: NSRect(x: stage.minX + x, y: y, width: CardView.room.width, height: CardView.room.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                panel.contentView = NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in }))
+                (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
+                windows.append(panel)
+                x += 285; if x > 900 { x = 0; y -= 120 }
+            }
+            for (i, w) in windows.enumerated() {
+                w.isReleasedWhenClosed = false; w.appearance = look; w.ignoresMouseEvents = true; w.collectionBehavior = [.stationary, .ignoresCycle]
+                w.level = NSWindow.Level(rawValue: low.rawValue + (i == 0 ? 0 : 1)); w.orderFrontRegardless()
+            }
+            print("underneath", windows.map { String($0.windowNumber) }.joined(separator: ",")); fflush(stdout)
+            try? await Task.sleep(for: .seconds(words.contains("over") ? 1.7 : 9))
+            if words.contains("over") {  // The other appearance, without showing it all twice.
+                windows.forEach { $0.appearance = NSAppearance(named: isDark ? .aqua : .darkAqua) }
+                try? await Task.sleep(for: .seconds(1.7))
+            }
+            windows.forEach { $0.orderOut(nil) }
+        case "sounds": // sounds folder: Pluck's own sounds as files
+            print("every sound is in the menu \(Set(Sound.own + Sound.fromMacOS + [.none]) == Set(Sound.allCases))")
+            for sound in Sound.own {
+                let t = CFAbsoluteTimeGetCurrent()
+                guard let data = sound.wave else { print("sound \(sound.title) missing"); continue }
+                print("sound \(sound.title) \(data.count) bytes in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, plays \(NSSound(data: data) != nil)")
+                try? data.write(to: URL(fileURLWithPath: words[1] + "/\(sound.title).wav"))
+            }
+        case "copied": NotificationCenter.default.post(name: .textDelivered, object: nil)
+        case "sound": Preferences.shared.sound = Sound(rawValue: words[1])!
+        case "stay": Preferences.shared.stay = Stay(rawValue: words[1])!
+        case "stayis":
+            let p = Preferences.shared.stay, link = Entry(text: "https://example.com"), short = Entry(text: "Hello there")
+            print("stay is \(p.rawValue):", [.copied(short, .text, isKept: true), .copied(link, .link(link.link!), isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))
+        case "soundis": print("sound is \(Preferences.shared.sound.rawValue)")
+        case "marks": // marks file: the icon's answer, frame by frame, enlarged
+            let n = 24, side: CGFloat = 72
+            let sheet = NSImage(size: NSSize(width: side * CGFloat(n), height: side), flipped: false) { r in
+                NSColor.white.setFill(); r.fill()
+                for i in 0..<n {
+                    // The moving parts closely, the still middle once.
+                    let t = i < 14 ? Double(i) * 0.026 : 0.82 + Double(i - 14) * 0.026, p = MenuMark.pose(at: t) ?? .init()
+                    Ink.menuIcon(grip: p.grip, tick: p.tick, letter: p.letter).draw(in: NSRect(x: side * CGFloat(i) + 9, y: 9, width: 54, height: 54))
+                }
+                return true
+            }
+            if let t = sheet.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "fades": // the shade's way in and out, measured far outside the screen
+            let ink = InkPanel(screen: NSScreen.screens[0], frozen: nil)
+            ink.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
+            ink.orderFrontRegardless()
+            func watch(_ name: String, _ ms: Int, _ value: () -> Float) async {
+                var seen: [String] = []
+                for _ in 0..<(ms / 20) { try? await Task.sleep(for: .milliseconds(20)); seen.append(String(format: "%.2f", value())) }
+                print(name, seen.joined(separator: " "))
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+            ink.ink.dim()
+            await watch("in", 260) { ink.ink.fades.shade }
+            ink.ink.show(CGRect(x: 100, y: 100, width: 300, height: 80))
+            await watch("drawing", 100) { ink.ink.fades.shade }
+            var isDone = false
+            ink.ink.lift { isDone = true }
+            await watch("out", 240) { ink.ink.fades.stage }
+            print("lifted \(isDone)")
+            ink.orderOut(nil)
         case "render": // render pane file [dark]: a settings tab as a picture, without a window on screen
             let tabs = SettingsTabs(), pane = Int(words[1])!
             _ = tabs.view
@@ -196,10 +327,18 @@ enum Rehearsal {
             print("pane \(pane) \(Int(size.width)) x \(Int(size.height)), screen allows \(Int((NSScreen.main?.visibleFrame.height ?? 0)))")
         case "deactivate": NSApp.hide(nil)
         case "history": Windows.shared.showHistory()
+        case "windowsclosed": // opens every tab and the history out of sight, closes both, and says what is left of them
+            var left: [() -> NSWindow?] = []
+            for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
+            Windows.shared.showHistory()
+            try? await Task.sleep(for: .milliseconds(300))
+            for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; w.close() }
+            try? await Task.sleep(for: .seconds(3))
+            print("closed \(left.count), still there \(left.filter { $0() != nil }.count)")
         case "welcome": Windows.shared.showWelcome()
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)
-            if words[1] == "text" { ResultCard.shared.show(.text(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), added: false, isKept: true), near: area) }
+            if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
         case "copy": Clipboard.copy(step.dropFirst(5).description)
@@ -265,6 +404,48 @@ enum Rehearsal {
         case "windows": for w in NSApp.windows where w.isVisible { print("window \(w.windowNumber) \(type(of: w)) \(w.title) \(w.frame)") }
         case "quit": NSApp.terminate(nil)
         default: print("unknown step \(step)")
+        }
+    }
+}
+#endif
+
+#if DEBUG
+/// A window with a picture in it, for the README.
+private struct Poster: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.78, blue: 0.25)], id: \.self) { Circle().fill($0).frame(width: 12, height: 12) }
+                Text("Poster.png").font(.system(size: 13, weight: .semibold)).padding(.leading, 8)
+                Spacer()
+            }
+            .padding(.horizontal, 12).frame(height: 30).background(Color(white: 0.94))
+            VStack(spacing: 5) {
+                Text("Harbour Market").font(.custom("Georgia-Bold", size: 40)).padding(.bottom, 8)
+                Text("Every Saturday, 9 to 4").font(.custom("Georgia", size: 21))
+                Text("Pier 7, rain or shine").font(.custom("Georgia", size: 21))
+            }
+            .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.88))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(LinearGradient(colors: [Color(red: 0.06, green: 0.27, blue: 0.34), Color(red: 0.13, green: 0.43, blue: 0.45)], startPoint: .top, endPoint: .bottom))
+        }
+        .frame(width: 500, height: 248)
+    }
+}
+
+/// Something for the notification to lie on.
+private struct MadeUpDesk: View {
+    var isOpposite = false
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let isDark = (scheme == .dark) != isOpposite
+        let colours: [Color] = isDark ? [Color(red: 0.62, green: 0.25, blue: 0.40), Color(red: 0.16, green: 0.12, blue: 0.30), Color(red: 0.10, green: 0.48, blue: 0.62)]
+            : [Color(red: 1, green: 0.72, blue: 0.80), Color(red: 0.90, green: 0.88, blue: 0.97), Color(red: 0.55, green: 0.86, blue: 0.95)]
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: colours, startPoint: .topLeading, endPoint: .bottomTrailing)
+            Text(String(repeating: "The ferry leaves at nine, so be at the pier by half past eight. Bring a coat, because the wind picks up once you pass the lighthouse. ", count: 9))
+                .font(.system(size: 16, design: .serif)).lineSpacing(6).foregroundStyle(isDark ? Color(white: 0.85) : Color(white: 0.12)).padding(24).frame(width: 540, height: 520, alignment: .topLeading)
+                .background(isDark ? Color(white: 0.11) : .white).padding(20)
         }
     }
 }

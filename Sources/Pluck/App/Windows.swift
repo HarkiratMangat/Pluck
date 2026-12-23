@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// Makes windows once, keeps them, and brings them forward over whatever app is in front.
+/// Makes windows when they are asked for, lets go of them when they close, and brings them forward over whatever app is in front.
 @MainActor
 final class Windows: NSObject, NSWindowDelegate {
     static let shared = Windows()
@@ -10,6 +10,8 @@ final class Windows: NSObject, NSWindowDelegate {
     private var history: NSWindow?
     private var welcome: NSWindow?
     private let selection = HistorySelection()
+    /// Where Settings was, and on which tab, for when it is opened again.
+    private var lastPlace: (pane: Int, corner: NSPoint)?
 
     func showSettings(_ pane: SettingsPane? = nil) {
         if settings == nil {
@@ -17,7 +19,12 @@ final class Windows: NSObject, NSWindowDelegate {
             let window = NSWindow(contentViewController: tabs)
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.toolbarStyle = .preference
+            window.delegate = self
             window.center()
+            if let last = lastPlace {
+                tabs.selectedTabViewItemIndex = last.pane
+                window.setFrameTopLeftPoint(last.corner)
+            }
             settings = window
         }
         if let pane { (settings?.contentViewController as? SettingsTabs)?.selectedTabViewItemIndex = pane.rawValue }
@@ -32,6 +39,7 @@ final class Windows: NSObject, NSWindowDelegate {
             window.setContentSize(NSSize(width: 760, height: 460))
             window.center()
             window.setFrameAutosaveName("History")
+            window.delegate = self
             history = window
         }
         if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
@@ -57,16 +65,25 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === welcome else { return }
-        // Released so that its permission check stops running.
-        Preferences.shared.hasWelcomed = true
-        DispatchQueue.main.async { self.welcome = nil }
+        guard let window = notification.object as? NSWindow else { return }
+        if window === welcome { Preferences.shared.hasWelcomed = true }
+        if window === settings, let tabs = window.contentViewController as? SettingsTabs { lastPlace = (tabs.selectedTabViewItemIndex, NSPoint(x: window.frame.minX, y: window.frame.maxY)) }
+        // Kept, they would hold on to some 15 MB between captures.
+        DispatchQueue.main.async {
+            if window === self.welcome { self.welcome = nil }
+            if window === self.settings { self.settings = nil }
+            if window === self.history { self.history = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
+        }
     }
 
     private func front(_ window: NSWindow?) {
         guard let window else { return }
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
+        #endif
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
@@ -82,6 +99,7 @@ final class SettingsTabs: NSTabViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tabStyle = .toolbar
+        NotificationCenter.default.addObserver(self, selector: #selector(keepAboveDock(_:)), name: NSWindow.didResizeNotification, object: nil)
         for pane in SettingsPane.allCases {
             let host: NSViewController
             switch pane {
@@ -99,6 +117,14 @@ final class SettingsTabs: NSTabViewController {
             item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
             addTabViewItem(item)
         }
+    }
+}
+
+extension SettingsTabs {
+    /// A taller tab grows downwards. On a small screen that would put its end under the Dock.
+    @objc fileprivate func keepAboveDock(_ note: Notification) {
+        guard let window = note.object as? NSWindow, window === view.window, let room = window.screen?.visibleFrame, window.frame.minY < room.minY else { return }
+        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: min(room.minY, room.maxY - window.frame.height)))
     }
 }
 

@@ -30,6 +30,39 @@ private struct Labelled: View {
     }
 }
 
+/// A few moments to choose from. Each one is shown as it is chosen.
+private struct StaySlider: View {
+    @Binding var stay: Stay
+    private let width: CGFloat = 236
+    private var place: Binding<Double> {
+        Binding(get: { Double(Stay.allCases.firstIndex(of: stay)!) }, set: { choose(Stay.allCases[Int($0.rounded())]) })
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            // The first and last stop sit under the middle of their words.
+            Slider(value: place, in: 0...Double(Stay.allCases.count - 1), step: 1) { Text("Stays on screen") }
+                .labelsHidden().padding(.leading, width / 8 - 1).padding(.trailing, width / 8 - 1)
+                .accessibilityValue(stay.title)
+            HStack(spacing: 0) {
+                ForEach(Stay.allCases) { s in
+                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? .primary : .secondary)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { choose(s) }
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(width: width)
+        .padding(.trailing, -16)  // The last word ends where the switches do.
+    }
+
+    private func choose(_ new: Stay) {
+        guard new != stay else { return }
+        stay = new
+        ResultCard.shared.show(.note("Stays about this long", "Longer for links and problems", symbol: "clock", Ink.cyan), near: nil)
+    }
+}
+
 // MARK: General
 
 struct GeneralPane: View {
@@ -56,17 +89,27 @@ struct GeneralPane: View {
                 }
                 .onChange(of: startsAtLogin) { _, on in changeLogin(on) }
                 Toggle(isOn: $preferences.showsMenuIcon) {
-                    Labelled("Show in menu bar", "When hidden, open Pluck again from Applications to get back here.")
+                    Labelled("Show in menu bar", "Shows a tick when text is copied. If hidden, open Pluck again to get here.")
                 }
             }
             Section("Capturing") {
                 Toggle(isOn: $preferences.freezesScreen) {
                     Labelled("Freeze the screen while selecting", "For video, and for menus that would close. Selecting starts a moment later.")
                 }
+            }
+            Section("After copying") {
                 Toggle(isOn: $preferences.showsResult) {
-                    Labelled("Show a notification", "The copied text, briefly, at the top of the screen. Problems always show.")
+                    Labelled("Show a pop-up notification", "What was copied, briefly, at the top of the screen. When off, only problems show.")
                 }
-                Toggle("Play a sound", isOn: $preferences.playsSound)
+                LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
+                // Heard as it is chosen.
+                Picker(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
+                    Text(Sound.none.title).tag(Sound.none)
+                    Divider()
+                    ForEach(Sound.own) { Text($0.title).tag($0) }
+                    Divider()
+                    ForEach(Sound.fromMacOS) { Text($0.title).tag($0) }
+                } label: { Text("Sound") }
             }
             Section {
                 LabeledContent {
@@ -115,12 +158,13 @@ struct CleanUpPane: View {
             Section {
                 HStack(alignment: .top, spacing: 12) {
                     sheet("On screen", Self.example)
-                    sheet("Copied", preferences.polish.apply(to: Self.example))
+                    sheet("Copied", preferences.tidying.apply(to: Self.example))
                 }
             } footer: {
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
-                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10)
             }
+            Section { ReplacementList() } header: { Labelled("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") }
         }
     }
 
@@ -134,9 +178,53 @@ struct CleanUpPane: View {
     private func sheet(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(text).font(.callout).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading).padding(10)
+            // Room for the untouched text, so that nothing moves as switches change.
+            Text(Self.example).font(.callout).hidden().overlay(alignment: .topLeading) { Text(text).font(.callout) }
+                .frame(maxWidth: .infinity, alignment: .topLeading).padding(10)
                 .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
         }
+    }
+}
+
+struct ReplacementList: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @State private var find = ""
+    @State private var with = ""
+    private var canAdd: Bool { !find.isEmpty && [find, with].allSatisfy(Polish.Replacement.isPlain) && preferences.replacements.count < Polish.Replacement.most }
+
+    var body: some View {
+        // First, so that a long list never pushes it out of sight.
+        HStack {
+            TextField("Find", text: $find, prompt: Text("Find")).labelsHidden().onSubmit(add)
+            TextField("Replace with", text: $with, prompt: Text("Replace with")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(!canAdd)
+        }
+        ForEach(preferences.replacements, id: \.find) { rule in
+            LabeledContent {
+                Button("Remove", systemImage: "minus.circle") { preferences.replacements.removeAll { $0.find == rule.find } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            } label: {
+                HStack(spacing: 8) {
+                    Text(Self.shown(rule.find)).lineLimit(1)
+                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityLabel("becomes")
+                    if rule.with.isEmpty { Text("nothing").foregroundStyle(.secondary) } else { Text(Self.shown(rule.with)).lineLimit(1) }
+                }
+            }
+        }
+    }
+
+    /// Spaces at the ends count, so they can be seen.
+    static func shown(_ s: String) -> String {
+        let inner = s.trimmingCharacters(in: .whitespaces)
+        guard inner.count < s.count else { return s }
+        return s.prefix { $0.isWhitespace }.map { _ in "␣" }.joined() + inner + (inner.isEmpty ? "" : s.reversed().prefix { $0.isWhitespace }.map { _ in "␣" }.joined())
+    }
+
+    /// Finding the same thing again changes the rule that was there.
+    private func add() {
+        guard canAdd else { return }
+        let new = Polish.Replacement(find: find, with: with)
+        if let i = preferences.replacements.firstIndex(where: { $0.find == new.find }) { preferences.replacements[i] = new } else { preferences.replacements.append(new) }
+        (find, with) = ("", "")
     }
 }
 
@@ -228,6 +316,11 @@ private struct AppList: View {
     var isOnly: Bool
 
     var body: some View {
+        LabeledContent {
+            Button("Add App…", action: choose)
+        } label: {
+            Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(.secondary)
+        }
         ForEach(apps, id: \.self) { id in
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
             LabeledContent {
@@ -238,11 +331,6 @@ private struct AppList: View {
                     Text(url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id)
                 }
             }
-        }
-        LabeledContent {
-            Button("Add App…", action: choose)
-        } label: {
-            Text(!apps.isEmpty ? "" : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(.secondary)
         }
     }
 
@@ -267,14 +355,14 @@ private struct PhraseList: View {
     private var phrases: [String] { exclusions.phrases[rule] ?? [] }
 
     var body: some View {
+        HStack {
+            TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
+            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
         ForEach(phrases, id: \.self) { phrase in
             LabeledContent {
                 Button("Remove", systemImage: "minus.circle") { exclusions.setPhrases(phrases.filter { $0 != phrase }, for: rule) }.labelStyle(.iconOnly).buttonStyle(.borderless)
             } label: { Text(phrase).lineLimit(1) }
-        }
-        HStack {
-            TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
-            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
@@ -365,7 +453,7 @@ struct ShortcutField: View {
     }
 
     private var label: String {
-        guard isRecording else { return shortcut?.symbols.joined(separator: " ") ?? "Add shortcut" }
+        guard isRecording else { return shortcut?.symbols.joined(separator: " ") ?? "Add Shortcut" }
         if refused { return "Include ⌘, ⌥ or ⌃" }
         let symbols = Shortcut(key: 0, modifiers: held).symbols.dropLast()
         return symbols.isEmpty ? "Press keys" : symbols.joined(separator: " ")
@@ -417,8 +505,10 @@ struct TextPane: View {
                     Labelled("Keep line breaks", "Turn off to join wrapped lines into paragraphs. Code always keeps its lines.")
                 }
                 Toggle(isOn: $preferences.keepIndentation.animating(to: .code, $sample)) { Text("Keep indentation in code") }
-                Toggle(isOn: $preferences.tabsBetweenColumns.animating(to: .table, $sample)) {
-                    Labelled("Separate table columns with tabs", "So a table pastes into spreadsheet cells.")
+                Picker(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table })) {
+                    ForEach(TableStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Labelled("Copy tables as", "Text that lines up in columns. Everything else stays plain.")
                 }
                 SamplePreview(sample: $sample, options: preferences.textOptions)
             }
@@ -439,16 +529,17 @@ struct TextPane: View {
                 } label: {
                     Labelled("Language", "Automatic works it out line by line. Choose one if it guesses wrong.")
                 }
-                Picker(selection: $preferences.model) {
-                    Text("Accurate").tag(Model.balanced)
-                    Text("Fastest").tag(Model.fast)
+                LabeledContent {
+                    Picker("Text recognition", selection: $preferences.model) {
+                        Text("Accurate").tag(Model.balanced)
+                        Text("Fastest").tag(Model.fast)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
                 } label: {
                     Labelled("Text recognition", preferences.model == .balanced
                         ? "Best with small text, code and symbols."
-                        : "About three times quicker on long passages, with more slips. Not for Japanese.")
+                        : "Quicker on long passages, with more slips. Not for Japanese.")
                 }
-                .pickerStyle(.segmented)
-                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

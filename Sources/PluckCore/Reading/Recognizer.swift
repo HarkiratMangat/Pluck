@@ -31,6 +31,8 @@ struct Reading {
         // One step of the network is 8 pixels, so half a character of slack is as tight as this can be.
         return error[error.count * 9 / 10] < max(6, slope * 0.45) ? slope / 48 : nil
     }
+    /// Three times a space or more, in the units of `gaps`.
+    static let wideGap = 30
     static let empty = Reading(characters: [], confidence: 0)
 }
 
@@ -154,20 +156,23 @@ final class Recognizer {
             let own = spaceGaps(r)
             let usual = own.count >= 2 ? own[own.count / 2] : page.count >= 3 ? page[page.count / 2] : 14
             let needed = max(8, Int((Float(usual) * 0.78).rounded()))
-            var text: [String] = [], centers: [Int] = [], scores: [Float] = []
+            var text: [String] = [], centers: [Int] = [], scores: [Float] = [], gaps: [Int] = []
             for (k, c) in r.characters.enumerated() {
                 if k > 0, c != " ", r.characters[k - 1] != " ", r.gaps[k] >= needed, Self.takesSpaces(c), Self.takesSpaces(r.characters[k - 1]) {
                     text.append(" ")
                     centers.append((r.centers[k - 1] + r.centers[k]) / 2)
                     scores.append(1)
+                    gaps.append(r.gaps[k])
                 }
                 text.append(c)
                 centers.append(r.centers[k])
                 scores.append(r.scores[k])
+                gaps.append(r.gaps[k])
             }
             readings[i].characters = text
             readings[i].centers = centers
             readings[i].scores = scores
+            readings[i].gaps = gaps
         }
     }
 

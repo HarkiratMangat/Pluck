@@ -66,7 +66,7 @@ final class History: ObservableObject {
         storage = .ready
         trim()
         if isNew { save() }
-        if lost { ResultCard.shared.show(.note("Your old history can’t be opened", "This Mac no longer has its key. New captures are saved as usual."), near: nil) }
+        if lost { ResultCard.shared.show(.note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red), near: nil) }
     }
 
     nonisolated private static func read(_ folder: URL, _ key: SymmetricKey) -> (entries: [Entry], lost: Bool) {
@@ -165,7 +165,11 @@ struct HistoryView: View {
                 ForEach(found) { entry in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.preview.isEmpty ? "Empty" : entry.preview).lineLimit(2).foregroundStyle(entry.preview.isEmpty ? .secondary : .primary)
-                        TimelineView(.everyMinute) { _ in Text(entry.date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary) }
+                        TimelineView(.periodic(from: entry.date, by: 60)) { now in
+                            // Counted in minutes, so it is never out of date.
+                            Group { if now.date.timeIntervalSince(entry.date) < 60 { Text("Just now") } else { Text(entry.date, format: .relative(presentation: .named)) } }
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     .padding(.vertical, 3)
                     .tag(entry.id)
@@ -182,7 +186,7 @@ struct HistoryView: View {
             .overlay { empty }
         } detail: {
             if let current {
-                EntryEditor(entry: current).id(current.id)
+                EntryEditor(entry: current, delete: { delete([current.id]) }).id(current.id)
             } else {
                 Text(selection.ids.count > 1 ? "\(selection.ids.count) captures selected" : "Select a capture to read or correct it.")
                     .foregroundStyle(.secondary)
@@ -231,20 +235,21 @@ enum Clipboard {
 
 private struct EntryEditor: View {
     let entry: Entry
+    let delete: () -> Void
     @State private var text: String
     @State private var justCopied = false
 
     /// Indented lines only line up in a fixed-width font.
     private var isCode: Bool { entry.text.contains("\n  ") }
 
-    init(entry: Entry) { self.entry = entry; _text = State(initialValue: entry.text) }
+    init(entry: Entry, delete: @escaping () -> Void) { self.entry = entry; self.delete = delete; _text = State(initialValue: entry.text) }
 
     var body: some View {
         TextEditor(text: $text)
             .font(.system(size: isCode ? 13 : 14, design: isCode ? .monospaced : .default))
             .lineSpacing(3)
             .scrollContentBackground(.hidden)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 8)  // In line with the title.
             .padding(.top, 8)
             .onChange(of: text) { _, new in
                 justCopied = false
@@ -252,6 +257,7 @@ private struct EntryEditor: View {
             }
             .toolbar {
                 ToolbarItemGroup {
+                    Button("Delete", systemImage: "trash", action: delete).help("Delete this capture")
                     if let link = Entry(text: text).link { Button("Open Link", systemImage: "safari") { NSWorkspace.shared.open(link) } }
                     Button(justCopied ? "Copied" : "Copy", systemImage: justCopied ? "checkmark" : "doc.on.doc") {
                         Clipboard.copy(text)

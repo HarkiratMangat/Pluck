@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
+    private var lit: (item: NSMenuItem, wasTemplate: Bool)?
     private var status: NSStatusItem?
+    private var mark: MenuMark?
     private var watching: Set<AnyCancellable> = []
     private let preferences = Preferences.shared
 
@@ -15,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
         CaptureController.shared.needsPermission = { Windows.shared.showWelcome() }
+        NotificationCenter.default.publisher(for: .textDelivered).sink { [weak self] _ in MainActor.assumeIsolated { self?.mark?.copied() } }.store(in: &watching)
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
@@ -23,8 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Windows.shared.showWelcome()
             #endif
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(); ResultCard.shared.warm() }
-        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) is installed", "Your settings and history are as you left them."), near: nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm() }
+        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", symbol: "checkmark", Ink.green), near: nil) }
         EmojiTable.folder = History.folder
         EmojiTable.maker = Bundle.main.executableURL
         // Once per version of macOS, and out of the way of starting up.
@@ -69,9 +72,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             menu.delegate = self
             item.menu = menu
             status = item
+            mark = MenuMark(item.button)
         } else if !visible, let item = status {
             NSStatusBar.system.removeStatusItem(item)
             status = nil
+            mark = nil
         }
     }
 
@@ -86,17 +91,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === status?.menu else { return }
         menu.removeAllItems()
-        func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", to target: NSMenu? = nil) {
+        /// The one everyday action is twice as tall.
+        func enlarge(_ item: NSMenuItem, _ symbol: String) {
+            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)])
+            item.image = MenuIcon.image(symbol, Ink.cyan, isBig: true)
+        }
+        func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", icon: NSImage? = nil, to target: NSMenu? = nil) {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
             item.target = self
+            item.image = icon
             if let action, let s = preferences.shortcuts[action] {
                 item.keyEquivalent = s.menuKey
                 item.keyEquivalentModifierMask = s.modifiers
             }
             (target ?? menu).addItem(item)
         }
-        func submenu(_ title: String) -> NSMenu {
+        func submenu(_ title: String, _ icon: NSImage?) -> NSMenu {
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), inner = NSMenu()
+            item.image = icon
             item.submenu = inner
             menu.addItem(item)
             return inner
@@ -104,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Short on purpose: the shortcut does the everyday work, and whatever is occasional waits one level down.
         if ScreenGrabber.isAllowed {
             add("Capture Text", #selector(capture), .capture)
+            enlarge(menu.items.last!, "text.viewfinder")
             if preferences.historyLimit > 0 {
                 // Takes the place of the first row while Option is held. With Option in the shortcut already it can't, and gets a row.
                 let first = menu.items.last!, canSwap = !first.keyEquivalentModifierMask.contains(.option)
@@ -111,14 +124,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 if canSwap { unsaved.keyEquivalentModifierMask = first.keyEquivalentModifierMask.union(.option) }
                 unsaved.isAlternate = canSwap
                 unsaved.target = self
+                if canSwap { enlarge(unsaved, "eye.slash") } else { unsaved.image = MenuIcon.image("eye.slash", Ink.cyan) }
                 menu.addItem(unsaved)
             }
-            add("Capture Last Area", #selector(captureAgain), .captureAgain)
+            menu.addItem(.separator())
+            // Without a last area the row is off, and so is its colour.
+            add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: MenuIcon.image("arrow.counterclockwise", preferences.lastArea == nil ? nil : Ink.cyan))
         } else {
             add("Allow Screen Recording…", #selector(allow))
+            enlarge(menu.items.last!, "text.viewfinder")
+            menu.addItem(.separator())
         }
         if preferences.historyLimit > 0 {
-            let recent = submenu("Copy Recent")
+            let recent = submenu("Copy Recent", MenuIcon.image("clock", Ink.magenta))
             for entry in History.shared.entries.prefix(8) {
                 let preview = entry.preview
                 add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
@@ -128,12 +146,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if !recent.items.isEmpty { recent.addItem(.separator()) }
             add("Show History", #selector(showHistory), .history, to: recent)
         }
-        let read = submenu("Read Image")
+        let read = submenu("OCR an Image", MenuIcon.image("photo", Ink.yellow))
         add("From Clipboard", #selector(readClipboard), to: read)
         add("From File…", #selector(chooseFile), to: read)
         menu.addItem(.separator())
-        add("Settings…", #selector(showSettings), key: ",")
+        add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", Ink.grey))
+        add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", Ink.grey))
+        add("Settings…", #selector(showSettings), key: ",", icon: MenuIcon.image("gearshape", Ink.grey))
+        menu.addItem(.separator())
+        // The shortcut belongs to a hidden row: one with a view of its own does not answer to it.
         add("Quit Pluck", #selector(quit), key: "q")
+        menu.items.last!.isHidden = true
+        menu.items.last!.allowsKeyEquivalentWhenHidden = true
+        let footer = NSMenuItem(title: "Quit Pluck", action: #selector(quit), keyEquivalent: "")
+        footer.target = self
+        footer.view = MenuFooter { [weak self] in self?.quit() }
+        menu.addItem(footer)
+    }
+
+    /// Up to macOS 15 the chosen row turns the accent colour, where only a white icon shows.
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        if #available(macOS 26, *) { return }
+        lit?.item.image?.isTemplate = lit?.wasTemplate ?? false
+        lit = item.flatMap { i in i.image.map { (i, $0.isTemplate) } }
+        item?.image?.isTemplate = true
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -153,6 +189,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func copyEntry(_ item: NSMenuItem) { if let text = item.representedObject as? String { Clipboard.copy(text) } }
     @objc private func showHistory() { Windows.shared.showHistory() }
     @objc private func showSettings() { Windows.shared.showSettings() }
+    @objc private func showAbout() { Windows.shared.showSettings(.about) }
+    @objc private func checkForUpdates() {
+        Windows.shared.showSettings(.about)
+        Updater.shared.check()
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func afterMenu(_ work: @escaping @MainActor () -> Void) {
@@ -171,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func readFile(_ url: URL) {
         guard let image = ImageFile.load(url) else {
-            return ResultCard.shared.show(.failure("“\(url.lastPathComponent)” could not be opened", "Choose a PNG, JPEG, HEIC or other image file."), near: nil)
+            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image", symbol: "exclamationmark"), near: nil)
         }
         CaptureController.shared.read(image)
     }

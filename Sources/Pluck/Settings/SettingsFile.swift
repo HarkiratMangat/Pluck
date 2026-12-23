@@ -10,7 +10,11 @@ enum SettingsFile {
 
     /// One difference between the file and this Mac, said in words, and how to make it.
     struct Change { var line: String, apply: () -> Void }
-    struct Contents { var changes: [Change] = [], lists: [Change] = [], added: [Change] = [], startsAtLogin: Bool?, area: CGRect? }
+    struct Contents {
+        var changes: [Change] = [], lists: [Change] = [], added: [Change] = [], startsAtLogin: Bool?, area: CGRect?
+        /// Every find and replace rule in the file, to be read before saying yes.
+        var rules: [String] = []
+    }
     enum Problem: LocalizedError {
         case unreadable, newer
         var errorDescription: String? { self == .newer ? "It was made by a newer version of Pluck. Update Pluck on this Mac first." : "It is damaged, or not a Pluck settings file. Nothing was changed." }
@@ -18,8 +22,8 @@ enum SettingsFile {
 
     private static let switches: [(key: String, name: String, path: ReferenceWritableKeyPath<Preferences, Bool>)] = [
         ("keepLineBreaks", "Keep line breaks", \.keepLineBreaks), ("keepIndentation", "Keep indentation in code", \.keepIndentation),
-        ("tabsBetweenColumns", "Separate table columns with tabs", \.tabsBetweenColumns), ("readsCodes", "Read QR codes", \.readsCodes),
-        ("showsResult", "Show a notification", \.showsResult), ("playsSound", "Play a sound", \.playsSound),
+        ("readsCodes", "Read QR codes", \.readsCodes),
+        ("showsResult", "Show a notification", \.showsResult),
         ("freezesScreen", "Freeze the screen while selecting", \.freezesScreen), ("showsMenuIcon", "Show in menu bar", \.showsMenuIcon),
         ("skipsSecrets", "Skip passwords and keys", \.skipsSecrets), ("skipsCards", "Skip card numbers", \.skipsCards),
         ("skipsCodes", "Skip one-time codes", \.skipsCodes), ("hidesUnsaved", "Hide unsaved captures from clipboard managers", \.hidesUnsaved),
@@ -32,7 +36,8 @@ enum SettingsFile {
 
     static func make() throws -> Data {
         let p = Preferences.shared, e = Exclusions.shared
-        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "startsAtLogin": LoginItem.isOn,
+        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "tables": p.tables.rawValue, "sound": p.sound.rawValue, "stay": p.stay.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
+                                "replacements": p.replacements.map { [$0.find, $0.with] }, "startsAtLogin": LoginItem.isOn,
                                 "shortcuts": Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, p.shortcuts[$0]?.stored ?? "") }),
                                 "appRule": e.appRule.rawValue, "phraseRule": e.phraseRule.rawValue]
         for x in switches { s[x.key] = p[keyPath: x.path] }
@@ -59,6 +64,9 @@ enum SettingsFile {
         } }
         for x in Polish.switches { if let v = s[x.key] as? Bool, v != p.polish[keyPath: x.path] { c.changes.append(Change(line: "\(x.name): \(onOff(v))") { p.polish[keyPath: x.path] = v }) } }
         if let v = (s["joiner"] as? String).flatMap(Joiner.init), v != p.joiner { c.changes.append(Change(line: "When adding to the clipboard, start with: \(["newLine": "a new line", "blankLine": "a blank line", "space": "a space"][v.rawValue]!)") { p.joiner = v }) }
+        if let v = (s["tables"] as? String).flatMap(TableStyle.init) ?? (s["tables"] == nil ? (s["tabsBetweenColumns"] as? Bool).map { $0 ? .tabs : .text } : nil), v != p.tables { c.changes.append(Change(line: "Copy tables as: \(v.title)") { p.tables = v }) }
+        if let v = (s["sound"] as? String).flatMap(Sound.init) ?? (s["sound"] == nil ? (s["playsSound"] as? Bool).flatMap { $0 == (p.sound != .none) ? nil : $0 ? .standard : Sound.none } : nil), v != p.sound { c.changes.append(Change(line: "Sound: \(v.title)") { p.sound = v }) }
+        if let v = (s["stay"] as? String).flatMap(Stay.init), v != p.stay { c.changes.append(Change(line: "Notification stays: \(v.title)") { p.stay = v }) }
         if let v = (s["model"] as? String).flatMap(Model.init), v != p.model { c.changes.append(Change(line: "Text recognition: \(v == .balanced ? "Accurate" : "Fastest")") { p.model = v }) }
         if let raw = s["language"] as? String, Language(stored: raw).stored == raw, Language(stored: raw) != p.language {
             let v = Language(stored: raw)
@@ -86,6 +94,12 @@ enum SettingsFile {
         }
         if let v = (s["appRule"] as? String).flatMap(Exclusions.Rule.init), v != e.appRule { c.changes.append(Change(line: "Save captures from: \(v == .except ? "every app except the listed ones" : "only the listed apps")") { e.appRule = v }) }
         if let v = (s["phraseRule"] as? String).flatMap(Exclusions.Rule.init), v != e.phraseRule { c.changes.append(Change(line: "Save text: \(v == .except ? "unless it contains a listed phrase" : "only if it contains a listed phrase")") { e.phraseRule = v }) }
+        if let raw = s["replacements"] as? [Any], case let v = Polish.Replacement.list(raw), v != p.replacements {
+            let old = p.replacements
+            c.rules = v.map { "\(ReplacementList.shown($0.find))  →  \($0.with.isEmpty ? "(nothing)" : ReplacementList.shown($0.with))" }
+            c.lists.append(Change(line: v.isEmpty ? "No find and replace rules" : "\(count(v.count, "find and replace rule"))") { p.replacements = v })
+            c.added.append(Change(line: "") { p.replacements = Polish.Replacement.list((old + v).map { [$0.find, $0.with] }) })
+        }
         for r in Exclusions.Rule.allCases {
             let which = r == .except ? "never saved" : "the only ones saved"
             if let v = list("apps.\(r.rawValue)"), Set(v) != Set(e.apps[r] ?? []), !v.isEmpty || !(e.apps[r] ?? []).isEmpty {
@@ -150,7 +164,8 @@ enum SettingsFile {
         let alert = NSAlert(), shown = 14, e = Exclusions.shared
         alert.messageText = lines.count == 1 ? "Change 1 setting?" : "Change \(lines.count) settings?"
         alert.informativeText = lines.prefix(shown).joined(separator: "\n") + (lines.count > shown ? "\nand \(lines.count - shown) more" : "")
-        let hasLists = !contents.lists.isEmpty && Exclusions.Rule.allCases.contains { !(e.apps[$0] ?? []).isEmpty || !(e.phrases[$0] ?? []).isEmpty }
+        let hasLists = !contents.lists.isEmpty && (!Preferences.shared.replacements.isEmpty || Exclusions.Rule.allCases.contains { !(e.apps[$0] ?? []).isEmpty || !(e.phrases[$0] ?? []).isEmpty })
+        if !contents.rules.isEmpty { alert.accessoryView = ruleList(contents.rules) }
         if hasLists { alert.addButton(withTitle: "Change and Add to Lists"); alert.addButton(withTitle: "Change and Replace Lists") } else { alert.addButton(withTitle: "Change") }
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
@@ -158,6 +173,18 @@ enum SettingsFile {
         guard answer == .alertFirstButtonReturn || hasLists && answer == .alertSecondButtonReturn else { return }
         let left = apply(contents, addingToLists: hasLists && answer == .alertFirstButtonReturn)
         tell("Settings imported", left.isEmpty ? "Everything is in place." : left.joined(separator: "\n\n"))
+    }
+
+    /// These rewrite whatever is copied from then on, so all of them are shown.
+    private static func ruleList(_ rules: [String]) -> NSView {
+        let scroll = NSTextView.scrollableTextView(), text = scroll.documentView as! NSTextView
+        scroll.frame = NSRect(x: 0, y: 0, width: 300, height: min(160, 24 + rules.count * 17))
+        scroll.borderType = .bezelBorder
+        text.string = "Find and replace in everything you copy:\n" + rules.joined(separator: "\n")
+        text.isEditable = false
+        text.font = .systemFont(ofSize: 11)
+        text.textContainerInset = NSSize(width: 4, height: 4)
+        return scroll
     }
 
     private static func tell(_ title: String, _ detail: String) {

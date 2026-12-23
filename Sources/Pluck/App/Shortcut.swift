@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 enum Action: String, CaseIterable, Identifiable {
-    case capture, captureJoined, captureAdding, captureAgain, history, captureUnsaved
+    case capture, captureJoined, captureAdding, captureAgain, captureUnsaved, history
     var id: String { rawValue }
 
     var title: String {

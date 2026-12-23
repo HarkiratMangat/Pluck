@@ -8,10 +8,14 @@ struct Result {
     /// The apps whose windows were in the picture. Empty unless a rule asks for them.
     var owners: Set<String> = []
 
+    /// The pattern of a QR code can be mistaken for letters. Whatever sits inside one is not text.
+    private var outside: Page {
+        Page(page.lines.filter { line in !codes.contains { $0.bounds.insetBy(dx: -4, dy: -4).contains(CGPoint(x: line.bounds.midX, y: line.bounds.midY)) } })
+    }
+    var isOnlyCode: Bool { !codes.isEmpty && outside.isEmpty }
+
     func text(_ options: TextOptions) -> String {
         guard !codes.isEmpty else { return page.text(options) }
-        // The pattern of a QR code can be mistaken for letters. Whatever sits inside one is not text.
-        let outside = Page(page.lines.filter { line in !codes.contains { $0.bounds.insetBy(dx: -4, dy: -4).contains(CGPoint(x: line.bounds.midX, y: line.bounds.midY)) } })
         return ([outside.text(options)] + codes.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

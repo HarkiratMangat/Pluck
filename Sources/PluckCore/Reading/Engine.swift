@@ -8,6 +8,8 @@ public struct TextLine {
     public var bounds: CGRect
     /// Distance between characters when they sit on a fixed grid, as in code. Nil for ordinary text.
     public var pitch: CGFloat?
+    /// The line cut at its wide gaps, when it has any: cells of a table that were found as one.
+    var parts: [(text: String, from: CGFloat, to: CGFloat)] = []
     public init(text: String, confidence: Float, bounds: CGRect, pitch: CGFloat? = nil) {
         self.text = text; self.confidence = confidence; self.bounds = bounds; self.pitch = pitch
     }
@@ -79,8 +81,10 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
         let lines = zip(boxes, readings).compactMap { box, reading -> TextLine? in
             let text = Cleanup.normalise(reading.text)
             guard !text.isEmpty, reading.confidence >= minimumConfidence else { return nil }
-            return TextLine(text: text, confidence: reading.confidence, bounds: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)),
-                            pitch: reading.pitch.map { CGFloat($0 * box.height) })
+            var line = TextLine(text: text, confidence: reading.confidence, bounds: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)),
+                                pitch: reading.pitch.map { CGFloat($0 * box.height) })
+            line.parts = Self.parts(of: reading, in: box, line.bounds)
+            return line
         }
         // Dots confuse the reader, so an unsure page may be a picture made of them.
         if lines.filter({ $0.confidence < 0.8 }).count * 3 >= lines.count, let art = DotArt.read(pixels) {
@@ -126,6 +130,20 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
             }
         }
         return readings.map(Self.inSpokenOrder)
+    }
+
+    private static func parts(of r: Reading, in box: TextBox, _ bounds: CGRect) -> [(text: String, from: CGFloat, to: CGFloat)] {
+        // An emoji or a borrowed word shifts the characters against their gaps, and Arabic is no longer in the order it was drawn.
+        guard box.angle == 0, r.gaps.count == r.characters.count, r.gaps.contains(where: { $0 >= Reading.wideGap }), !Script.arabic.appears(in: r.text) else { return [] }
+        let left = box.center.x - max(box.width, box.height * 1.25) / 2 - Float(margin)
+        func x(_ v: Float) -> CGFloat { CGFloat(left + v * box.height / 48) }
+        var result: [(text: String, from: CGFloat, to: CGFloat)] = [], start = 0, from = bounds.minX
+        for k in r.characters.indices.dropLast() where k > start && r.characters[k] == " " && r.gaps[k] >= Reading.wideGap {
+            let middle = Float(r.centers[k - 1] + r.centers[k + 1]) / 2, half = Float(r.gaps[k]) / 2
+            result.append((Cleanup.normalise(r.characters[start..<k].joined()), from, x(middle - half)))
+            (start, from) = (k + 1, x(middle + half))
+        }
+        return result.isEmpty ? [] : result + [(Cleanup.normalise(r.characters[start...].joined()), from, bounds.maxX)]
     }
 
     private static func inSpokenOrder(_ reading: Reading) -> Reading {

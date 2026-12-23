@@ -20,7 +20,7 @@
 
 Press a shortcut, drag across the text, let go. It's on your clipboard about a tenth of a second later, whether it came from a video, a picture, an error dialog or a scanned page.
 
-<img src="docs/images/in-use.png" alt="Left: a selection drawn around the words on a poster. Right: a notification says they were copied" width="100%">
+<img src="docs/images/in-use.png" alt="Left: a selection drawn around the words on a poster. Right: a notification says that three lines were copied" width="100%">
 
 ## Free for real
 
@@ -53,17 +53,19 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Capture the same area again | menu bar, **Capture Last Area** |
 | Copy something from earlier | menu bar, **Copy Recent** |
 | Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
-| Read a picture | menu bar, **Read Image**, or open it with Pluck |
+| Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
 
 <img src="docs/images/clean-up.png" alt="The Clean Up settings, with an example before and after" width="380" align="right">
 
-**Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. All of it is off until you turn it on.
+**Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. You can also keep a list of your own words to find and replace. All of it is off until you turn it on.
+
+**Tables stay tables.** Copy them as CSV, as Markdown, or with tabs that paste into the cells of a spreadsheet.
 
 **History that keeps secrets out.** The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
 
 **More than one Mac?** Export your settings on one and import them on the other.
 
-Shortcuts, language, notification, sound, line breaks, code indentation, table columns and QR codes are in Settings too.
+Shortcuts, language, notification, sound, line breaks, code indentation and QR codes are in Settings too.
 
 <br clear="right">
 
