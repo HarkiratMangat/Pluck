@@ -5,8 +5,16 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 ## Next
 
 - OCR an Image can use your iPhone or iPad: take a photo, scan a document or draw, and the text lands on your clipboard. Every page of a scan is read. It is macOS's own menu, and shows when a device is nearby.
-- The Quit button in the menu no longer lights up as soon as the menu opens. Return could have quit Pluck there by accident.
-- Capture Text stands level with its icon in the menu.
+- Setting a shortcut works on macOS 26 again. The field stopped listening the moment it was clicked.
+- Closing a Pluck window, or its file window, gives the keyboard back to the app you were in. Typing used to go nowhere until you clicked.
+- The menu opens with nothing chosen. The Quit button used to be lit, and Return could have quit Pluck by accident.
+- In the menu, the icon of the chosen row turns white, where its colour used to vanish on the blue. Capture Text stands level with its icon.
+- Copying something from Copy Recent shows the tick in the menu bar.
+- The History window keeps its shape while you search. Delete and Copy work on several captures at once.
+- Text added to the clipboard says so when it is a link, too.
+- Several pictures opened with Pluck are all read, not only the first.
+- Shortcuts with arrows, Return and the like show in the menu.
+- Settings stays in place while you go through its tabs, and says when captures are not saved yet because the keychain is locked.
 
 ## 1.1.0
 
