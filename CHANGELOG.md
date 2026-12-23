@@ -5,6 +5,8 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 ## Next
 
 - From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
+- The language list names English, Spanish and French instead of "Latin". They were always read, accents included.
+- Pictures with a clear background are read when their text is light, and some grey ones no longer come out empty.
 
 ## 1.2.0
 

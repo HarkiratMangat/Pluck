@@ -70,7 +70,7 @@ enum SettingsFile {
         if let v = (s["model"] as? String).flatMap(Model.init), v != p.model { c.changes.append(Change(line: "Text recognition: \(v == .balanced ? "Accurate" : "Fastest")") { p.model = v }) }
         if let raw = s["language"] as? String, Language(stored: raw).stored == raw, Language(stored: raw) != p.language {
             let v = Language(stored: raw)
-            let name = switch v { case .automatic: "Automatic"; case .standard: "Latin, Chinese and Japanese"; case .script(let script): script.title }
+            let name = switch v { case .automatic: "Automatic"; case .standard: Language.standardTitle; case .script(let script): script.title }
             c.changes.append(Change(line: "Language: \(name)") { p.language = v })
         }
         if let raw = s["shortcuts"] as? [String: String] {

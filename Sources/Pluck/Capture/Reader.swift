@@ -149,9 +149,34 @@ enum ImageFile {
         c.drawPDFPage(page)
         return c.makeImage()
     }
+    private static let most = 5000
     private static func load(_ source: CGImageSource) -> CGImage? {
-        CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 5000,
-        ] as CFDictionary)
+        let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let side = max(facts?[kCGImagePropertyPixelWidth] as? Int ?? .max, facts?[kCGImagePropertyPixelHeight] as? Int ?? .max)
+        // Small and upright, it is taken as it is: macOS makes some grey pictures with transparency blank when it scales them.
+        if side <= most, facts?[kCGImagePropertyOrientation] as? Int ?? 1 == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil) { return onPaper(image) }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most,
+        ] as CFDictionary).map(onPaper)
+    }
+
+    /// Light text on nothing would be lost on the white page the reader puts under it, so it gets a black one.
+    private static func onPaper(_ image: CGImage) -> CGImage {
+        guard ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) else { return image }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, layout = CGImageAlphaInfo.premultipliedLast.rawValue
+        // A small copy is enough to judge by.
+        let w = min(200, image.width), h = min(200, image.height)
+        guard let small = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: layout) else { return image }
+        small.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let p = small.data?.assumingMemoryBound(to: UInt8.self) else { return image }
+        var light = 0, solid = 0
+        for i in 0..<w * h { light += Int(p[i * 4]) + 2 * Int(p[i * 4 + 1]) + Int(p[i * 4 + 2]); solid += Int(p[i * 4 + 3]) }
+        guard solid < w * h * 250, light > solid * 4 * 6 / 10,
+              let page = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: layout) else { return image }
+        let all = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        page.setFillColor(.black)
+        page.fill(all)
+        page.draw(image, in: all)
+        return page.makeImage() ?? image
     }
 }

@@ -526,10 +526,10 @@ struct TextPane: View {
                 Picker(selection: $preferences.language) {
                     Text("Automatic").tag(Language.automatic)
                     Divider()
-                    Text("Latin, Chinese and Japanese").tag(Language.standard)
+                    Text(Language.standardTitle).tag(Language.standard)
                     ForEach(Script.allCases, id: \.self) { Text($0.title).tag(Language.script($0)) }
                 } label: {
-                    Labelled("Language", "Automatic works it out line by line. Choose one if it guesses wrong.")
+                    Labelled("Language", "Automatic reads them all, accents included. Choose one if it guesses wrong.")
                 }
                 LabeledContent {
                     Picker("Text recognition", selection: $preferences.model) {
