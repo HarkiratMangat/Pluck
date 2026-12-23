@@ -93,7 +93,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.removeAllItems()
         /// The one everyday action is twice as tall.
         func enlarge(_ item: NSMenuItem, _ symbol: String) {
-            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)])
+            // The line of text is what makes the row tall. A tall icon would leave the title at its foot.
+            let line = NSMutableParagraphStyle()
+            line.minimumLineHeight = 34
+            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .paragraphStyle: line, .baselineOffset: 7.25])
             item.image = MenuIcon.image(symbol, Ink.cyan, isBig: true)
         }
         func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", icon: NSImage? = nil, to target: NSMenu? = nil) {
@@ -164,8 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(footer)
     }
 
-    /// Up to macOS 15 the chosen row turns the accent colour, where only a white icon shows.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        (menu.items.last?.view as? MenuFooter)?.isChosen = item?.view is MenuFooter
+        // Up to macOS 15 the chosen row turns the accent colour, where only a white icon shows.
         if #available(macOS 26, *) { return }
         lit?.item.image?.isTemplate = lit?.wasTemplate ?? false
         lit = item.flatMap { i in i.image.map { (i, $0.isTemplate) } }

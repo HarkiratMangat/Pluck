@@ -2,6 +2,11 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- The Quit button in the menu no longer lights up as soon as the menu opens. Return could have quit Pluck there by accident.
+- Capture Text stands level with its icon in the menu.
+
 ## 1.1.0
 
 - Copies tables as CSV, Markdown or tabs for a spreadsheet. Choose in Settings, Text. Empty cells keep their place, wrapped cells stay in one row, and the text around a table stays text.

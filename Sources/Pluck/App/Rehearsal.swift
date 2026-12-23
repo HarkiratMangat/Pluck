@@ -117,7 +117,7 @@ enum Rehearsal {
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             menu.delegate?.menuNeedsUpdate?(menu)
             let rows = menu.items.filter { !$0.isHidden && !$0.isAlternate }, width: CGFloat = 256
-            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6) }
+            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6, (i.attributedTitle?.size().height ?? 0) + 6) }
             let total = rows.map(height).reduce(12, +), sheet = NSView(frame: NSRect(x: 0, y: 0, width: width, height: total))
             let map = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * 2), pixelsHigh: Int(total * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
             map.size = sheet.frame.size
@@ -143,6 +143,32 @@ enum Rehearsal {
                 NSGraphicsContext.restoreGraphicsState()
             }
             try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
+        case "menuprobe": // menuprobe seconds [up|down|return ...]: opens the menu in sight, presses the keys after a second, inside this app only, and says what is chosen
+            guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
+            var keys = Array(words.dropFirst(2)), ticks = 0
+            let end = Int(Double(words[1])! / 0.08)
+            func later(_ seconds: Double, repeats: Bool, _ work: @escaping @MainActor () -> Void) -> Timer {
+                let t = Timer(timeInterval: seconds, repeats: repeats) { _ in MainActor.assumeIsolated(work) }
+                RunLoop.main.add(t, forMode: .common)
+                return t
+            }
+            _ = later(0.01, repeats: false) { app.openMenu() }
+            let watch = later(0.08, repeats: true) {
+                ticks += 1
+                let footer = menu.items.last?.view as? MenuFooter, window = footer?.window
+                if ticks <= end { print("menu \(ticks): window \(window?.windowNumber ?? 0), chosen \(menu.highlightedItem?.title ?? "nothing"), pill lit \(footer?.isLit ?? false), listening \(window?.firstResponder === footer)"); fflush(stdout) }
+                if ticks >= end { return app.closeMenu() }
+                if ticks > 12, !keys.isEmpty {
+                    let key = keys.removeFirst(), (code, text): (UInt16, String) = ["up": (126, "\u{F700}"), "down": (125, "\u{F701}"), "return": (36, "\r")][key]!
+                    print("press \(key)"); fflush(stdout)
+                    for type in [NSEvent.EventType.keyDown, .keyUp] {
+                        if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window?.windowNumber ?? 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) { NSApp.postEvent(e, atStart: false) }
+                    }
+                }
+            }
+            try? await Task.sleep(for: .seconds(Double(words[1])! + 0.6))
+            watch.invalidate()
+            print("probe over")
         case "menu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openMenu() } }  // Not on the main queue, which a menu would hold up.
         case "submenu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openSubmenu(words[1...].joined(separator: " ")) } }
         case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()

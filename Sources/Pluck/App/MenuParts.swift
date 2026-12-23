@@ -6,8 +6,7 @@ enum MenuIcon {
     static func image(_ symbol: String, _ color: NSColor? = nil, isBig: Bool = false) -> NSImage? {
         let configuration = NSImage.SymbolConfiguration(pointSize: isBig ? 18 : 13.5, weight: .medium)
         guard let mark = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return nil }
-        // The height of the big one makes its row taller.
-        let image = NSImage(size: NSSize(width: 24, height: isBig ? 34 : 18), flipped: false) { r in
+        let image = NSImage(size: NSSize(width: 24, height: isBig ? 22 : 18), flipped: false) { r in
             let place = NSRect(x: r.midX - mark.size.width / 2, y: r.midY - mark.size.height / 2, width: mark.size.width, height: mark.size.height)
             mark.draw(in: place)
             if let color { color.set(); place.insetBy(dx: -1, dy: -1).fill(using: .sourceAtop) }
@@ -47,8 +46,9 @@ final class MenuFooter: NSView {
         return NSRect(x: bounds.maxX - Self.inset - width, y: bounds.midY - 11, width: width, height: 22)
     }
 
+    var isLit: Bool { isOver || isChosen }
+
     override func draw(_ dirtyRect: NSRect) {
-        let isLit = isOver || enclosingMenuItem?.isHighlighted == true
         let label = NSAttributedString(string: version, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor])
         label.draw(at: NSPoint(x: Self.inset, y: bounds.midY - label.size().height / 2))
         NSColor.systemRed.withAlphaComponent(isLit ? 0.30 : 0.15).setFill()
@@ -65,9 +65,18 @@ final class MenuFooter: NSView {
     override func mouseEntered(with event: NSEvent) { isOver = true }
     override func mouseExited(with event: NSEvent) { isOver = false }
     override func mouseUp(with event: NSEvent) { if pill.insetBy(dx: -4, dy: -4).contains(convert(event.locationInWindow, from: nil)) { leave() } }
-    override var acceptsFirstResponder: Bool { true }
+    /// Takes the keys only while it is chosen. macOS chooses a view that always wants them as soon as the menu opens,
+    /// and Return would then quit.
+    override var acceptsFirstResponder: Bool { isChosen }
+    var isChosen = false {
+        didSet {
+            guard isChosen != oldValue else { return }
+            needsDisplay = true
+            if isChosen { window?.makeFirstResponder(self) } else if window?.firstResponder === self { window?.makeFirstResponder(nil) }
+        }
+    }
     override func keyDown(with event: NSEvent) {
-        if enclosingMenuItem?.isHighlighted == true, ["\r", "\u{3}", " "].contains(event.charactersIgnoringModifiers ?? "") { leave() } else { super.keyDown(with: event) }
+        if isChosen, ["\r", "\u{3}", " "].contains(event.charactersIgnoringModifiers ?? "") { leave() } else { super.keyDown(with: event) }
     }
     override func accessibilityPerformPress() -> Bool { leave(); return true }
 
