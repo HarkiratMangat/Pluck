@@ -83,7 +83,7 @@ final class ResultCard {
 
     func show(_ message: Message, near area: CGRect?) {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return print("card:", String(describing: message).prefix(230)) }
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return print("card:", String(describing: message).prefix(600)) }
         #endif
         let panel = panel ?? makePanel()
         self.panel = panel
