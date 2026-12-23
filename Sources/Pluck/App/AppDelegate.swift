@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var status: NSStatusItem?
+    private var mark: MenuMark?
     private var watching: Set<AnyCancellable> = []
     private let preferences = Preferences.shared
 
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
         CaptureController.shared.needsPermission = { Windows.shared.showWelcome() }
+        NotificationCenter.default.publisher(for: .textDelivered).sink { [weak self] _ in MainActor.assumeIsolated { self?.mark?.copied() } }.store(in: &watching)
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
@@ -23,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Windows.shared.showWelcome()
             #endif
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(); ResultCard.shared.warm() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm() }
         if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) is installed", "Your settings and history are as you left them."), near: nil) }
         EmojiTable.folder = History.folder
         EmojiTable.maker = Bundle.main.executableURL
@@ -69,9 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             menu.delegate = self
             item.menu = menu
             status = item
+            mark = MenuMark(item.button)
         } else if !visible, let item = status {
             NSStatusBar.system.removeStatusItem(item)
             status = nil
+            mark = nil
         }
     }
 

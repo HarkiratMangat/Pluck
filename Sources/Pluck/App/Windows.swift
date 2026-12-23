@@ -10,6 +10,8 @@ final class Windows: NSObject, NSWindowDelegate {
     private var history: NSWindow?
     private var welcome: NSWindow?
     private let selection = HistorySelection()
+    /// Where Settings was, and on which tab, for when it is opened again.
+    private var lastPlace: (pane: Int, corner: NSPoint)?
 
     func showSettings(_ pane: SettingsPane? = nil) {
         if settings == nil {
@@ -19,6 +21,10 @@ final class Windows: NSObject, NSWindowDelegate {
             window.toolbarStyle = .preference
             window.delegate = self
             window.center()
+            if let last = lastPlace {
+                tabs.selectedTabViewItemIndex = last.pane
+                window.setFrameTopLeftPoint(last.corner)
+            }
             settings = window
         }
         if let pane { (settings?.contentViewController as? SettingsTabs)?.selectedTabViewItemIndex = pane.rawValue }
@@ -61,6 +67,7 @@ final class Windows: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         if window === welcome { Preferences.shared.hasWelcomed = true }
+        if window === settings, let tabs = window.contentViewController as? SettingsTabs { lastPlace = (tabs.selectedTabViewItemIndex, NSPoint(x: window.frame.minX, y: window.frame.maxY)) }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {
             if window === self.welcome { self.welcome = nil }

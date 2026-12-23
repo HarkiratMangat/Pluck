@@ -83,7 +83,8 @@ final class Preferences: ObservableObject {
     @Published var language: Language { didSet { store.set(language.stored, forKey: "language") } }
 
     @Published var showsResult: Bool { didSet { store.set(showsResult, forKey: "showsResult") } }
-    @Published var playsSound: Bool { didSet { store.set(playsSound, forKey: "playsSound") } }
+    /// Up to 1.0.1 this was only on or off, and still is after a step back.
+    @Published var sound: Sound { didSet { store.set(sound.rawValue, forKey: "sound"); store.set(sound != .none, forKey: "playsSound") } }
     @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
     @Published var showsMenuIcon: Bool { didSet { store.set(showsMenuIcon, forKey: "showsMenuIcon") } }
     /// Tidying of the copied text, kept as one setting per switch.
@@ -150,7 +151,7 @@ final class Preferences: ObservableObject {
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
         language = Language(stored: store.string(forKey: "language") ?? "")
         showsResult = store.bool(forKey: "showsResult")
-        playsSound = store.bool(forKey: "playsSound")
+        sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .pluck : .none)
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")
         historyLimit = store.integer(forKey: "historyLimit")

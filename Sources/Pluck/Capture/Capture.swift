@@ -114,7 +114,12 @@ final class CaptureController: NSObject, OverlayDelegate {
     /// `kept` loses only its catcher; its ink stays to show what was read.
     private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
-        for panel in panels { panel.hide() }
+        for panel in panels {
+            // Until its shade has lifted it must not end up in a picture.
+            let ink = panel.inkPanel
+            fading.append(ink)
+            panel.hide { [weak self] in self?.fading.removeAll { $0 === ink } }
+        }
         panels = []
         content = nil
         frozen = [:]
@@ -213,7 +218,7 @@ final class CaptureController: NSObject, OverlayDelegate {
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
         let slow = Task {
             try await Task.sleep(for: .milliseconds(450))
-            if !Task.isCancelled { ResultCard.shared.show(.working, near: area) }
+            if !Task.isCancelled, Preferences.shared.showsResult { ResultCard.shared.show(.working, near: area) }
         }
         Task {
             defer { slow.cancel() }
@@ -261,7 +266,7 @@ final class CaptureController: NSObject, OverlayDelegate {
     }
 
     func read(_ image: CGImage) {
-        ResultCard.shared.show(.working, near: nil)
+        if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         Task {
             do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(), near: nil, owners: nil) }
@@ -343,7 +348,7 @@ enum Delivery {
         Trace.mark("on the clipboard")
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
-        if preferences.playsSound { Chime.play() }
+        Chime.play(preferences.sound)
         if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added, isKept: isKept), near: area) } else { ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
@@ -351,15 +356,4 @@ enum Delivery {
         Trace.mark("shown")
         return true
     }
-}
-
-@MainActor
-enum Chime {
-    private static let sound: NSSound? = {
-        let s = NSSound(named: "Pop")
-        s?.volume = 0.35
-        return s
-    }()
-    static func warm() { _ = sound }
-    static func play() { sound?.stop(); sound?.play() }
 }

@@ -18,12 +18,16 @@ final class ResultCard {
     final class State: ObservableObject {
         @Published var message: Message = .working
         @Published var isShown = false
+        /// Out of the way while the card changes size.
+        @Published var hasWords = true
     }
 
     private let state = State()
     private var panel: NSPanel?
     private var timer: Timer?
     private var isHovered = false
+    /// Counts the changes, so that a late one gives way to a newer one.
+    private var turn = 0
     var windowID: CGWindowID? { panel.flatMap { $0.isVisible ? CGWindowID($0.windowNumber) : nil } }
     var openEntry: (Entry) -> Void = { _ in }
 
@@ -36,16 +40,29 @@ final class ResultCard {
         #endif
         let panel = panel ?? makePanel()
         self.panel = panel
-        state.message = message
-        let host = panel.contentView as! CardHost
-        host.layoutSubtreeIfNeeded()
-        panel.setFrame(place(host.fittingSize, near: area), display: true)
+        // Already there, saying it is reading: the card turns into the answer instead of jumping to it.
+        if state.isShown, panel.isVisible, place(panel.frame.size, near: area) == panel.frame {
+            // The old words go, the card makes room, the new words come.
+            withAnimation(.easeOut(duration: 0.06)) { state.hasWords = false }
+            turn += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [turn] in
+                guard turn == self.turn else { return }
+                withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.24)) { self.state.message = message }
+                withAnimation(.easeOut(duration: 0.14).delay(0.07)) { self.state.hasWords = true }
+            }
+        } else {
+            turn += 1
+            state.hasWords = true
+            state.message = message
+            panel.setFrame(place(CardView.room, near: area), display: true)
+            panel.contentView?.layoutSubtreeIfNeeded()
+        }
         panel.orderFrontRegardless()
         if !state.isShown {
             DispatchQueue.main.async { withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)) { self.state.isShown = true } }
         }
         timer?.invalidate()
-        if message != .working { startTimer() }
+        if message != .working { startTimer(for: message) }
     }
 
     func hide() {
@@ -55,12 +72,12 @@ final class ResultCard {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if !self.state.isShown { self.panel?.orderOut(nil) } }
     }
 
-    private func startTimer() {
+    private func startTimer(for message: Message) {
         timer?.invalidate()
         guard !isHovered else { return }
         var seconds = 2.2
-        if case .text(let entry, _, _) = state.message { seconds = entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) : 4 }
-        if case .failure = state.message { seconds = 5 }
+        if case .text(let entry, _, _) = message { seconds = entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) : 4 }
+        if case .failure = message { seconds = 5 }
         let t = Timer(timeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated { self.hide() } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -88,7 +105,7 @@ final class ResultCard {
         panel.contentView = CardHost(rootView: CardView(state: state, hover: { [weak self] inside in
             guard let self else { return }
             isHovered = inside
-            if inside { timer?.invalidate() } else if state.isShown, state.message != .working { startTimer() }
+            if inside { timer?.invalidate() } else if state.isShown, state.message != .working { startTimer(for: state.message) }
         }, open: { [weak self] entry in
             self?.hide()
             self?.openEntry(entry)
@@ -108,22 +125,27 @@ private final class CardHost: NSHostingView<CardView> {
 struct CardView: View {
     /// Room for the shadow.
     static let margin: CGFloat = 18
+    /// The window is as big as a card can get. What is clear lets clicks through.
+    static let room = CGSize(width: 340 + margin * 2, height: 110 + margin * 2)
 
     @ObservedObject var state: ResultCard.State
     var hover: (Bool) -> Void
     var open: (Entry) -> Void
     var follow: (URL) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isOver = false
 
     var body: some View {
         content
+            .opacity(state.hasWords ? 1 : 0)
             .frame(maxWidth: 340)
             .fixedSize()
-            .modifier(CardSurface())
+            .modifier(CardSurface(isLit: isOver))
             .onHover(perform: hover)
             .offset(y: state.isShown || reduceMotion ? 0 : -10)
             .opacity(state.isShown ? 1 : 0)
             .padding(Self.margin)
+            .frame(width: Self.room.width, height: Self.room.height, alignment: .top)
     }
 
     @ViewBuilder private var content: some View {
@@ -144,10 +166,11 @@ struct CardView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .onHover { isOver = $0 && isKept }
                 .help(isKept ? "Open in history" : "")
                 .allowsHitTesting(isKept)
                 if let link = entry.link {
-                    Button(link.scheme == "mailto" ? "Write email" : "Open link") { follow(link) }.controlSize(.small)
+                    Button(link.scheme == "mailto" ? "Write Email" : "Open Link") { follow(link) }.controlSize(.small)
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -176,11 +199,16 @@ struct CardView: View {
 }
 
 private struct CardSurface: ViewModifier {
+    /// The pointer is on something that opens.
+    var isLit = false
     /// Solid on purpose. The card lands on whatever was just captured, and glass over black type on white can't be read.
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         content
+            .clipShape(shape)
             .background { shape.fill(Color(nsColor: .windowBackgroundColor)).shadow(color: .black.opacity(0.24), radius: 8, y: 4) }
+            .overlay(shape.fill(.primary.opacity(isLit ? 0.05 : 0)).allowsHitTesting(false))
             .overlay(shape.strokeBorder(.primary.opacity(0.14), lineWidth: 0.5))
+            .animation(.easeOut(duration: 0.12), value: isLit)
     }
 }

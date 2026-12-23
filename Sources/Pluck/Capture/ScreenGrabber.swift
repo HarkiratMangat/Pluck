@@ -11,6 +11,7 @@ enum ScreenGrabber {
     static var isAllowed: Bool {
         #if DEBUG
         if Place.defaults.bool(forKey: "pretendDenied") { return false }
+        if Place.defaults.bool(forKey: "pretendAllowed") { return true }
         #endif
         return CGPreflightScreenCaptureAccess()
     }

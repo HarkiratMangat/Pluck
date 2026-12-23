@@ -56,8 +56,12 @@ final class OverlayPanel: CoverPanel {
     }
     override var canBecomeKey: Bool { true }
 
-    func show() { orderFrontRegardless(); inkPanel.orderFrontRegardless() }
-    func hide() { orderOut(nil); inkPanel.orderOut(nil) }
+    func show() { orderFrontRegardless(); inkPanel.orderFrontRegardless(); inkPanel.ink.dim() }
+    /// The mouse and the keyboard go back to the app below at once. Only the shade takes a moment to lift.
+    func hide(then done: @escaping () -> Void) {
+        orderOut(nil)
+        inkPanel.ink.lift { [inkPanel] in inkPanel.orderOut(nil); done() }
+    }
     var windowIDs: [CGWindowID] { [CGWindowID(windowNumber), CGWindowID(inkPanel.windowNumber)] }
 }
 
@@ -215,11 +219,16 @@ final class OverlayView: NSView {
 
 /// Draws the selection. Everything here is a plain layer whose geometry changes, so nothing is redrawn while dragging.
 final class InkView: NSView {
+    /// Everything, so that it can fade as one.
+    private let stage = CALayer()
+    /// Four sheets around the selection, dimmed as one.
+    private let shade = CALayer()
     private let veils = (0..<4).map { _ in CALayer() }
     private let casing = CAShapeLayer(), frameLine = CAShapeLayer()
     private let hint = HintLayer()
 
-    private static let restingVeil: Float = 0.16, drawingVeil: Float = 0.34
+    /// One level, from the shortcut to the release.
+    private static let dimness: Float = 0.28
 
     override var isFlipped: Bool { true }
 
@@ -227,18 +236,21 @@ final class InkView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer!.actions = Self.still
+        for l in [stage, shade] { l.frame = bounds; l.actions = Self.still }
+        layer!.addSublayer(stage)
         if let frozen {
             let picture = CALayer()
             picture.frame = bounds
             picture.contents = frozen
             picture.actions = Self.still
-            layer!.addSublayer(picture)
+            stage.addSublayer(picture)
         }
+        shade.opacity = 0
+        stage.addSublayer(shade)
         for veil in veils {
             veil.backgroundColor = NSColor.black.cgColor
-            veil.opacity = Self.restingVeil
             veil.actions = Self.still
-            layer!.addSublayer(veil)
+            shade.addSublayer(veil)
         }
         veils[0].frame = bounds
         for (line, color, width) in [(casing, Ink.casing, 2.5), (frameLine, Ink.pencil, 1.5)] {
@@ -247,10 +259,10 @@ final class InkView: NSView {
             line.lineWidth = width
             line.actions = Self.still
             line.contentsScale = scale
-            layer!.addSublayer(line)
+            stage.addSublayer(line)
         }
         hint.scale(to: scale)
-        layer!.addSublayer(hint)
+        stage.addSublayer(hint)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -258,7 +270,14 @@ final class InkView: NSView {
     private static let still: [String: CAAction] = ["bounds": NSNull(), "position": NSNull(), "path": NSNull(), "opacity": NSNull(), "sublayers": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull()]
 
     func showHint(_ text: String?, at pointer: CGPoint) {
-        if let text { hint.show(text); placeHint(at: pointer) } else { hint.isHidden = true }
+        guard let text else { return hint.isHidden = true }
+        let isNew = hint.isHidden
+        hint.show(text)
+        placeHint(at: pointer)
+        if isNew {
+            hint.opacity = 0
+            fade(hint, to: 1, over: 0.12)
+        }
     }
 
     func show(_ s: CGRect) {
@@ -266,10 +285,11 @@ final class InkView: NSView {
         veils[1].frame = CGRect(x: 0, y: s.maxY, width: bounds.width, height: bounds.height - s.maxY)
         veils[2].frame = CGRect(x: 0, y: s.minY, width: s.minX, height: s.height)
         veils[3].frame = CGRect(x: s.maxX, y: s.minY, width: bounds.width - s.maxX, height: s.height)
-        for veil in veils { veil.opacity = Self.drawingVeil }
         let path = CGMutablePath()
-        path.addRect(s.insetBy(dx: -0.75, dy: -0.75))
-        path.addPath(Ink.cropMarks(around: s, gap: 5, length: 9))
+        // Just outside the selection, and the marks in line with it.
+        let edge = s.insetBy(dx: -0.75, dy: -0.75)
+        path.addRect(edge)
+        path.addPath(Ink.cropMarks(around: edge, gap: 5, length: 9))
         casing.path = path
         frameLine.path = path
         frameLine.isHidden = false
@@ -277,7 +297,7 @@ final class InkView: NSView {
     }
 
     func clear() {
-        for (i, veil) in veils.enumerated() { veil.frame = i == 0 ? bounds : .zero; veil.opacity = Self.restingVeil }
+        for (i, veil) in veils.enumerated() { veil.frame = i == 0 ? bounds : .zero }
         frameLine.isHidden = true
         casing.isHidden = true
     }
@@ -292,12 +312,28 @@ final class InkView: NSView {
         hint.frame = CGRect(origin: origin, size: size)
     }
 
+    // MARK: Coming and going
+
+    func dim() { fade(shade, to: Self.dimness, over: 0.24) }
+
+    /// The frame goes at once, the shade right behind it.
+    func lift(then done: @escaping () -> Void) {
+        for l in [frameLine, casing, hint] { l.isHidden = true }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock(done)
+        fade(stage, to: 0, over: 0.2)
+        CATransaction.commit()
+    }
+
+    #if DEBUG
+    var fades: (shade: Float, stage: Float) { (shade.presentation()?.opacity ?? -1, stage.presentation()?.opacity ?? -1) }
+    #endif
+
     // MARK: The last area
 
     /// Shows an area that was not drawn by hand.
     func outline(_ rect: CGRect) {
         show(rect)
-        for veil in veils { veil.opacity = 0 }
     }
 
     /// A glance at where the last area was, then gone.
@@ -313,7 +349,7 @@ final class InkView: NSView {
         animation.fromValue = target.presentation()?.opacity ?? target.opacity
         animation.toValue = value
         animation.duration = duration
-        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.6, 0.3, 1)
         target.opacity = value
         target.add(animation, forKey: "fade")
     }
@@ -328,7 +364,7 @@ private final class HintLayer: CALayer {
         backgroundColor = NSColor(white: 0.08, alpha: 0.9).cgColor
         cornerRadius = 6
         isHidden = true
-        actions = ["position": NSNull(), "bounds": NSNull(), "hidden": NSNull()]
+        actions = ["position": NSNull(), "bounds": NSNull(), "hidden": NSNull(), "opacity": NSNull()]
         label.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull()]
         label.foregroundColor = NSColor.white.cgColor
         addSublayer(label)

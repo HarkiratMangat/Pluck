@@ -180,6 +180,46 @@ enum Rehearsal {
                 view.cacheDisplay(in: view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
+        case "sounds": // sounds folder: Pluck's own sounds as files
+            for (name, notes) in [("Pluck", [(587.33, 0.0)]), ("Two Notes", [(587.33, 0.0), (880, 0.075)])] {
+                let t = CFAbsoluteTimeGetCurrent(), data = Strings.wave(Strings.samples(notes.map { (frequency: $0.0, start: $0.1) }))
+                print("sound \(name) \(data.count) bytes in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, plays \(NSSound(data: data) != nil)")
+                try? data.write(to: URL(fileURLWithPath: words[1] + "/\(name).wav"))
+            }
+        case "copied": NotificationCenter.default.post(name: .textDelivered, object: nil)
+        case "sound": Preferences.shared.sound = Sound(rawValue: words[1])!
+        case "soundis": print("sound is \(Preferences.shared.sound.rawValue)")
+        case "marks": // marks file: the icon's answer, frame by frame, enlarged
+            let n = 24, side: CGFloat = 72
+            let sheet = NSImage(size: NSSize(width: side * CGFloat(n), height: side), flipped: false) { r in
+                NSColor.white.setFill(); r.fill()
+                for i in 0..<n {
+                    // The moving parts closely, the still middle once.
+                    let t = i < 14 ? Double(i) * 0.026 : 0.82 + Double(i - 14) * 0.026, p = MenuMark.pose(at: t) ?? .init()
+                    Ink.menuIcon(grip: p.grip, tick: p.tick, letter: p.letter).draw(in: NSRect(x: side * CGFloat(i) + 9, y: 9, width: 54, height: 54))
+                }
+                return true
+            }
+            if let t = sheet.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "fades": // the shade's way in and out, measured far outside the screen
+            let ink = InkPanel(screen: NSScreen.screens[0], frozen: nil)
+            ink.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
+            ink.orderFrontRegardless()
+            func watch(_ name: String, _ ms: Int, _ value: () -> Float) async {
+                var seen: [String] = []
+                for _ in 0..<(ms / 20) { try? await Task.sleep(for: .milliseconds(20)); seen.append(String(format: "%.2f", value())) }
+                print(name, seen.joined(separator: " "))
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+            ink.ink.dim()
+            await watch("in", 260) { ink.ink.fades.shade }
+            ink.ink.show(CGRect(x: 100, y: 100, width: 300, height: 80))
+            await watch("drawing", 100) { ink.ink.fades.shade }
+            var isDone = false
+            ink.ink.lift { isDone = true }
+            await watch("out", 240) { ink.ink.fades.stage }
+            print("lifted \(isDone)")
+            ink.orderOut(nil)
         case "render": // render pane file [dark]: a settings tab as a picture, without a window on screen
             let tabs = SettingsTabs(), pane = Int(words[1])!
             _ = tabs.view

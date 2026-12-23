@@ -6,7 +6,13 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 - Copies tables as CSV, Markdown or tabs for a spreadsheet. Choose in Settings, Text. Empty cells keep their place, wrapped cells stay in one row, and the text around a table stays text.
 - Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
-- Both are part of exported settings. Importing shows every rule before anything changes.
+- One level of dimming while you select, with a smooth fade in and out. It used to get darker again as you began to drag.
+- New sounds: Pluck, a soft plucked string, is the default. Choose it, Two Notes or one of the Mac's own in Settings, General. They are all about equally loud.
+- The menu bar icon shows a tick when text is copied.
+- With the pop-up notification off, "Reading" stays away too, and only problems show.
+- The notification changes shape smoothly instead of jumping, and lights up where a click opens history.
+- History has a Delete button, and says "Just now" instead of counting seconds. Settings opens where you left it.
+- Both new features are part of exported settings. Importing shows every rule before anything changes.
 - What history skips is judged by the text on the screen too, so clean-up can't hide a password or a blocked phrase.
 - Closing Settings or History gives memory back: Pluck then rests at about 32 MB instead of 47. It is about 20 when neither was opened.
 - On a small screen, a tall settings tab no longer ends under the Dock.
