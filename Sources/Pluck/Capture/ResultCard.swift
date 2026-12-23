@@ -75,12 +75,18 @@ final class ResultCard {
     private func startTimer(for message: Message) {
         timer?.invalidate()
         guard !isHovered else { return }
-        var seconds = 2.2
-        if case .text(let entry, _, _) = message { seconds = entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) : 4 }
-        if case .failure = message { seconds = 5 }
-        let t = Timer(timeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated { self.hide() } }
+        let t = Timer(timeInterval: Self.seconds(for: message, Preferences.shared.stay), repeats: false) { _ in MainActor.assumeIsolated { self.hide() } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+    }
+
+    /// Long enough to read. A link gets time for its button, and a problem never leaves early.
+    static func seconds(for message: Message, _ stay: Stay) -> Double {
+        switch message {
+        case .text(let entry, _, _): entry.link == nil ? min(3.5, 1.8 + Double(entry.text.count) / 120) * stay.factor : min(8, max(3, 4 * stay.factor))
+        case .failure: min(10, 5 * max(1, stay.factor))
+        default: 2.2 * stay.factor
+        }
     }
 
     /// Top centre, just under the menu bar and clear of the notch, on the display the text came from.

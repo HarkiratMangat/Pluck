@@ -8,7 +8,7 @@
 
 **Type.** The system font throughout. The serif appears only as the specimen: the welcome line and the "a" of the icon.
 
-**Notification.** One card, top centre under the menu bar or notch, on the display the text came from. First line the text, second line what happened. Solid, because it lands on any background. It slides 10 pt and fades, never takes focus, waits while the pointer is on it, and a click opens the capture in history. When "Reading" turns into the answer, the old words leave, the card makes room, and the new words come. Successes can be turned off, problems cannot.
+**Notification.** One card, top centre under the menu bar or notch, on the display the text came from. First line the text, second line what happened. Solid, because it lands on any background. It slides 10 pt and fades, never takes focus, waits while the pointer is on it, and a click opens the capture in history. When "Reading" turns into the answer, the old words leave, the card makes room, and the new words come. Successes can be turned off, problems cannot. How long it stays is one of four moments, never a number, and a problem never leaves early.
 
 **The screen while selecting.** One level of dimming, from the shortcut to the release. It comes in over 0.24 s and lifts in 0.2 s, starting fast. The mouse and keyboard are back with the app below before it has begun to lift.
 

@@ -30,6 +30,39 @@ private struct Labelled: View {
     }
 }
 
+/// A few moments to choose from. Each one is shown as it is chosen.
+private struct StaySlider: View {
+    @Binding var stay: Stay
+    private let width: CGFloat = 236
+    private var place: Binding<Double> {
+        Binding(get: { Double(Stay.allCases.firstIndex(of: stay)!) }, set: { choose(Stay.allCases[Int($0.rounded())]) })
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            // The first and last stop sit under the middle of their words.
+            Slider(value: place, in: 0...Double(Stay.allCases.count - 1), step: 1) { Text("Stays on screen") }
+                .labelsHidden().padding(.leading, width / 8 - 1).padding(.trailing, width / 8 - 1)
+                .accessibilityValue(stay.title)
+            HStack(spacing: 0) {
+                ForEach(Stay.allCases) { s in
+                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? .primary : .secondary)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { choose(s) }
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(width: width)
+        .padding(.trailing, -16)  // The last word ends where the switches do.
+    }
+
+    private func choose(_ new: Stay) {
+        guard new != stay else { return }
+        stay = new
+        ResultCard.shared.show(.note("Stays about this long", "Longer when there is more to read."), near: nil)
+    }
+}
+
 // MARK: General
 
 struct GeneralPane: View {
@@ -68,6 +101,7 @@ struct GeneralPane: View {
                 Toggle(isOn: $preferences.showsResult) {
                     Labelled("Show a pop-up notification", "The copied text, briefly, at the top of the screen. When off, only problems show.")
                 }
+                LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
                 // Heard as it is chosen.
                 Picker(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
                     Text(Sound.none.title).tag(Sound.none)

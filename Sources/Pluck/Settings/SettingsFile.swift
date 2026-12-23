@@ -36,7 +36,7 @@ enum SettingsFile {
 
     static func make() throws -> Data {
         let p = Preferences.shared, e = Exclusions.shared
-        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "tables": p.tables.rawValue, "sound": p.sound.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
+        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "tables": p.tables.rawValue, "sound": p.sound.rawValue, "stay": p.stay.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
                                 "replacements": p.replacements.map { [$0.find, $0.with] }, "startsAtLogin": LoginItem.isOn,
                                 "shortcuts": Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, p.shortcuts[$0]?.stored ?? "") }),
                                 "appRule": e.appRule.rawValue, "phraseRule": e.phraseRule.rawValue]
@@ -66,6 +66,7 @@ enum SettingsFile {
         if let v = (s["joiner"] as? String).flatMap(Joiner.init), v != p.joiner { c.changes.append(Change(line: "When adding to the clipboard, start with: \(["newLine": "a new line", "blankLine": "a blank line", "space": "a space"][v.rawValue]!)") { p.joiner = v }) }
         if let v = (s["tables"] as? String).flatMap(TableStyle.init) ?? (s["tables"] == nil ? (s["tabsBetweenColumns"] as? Bool).map { $0 ? .tabs : .text } : nil), v != p.tables { c.changes.append(Change(line: "Copy tables as: \(v.title)") { p.tables = v }) }
         if let v = (s["sound"] as? String).flatMap(Sound.init) ?? (s["sound"] == nil ? (s["playsSound"] as? Bool).flatMap { $0 == (p.sound != .none) ? nil : $0 ? .standard : Sound.none } : nil), v != p.sound { c.changes.append(Change(line: "Sound: \(v.title)") { p.sound = v }) }
+        if let v = (s["stay"] as? String).flatMap(Stay.init), v != p.stay { c.changes.append(Change(line: "Notification stays: \(v.title)") { p.stay = v }) }
         if let v = (s["model"] as? String).flatMap(Model.init), v != p.model { c.changes.append(Change(line: "Text recognition: \(v == .balanced ? "Accurate" : "Fastest")") { p.model = v }) }
         if let raw = s["language"] as? String, Language(stored: raw).stored == raw, Language(stored: raw) != p.language {
             let v = Language(stored: raw)

@@ -9,6 +9,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - One level of dimming while you select, with a smooth fade in and out. It used to get darker again as you began to drag.
 - New sounds. Drop, a quick rising blip, is the default. Settings, General has seven more of Pluck's own, five of the Mac's, or none. They are all about equally loud, and you hear each one as you choose it.
 - The menu bar icon shows a tick when text is copied.
+- Choose how long the pop-up notification stays: Quick, Normal, Relaxed or Long. It shows itself as you choose.
 - With the pop-up notification off, "Reading" stays away too, and only problems show.
 - The notification changes shape smoothly instead of jumping, and lights up where a click opens history.
 - History has a Delete button, and says "Just now" instead of counting seconds. Settings opens where you left it.

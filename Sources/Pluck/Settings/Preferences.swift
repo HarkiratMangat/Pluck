@@ -66,6 +66,14 @@ enum Joiner: String, CaseIterable, Identifiable {
     var string: String { ["newLine": "\n", "blankLine": "\n\n", "space": " "][rawValue]! }
 }
 
+/// How long the notification stays, as moments rather than seconds: how long exactly depends on what it says.
+enum Stay: String, CaseIterable, Identifiable {
+    case quick, normal, relaxed, long
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var factor: Double { [.quick: 0.6, .normal: 1, .relaxed: 1.8, .long: 3.5][self]! }
+}
+
 final class Preferences: ObservableObject {
     static let shared = Preferences()
     private let store = Place.defaults
@@ -83,6 +91,7 @@ final class Preferences: ObservableObject {
     @Published var language: Language { didSet { store.set(language.stored, forKey: "language") } }
 
     @Published var showsResult: Bool { didSet { store.set(showsResult, forKey: "showsResult") } }
+    @Published var stay: Stay { didSet { store.set(stay.rawValue, forKey: "stay") } }
     /// Up to 1.0.1 this was only on or off, and still is after a step back.
     @Published var sound: Sound { didSet { store.set(sound.rawValue, forKey: "sound"); store.set(sound != .none, forKey: "playsSound") } }
     @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
@@ -151,6 +160,7 @@ final class Preferences: ObservableObject {
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
         language = Language(stored: store.string(forKey: "language") ?? "")
         showsResult = store.bool(forKey: "showsResult")
+        stay = Stay(rawValue: store.string(forKey: "stay") ?? "") ?? .normal
         sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .standard : .none)
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")

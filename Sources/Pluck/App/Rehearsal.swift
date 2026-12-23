@@ -190,6 +190,10 @@ enum Rehearsal {
             }
         case "copied": NotificationCenter.default.post(name: .textDelivered, object: nil)
         case "sound": Preferences.shared.sound = Sound(rawValue: words[1])!
+        case "stay": Preferences.shared.stay = Stay(rawValue: words[1])!
+        case "stayis":
+            let p = Preferences.shared.stay, link = Entry(text: "https://example.com"), short = Entry(text: "Hello there")
+            print("stay is \(p.rawValue):", [.text(short, added: false, isKept: true), .text(link, added: false, isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))
         case "soundis": print("sound is \(Preferences.shared.sound.rawValue)")
         case "marks": // marks file: the icon's answer, frame by frame, enlarged
             let n = 24, side: CGFloat = 72
