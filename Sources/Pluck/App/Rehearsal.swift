@@ -211,6 +211,26 @@ enum Rehearsal {
                 view.cacheDisplay(in: view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
+        case "poster": // the picture in the README, in sight for three seconds: selecting, then the notification
+            let corner = NSScreen.main!.frame.origin, stage = NSRect(x: corner.x + 40, y: corner.y + 120, width: 500, height: 248)
+            let state = ResultCard.State(); state.isShown = true
+            state.message = .copied(Entry(text: "Harbour Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine"), .text, isKept: true)
+            let ink = InkView(frame: NSRect(origin: .zero, size: stage.size), scale: 2, frozen: nil)
+            let room = CardView.room, place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 12 + CardView.margin - room.height, width: room.width, height: room.height)
+            let sheets: [(NSRect, NSView)] = [(stage, NSHostingView(rootView: Poster())), (stage, ink), (place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))]
+            let windows = sheets.map { frame, view in
+                let w = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                (w.contentView, w.isOpaque, w.backgroundColor, w.hasShadow, w.level, w.ignoresMouseEvents, w.isReleasedWhenClosed) = (view, false, .clear, false, .floating, true, false)
+                w.appearance = NSAppearance(named: .aqua)
+                return w
+            }
+            windows[0].orderFrontRegardless(); windows[1].orderFrontRegardless()
+            ink.dim(); ink.show(CGRect(x: 66, y: 74, width: 368, height: 132))
+            print("poster", windows.map { String($0.windowNumber) }.joined(separator: ",")); fflush(stdout)
+            try? await Task.sleep(for: .seconds(1.6))
+            windows[1].orderOut(nil); windows[2].orderFrontRegardless()
+            try? await Task.sleep(for: .seconds(1.6))
+            windows.forEach { $0.orderOut(nil) }
         case "underneath": // underneath light|dark [over] [against]: every notification over a made-up desktop, below the wallpaper where only a window capture sees it. macOS draws the blur only with `over`, in sight. `against` puts dark cards on a light desk and light ones on a dark desk.
             let isDark = words[1] == "dark", look = NSAppearance(named: isDark ? .darkAqua : .aqua), low = words.contains("over") ? NSWindow.Level.floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 20)
             let origin = NSScreen.main!.frame.origin, stage = NSRect(x: origin.x, y: origin.y, width: 1200, height: 560)
@@ -390,6 +410,29 @@ enum Rehearsal {
 #endif
 
 #if DEBUG
+/// A window with a picture in it, for the README.
+private struct Poster: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.78, blue: 0.25)], id: \.self) { Circle().fill($0).frame(width: 12, height: 12) }
+                Text("Poster.png").font(.system(size: 13, weight: .semibold)).padding(.leading, 8)
+                Spacer()
+            }
+            .padding(.horizontal, 12).frame(height: 30).background(Color(white: 0.94))
+            VStack(spacing: 5) {
+                Text("Harbour Market").font(.custom("Georgia-Bold", size: 40)).padding(.bottom, 8)
+                Text("Every Saturday, 9 to 4").font(.custom("Georgia", size: 21))
+                Text("Pier 7, rain or shine").font(.custom("Georgia", size: 21))
+            }
+            .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.88))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(LinearGradient(colors: [Color(red: 0.06, green: 0.27, blue: 0.34), Color(red: 0.13, green: 0.43, blue: 0.45)], startPoint: .top, endPoint: .bottom))
+        }
+        .frame(width: 500, height: 248)
+    }
+}
+
 /// Something for the notification to lie on.
 private struct MadeUpDesk: View {
     var isOpposite = false
