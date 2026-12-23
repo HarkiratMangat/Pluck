@@ -92,7 +92,7 @@ The system font, at these sizes. Weight and colour do more than size.
 
 | | |
 |---|---|
-| Corners | paper slip 1.5 · example box 6–7 · hover in the menu by macOS · box in Settings 10 · notification 16 · pill fully round · windows by macOS |
+| Corners | paper slip 1.5 · example box 6 · hover in the menu by macOS · box in Settings 10 · notification 16 · pill fully round · windows by macOS |
 | Lines between rows | 1 pt, black or white at 10% |
 | Edge of a box | 0.5 pt, black or white at 12% |
 | Row in a box | 12 at the sides, 8 above and below, at least 36 high |
@@ -182,7 +182,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **Sizes.** Never smaller than 700 by 512, and at that size **nothing may wrap** in English. The rows stop growing at 700, so that a switch never stands far from its words; a wider window gets empty space on both sides. Rows that scroll fade out over 8 pt below the title. Scroll bars are thin, unless macOS was told to always show them.
 
-**Show, don't explain.** An option that changes text has an example beside it, On screen and Copied. Both boxes are as tall as the longer text.
+**Show, don't explain.** An option that changes text has an example beside it, On screen and Copied. Both boxes are as tall as the longer text. They are always `Example`: 6 round, half of the text background, with the same edge as a box.
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. Pluck draws no other red button.

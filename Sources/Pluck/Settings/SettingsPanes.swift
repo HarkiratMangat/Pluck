@@ -147,17 +147,14 @@ struct CleanUpPane: View {
     }
 
     private func sheet(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(Ink.detail)
+        Example(title) {
             // Room for the longer of the two, so that both stay level and nothing is cut off.
             ZStack(alignment: .topLeading) {
                 Text(Self.example).hidden()
                 Text(preferences.tidying.apply(to: Self.example)).hidden()
                 Text(text)
             }
-            .font(.callout).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .topLeading).padding(10)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            .font(.callout).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 }
@@ -562,7 +559,7 @@ private struct SamplePreview: View {
             Picker("Example", selection: $sample) { ForEach(Sample.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             HStack(alignment: .top, spacing: 12) {
-                side("On screen") {
+                Example("On screen") {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(sample.placed.enumerated()), id: \.offset) { _, p in
                             Text(p.text).font(font).fixedSize().offset(x: p.x * 7, y: p.line * 17)
@@ -570,7 +567,7 @@ private struct SamplePreview: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
                 }
-                side("Copied") {
+                Example("Copied") {
                     Text(Page(sample.lines).text(options).replacingOccurrences(of: "\t", with: "  ⇥  "))
                         .font(font)
                         .lineSpacing(2)
@@ -582,16 +579,6 @@ private struct SamplePreview: View {
         .padding(.vertical, 4)
     }
 
-    private func side(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(Ink.detail)
-            content()
-                .padding(10)
-                .background(.background, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
-        }
-        .accessibilityElement(children: .combine)
-    }
 }
 
 // MARK: About

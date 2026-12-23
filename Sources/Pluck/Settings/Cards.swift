@@ -43,6 +43,26 @@ struct Card<Rows: View, Foot: View>: View {
     }
 }
 
+/// What an option does to some text: a caption, and the text on a lighter piece of the same glass.
+struct Example<Text: View>: View {
+    var title: String
+    var text: Text
+    init(_ title: String, @ViewBuilder text: () -> Text) { (self.title, self.text) = (title, text()) }
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous), more = contrast == .increased ? 3.0 : 1
+        VStack(alignment: .leading, spacing: 6) {
+            SwiftUI.Text(title).font(.caption).foregroundStyle(Ink.detail)
+            text.padding(10)
+                .background(shape.fill(Color(nsColor: .textBackgroundColor).opacity(0.5)))
+                .overlay(shape.strokeBorder(scheme == .dark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct Lined<Rows: View>: View {
     var line: Color
     @ViewBuilder var rows: Rows
