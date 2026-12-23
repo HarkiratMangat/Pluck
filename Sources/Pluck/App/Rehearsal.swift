@@ -113,6 +113,36 @@ enum Rehearsal {
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             menu.delegate?.menuNeedsUpdate?(menu)
             for item in menu.items { print("  \(item.isSeparatorItem ? "---" : item.title)\(item.submenu.map { " > " + $0.items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ") } ?? "")") }
+        case "menupicture": // menupicture file [dark]: the rows of the menu as a picture, laid out by hand, without opening it
+            guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            let rows = menu.items.filter { !$0.isHidden && !$0.isAlternate }, width: CGFloat = 256
+            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6) }
+            let total = rows.map(height).reduce(12, +), sheet = NSView(frame: NSRect(x: 0, y: 0, width: width, height: total))
+            let map = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * 2), pixelsHigh: Int(total * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            map.size = sheet.frame.size
+            NSAppearance(named: words.count > 2 ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: map)
+                NSColor.windowBackgroundColor.setFill(); sheet.bounds.fill()
+                var y = total - 6
+                for i in rows {
+                    let h = height(i); y -= h
+                    if i.isSeparatorItem { NSColor.separatorColor.setFill(); NSRect(x: 15, y: y + 5, width: width - 30, height: 1).fill(); continue }
+                    if let v = i.view {
+                        v.frame.size.width = width
+                        let shift = NSAffineTransform(); shift.translateX(by: 0, yBy: y); shift.concat()
+                        v.draw(v.bounds)
+                        shift.invert(); shift.concat(); continue
+                    }
+                    if let image = i.image { (image.isTemplate ? image.tinted(.secondaryLabelColor) : image).draw(in: NSRect(x: 15, y: y + (h - image.size.height) / 2, width: image.size.width, height: image.size.height)) }
+                    let title = NSMutableAttributedString(attributedString: i.attributedTitle ?? NSAttributedString(string: i.title, attributes: [.font: NSFont.menuFont(ofSize: 13)]))
+                    title.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: title.length))
+                    title.draw(at: NSPoint(x: 47, y: y + (h - title.size().height) / 2))
+                }
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "menu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openMenu() } }  // Not on the main queue, which a menu would hold up.
         case "submenu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openSubmenu(words[1...].joined(separator: " ")) } }
         case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()

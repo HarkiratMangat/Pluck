@@ -8,6 +8,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
 - One level of dimming while you select, with a smooth fade in and out. It used to get darker again as you began to drag.
 - New sounds. Drop, a quick rising blip, is the default. Settings, General has seven more of Pluck's own, five of the Mac's, or none. They are all about equally loud, and you hear each one as you choose it.
+- A new menu: one big Capture Text row, coloured icons, About Pluck and Check for Updates, and the version beside Quit. Read Image is now called OCR an Image.
 - The menu bar icon shows a tick when text is copied.
 - Choose how long the pop-up notification stays: Quick, Normal, Relaxed or Long. It shows itself as you choose.
 - With the pop-up notification off, "Reading" stays away too, and only problems show.
