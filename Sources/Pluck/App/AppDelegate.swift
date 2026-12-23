@@ -211,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Updater.shared.check()
     }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc func openBluetooth() { if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) } }
 
     private func afterMenu(_ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { MainActor.assumeIsolated(work) }

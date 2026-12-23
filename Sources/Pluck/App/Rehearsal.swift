@@ -125,7 +125,7 @@ enum Rehearsal {
                 guard let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu else { return print("no submenu") }
                 t = CFAbsoluteTimeGetCurrent()
                 read.delegate?.menuNeedsUpdate?(read); read.delegate?.menuNeedsUpdate?(read)
-                print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0)")
+                print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0), inside \(read.items.last?.submenu?.items.map(\.title) ?? [])")
                 try? await Task.sleep(for: .seconds(1))
             }
         case "openfiles": (NSApp.delegate as? AppDelegate)?.application(NSApp, open: words.dropFirst().map { URL(fileURLWithPath: $0) })

@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
+
 ## 1.2.0
 
 - OCR an Image can use your iPhone or iPad: take a photo, scan a document or draw, and the text lands on your clipboard. Every page of a scan is read. It is macOS's own menu, and shows when a device is nearby.

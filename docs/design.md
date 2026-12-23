@@ -14,7 +14,7 @@
 
 **Sound.** Drop by default, a quick rising blip. Eight sounds are worked out by the app itself, five are the Mac's. All the choices are about equally loud.
 
-**Menu.** One big row for the everyday action. Below it the other captures, then the app itself, then the version and the way out. The capture rows have line icons in printing inks: cyan, magenta and yellow. The rest is grey. Up to macOS 15 the chosen row turns its icon white. The menu opens with nothing chosen. The phones under OCR an Image are macOS's own list, fetched only when that submenu opens.
+**Menu.** One big row for the everyday action. Below it the other captures, then the app itself, then the version and the way out. The capture rows have line icons in printing inks: cyan, magenta and yellow. The rest is grey. Up to macOS 15 the chosen row turns its icon white. The menu opens with nothing chosen. The phones under OCR an Image are macOS's own list, fetched only when that submenu opens. Without a phone the row stays and says what is missing.
 
 **Motion.** Under a quarter of a second, except the menu bar tick, which takes one, and the last area, which shows for 0.35 s so you can see what was captured again. Nothing moves while the area is drawn except the frame itself. With Reduce Motion the card only fades.
 
