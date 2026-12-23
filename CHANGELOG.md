@@ -4,6 +4,8 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- Settings has a new look: a sidebar with crop marks round the pane you are in, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.
+- The notification has a deeper background in dark mode, and a slightly deeper one in light mode, so its words are easier to read over anything bright. It matches Settings.
 - From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
 - The language list names English, Spanish and French instead of "Latin". They were always read, accents included.
 - Pictures with a clear background are read when their text is light, and some grey ones no longer come out empty.

@@ -31,28 +31,30 @@ final class Windows: NSObject, NSWindowDelegate {
     private var history: NSWindow?
     private var welcome: NSWindow?
     private let selection = HistorySelection()
-    /// Where Settings was, and on which tab, for when it is opened again.
-    private var lastPlace: (pane: Int, corner: NSPoint)?
+    /// Settings opens again on the pane it was closed on.
+    let place = SettingsPlace()
 
     func showSettings(_ pane: SettingsPane? = nil) {
+        if let pane { place.pane = pane }
         if settings == nil {
-            let tabs = SettingsTabs()
-            let window = NSWindow(contentViewController: tabs)
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.toolbarStyle = .preference
-            window.delegate = self
+            let host = NSHostingController(rootView: SettingsView(place: place))
+            host.sizingOptions = [.minSize]  // Otherwise the window has its own size, the same for every pane.
+            let window = NSWindow(contentViewController: host)
+            window.title = "Settings"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+            window.toolbar = NSToolbar()  // Empty. It gives the window buttons room.
+            window.toolbarStyle = .unified
+            window.collectionBehavior.insert(.fullScreenNone)
+            window.setContentSize(NSSize(width: SettingsView.usual.width, height: min(SettingsView.usual.height, (NSScreen.main?.visibleFrame.height ?? 800) - 40)))
             window.center()
-            // High enough for the tallest tab, so that the tabs stay where they are while going through them.
-            if let room = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-                window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: min(room.maxY, max(window.frame.maxY, room.minY + 940))))
-            }
-            if let last = lastPlace {
-                tabs.selectedTabViewItemIndex = last.pane
-                window.setFrameTopLeftPoint(last.corner)
-            }
+            window.setFrameAutosaveName("Settings")
+            window.delegate = self
             settings = window
+            place.readButtons(of: window)
         }
-        if let pane { (settings?.contentViewController as? SettingsTabs)?.selectedTabViewItemIndex = pane.rawValue }
         front(settings)
     }
 
@@ -92,7 +94,6 @@ final class Windows: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         if window === welcome { Preferences.shared.hasWelcomed = true }
-        if window === settings, let tabs = window.contentViewController as? SettingsTabs { lastPlace = (tabs.selectedTabViewItemIndex, NSPoint(x: window.frame.minX, y: window.frame.maxY)) }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {
             if window === self.welcome { self.welcome = nil }
@@ -101,6 +102,15 @@ final class Windows: NSObject, NSWindowDelegate {
             Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }
+    }
+
+    func windowWillResize(_ window: NSWindow, to size: NSSize) -> NSSize {
+        guard window === settings else { return size }
+        return NSSize(width: max(size.width, SettingsView.smallest.width), height: max(size.height, SettingsView.smallest.height))
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === settings { place.readButtons(of: window) }
     }
 
     private func front(_ window: NSWindow?) {
@@ -115,48 +125,6 @@ final class Windows: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 }
-
-enum SettingsPane: Int, CaseIterable {
-    case general, shortcuts, text, cleanUp, history, about
-    var title: String { ["General", "Shortcuts", "Text", "Clean Up", "History", "About"][rawValue] }
-    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.stars", "clock", "info.circle"][rawValue] }
-}
-
-final class SettingsTabs: NSTabViewController {
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        tabStyle = .toolbar
-        NotificationCenter.default.addObserver(self, selector: #selector(keepAboveDock(_:)), name: NSWindow.didResizeNotification, object: nil)
-        for pane in SettingsPane.allCases {
-            let host: NSViewController
-            switch pane {
-            case .general: host = NSHostingController(rootView: GeneralPane())
-            case .shortcuts: host = NSHostingController(rootView: ShortcutsPane())
-            case .text: host = NSHostingController(rootView: TextPane())
-            case .cleanUp: host = NSHostingController(rootView: CleanUpPane())
-            case .history: host = NSHostingController(rootView: HistoryPane())
-            case .about: host = NSHostingController(rootView: AboutPane())
-            }
-            (host as? any SizedHost)?.fitWindowToContent()
-            host.title = pane.title
-            let item = NSTabViewItem(viewController: host)
-            item.label = pane.title
-            item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
-            addTabViewItem(item)
-        }
-    }
-}
-
-extension SettingsTabs {
-    /// A taller tab grows downwards. On a small screen that would put its end under the Dock.
-    @objc fileprivate func keepAboveDock(_ note: Notification) {
-        guard let window = note.object as? NSWindow, window === view.window, let room = window.screen?.visibleFrame, window.frame.minY < room.minY else { return }
-        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: min(room.minY, room.maxY - window.frame.height)))
-    }
-}
-
-private protocol SizedHost { func fitWindowToContent() }
-extension NSHostingController: SizedHost { fileprivate func fitWindowToContent() { sizingOptions = [.preferredContentSize] } }
 
 enum LoginItem {
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }

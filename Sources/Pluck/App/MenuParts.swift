@@ -80,7 +80,7 @@ final class MenuFooter: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func pillText(_ isLit: Bool) -> NSAttributedString {
-        let red = Ink.tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
+        let red = Ink.quit
         let text = NSMutableAttributedString(string: "Quit", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: red])
         text.append(NSAttributedString(string: "  ⌘Q", attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: red.withAlphaComponent(isLit ? 0.95 : 0.72)]))
         return text

@@ -276,12 +276,11 @@ private struct CropMarks: Shape {
 private struct TracingPaper: ViewModifier {
     var ink: Color
     var isSolid: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous), sheet = Color(nsColor: .windowBackgroundColor)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         content
             .clipShape(shape)
             .background {
@@ -289,11 +288,7 @@ private struct TracingPaper: ViewModifier {
                     // Only the shadow outside the card. Under it, it would darken the paper.
                     shape.fill(.black).shadow(color: .black.opacity(0.26), radius: 9, y: 5)
                         .overlay(shape.fill(.black).blendMode(.destinationOut)).compositingGroup()
-                    if isSolid || reduceTransparency { shape.fill(sheet) } else {
-                        Frost(radius: 16)
-                        shape.fill(scheme == .dark ? sheet.opacity(0.25) : .white.opacity(0.25))
-                    }
-                    shape.fill(RadialGradient(colors: [ink.opacity(0.26), ink.opacity(0)], center: .leading, startRadius: 0, endRadius: 170))
+                    Glass(ink: ink, radius: 16, isSolid: isSolid)
                 }
             }
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.30 : 0.85), .white.opacity(scheme == .dark ? 0.10 : 0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
@@ -301,28 +296,3 @@ private struct TracingPaper: ViewModifier {
     }
 }
 
-/// The blur of what lies behind the window, which macOS draws.
-private struct Frost: NSViewRepresentable {
-    var radius: CGFloat
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let v = NSVisualEffectView()
-        (v.material, v.blendingMode, v.state) = (.popover, .behindWindow, .active)
-        let side = radius * 2 + 1
-        let mask = NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
-            Path(roundedRect: r, cornerRadius: radius, style: .continuous).cgPath.fill()
-            return true
-        }
-        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        mask.resizingMode = .stretch
-        v.maskImage = mask
-        return v
-    }
-    func updateNSView(_ v: NSVisualEffectView, context: Context) {}
-}
-
-private extension CGPath {
-    func fill() {
-        guard let c = NSGraphicsContext.current?.cgContext else { return }
-        c.setFillColor(.black); c.addPath(self); c.fillPath()
-    }
-}

@@ -7,7 +7,11 @@ enum Ink {
     static let pencil = NSColor(srgbRed: 0.55, green: 0.85, blue: 0.96, alpha: 1)
     /// Printing inks for the menu and the notification, deeper on light surfaces.
     static let cyan = tone((0, 0.52, 0.75), (0.36, 0.80, 0.97)), magenta = tone((0.80, 0.13, 0.43), (1, 0.48, 0.70)), yellow = tone((0.76, 0.49, 0), (1, 0.80, 0.28))
-    static let red = tone((0.80, 0.23, 0.17), (1, 0.55, 0.50)), green = tone((0.11, 0.54, 0.26), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75))
+    static let red = tone((0.80, 0.23, 0.17), (1, 0.55, 0.50)), green = tone((0.11, 0.54, 0.26), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75)), violet = tone((0.42, 0.31, 0.82), (0.73, 0.64, 1))
+    /// The words of the way out, in the menu and in Settings.
+    static let quit = tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
+    /// Headings of a group, on see-through ground.
+    static let heading = tone((0.20, 0.20, 0.22), (0.80, 0.80, 0.82))
 
     /// Small coloured words need more contrast than icons do.
     static let link = tone((0, 0.35, 0.55), (0.48, 0.86, 1))
