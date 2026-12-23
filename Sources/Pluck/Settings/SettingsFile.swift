@@ -65,7 +65,7 @@ enum SettingsFile {
         for x in Polish.switches { if let v = s[x.key] as? Bool, v != p.polish[keyPath: x.path] { c.changes.append(Change(line: "\(x.name): \(onOff(v))") { p.polish[keyPath: x.path] = v }) } }
         if let v = (s["joiner"] as? String).flatMap(Joiner.init), v != p.joiner { c.changes.append(Change(line: "When adding to the clipboard, start with: \(["newLine": "a new line", "blankLine": "a blank line", "space": "a space"][v.rawValue]!)") { p.joiner = v }) }
         if let v = (s["tables"] as? String).flatMap(TableStyle.init) ?? (s["tables"] == nil ? (s["tabsBetweenColumns"] as? Bool).map { $0 ? .tabs : .text } : nil), v != p.tables { c.changes.append(Change(line: "Copy tables as: \(v.title)") { p.tables = v }) }
-        if let v = (s["sound"] as? String).flatMap(Sound.init) ?? (s["sound"] == nil ? (s["playsSound"] as? Bool).flatMap { $0 == (p.sound != .none) ? nil : $0 ? .pluck : Sound.none } : nil), v != p.sound { c.changes.append(Change(line: "Sound: \(v.title)") { p.sound = v }) }
+        if let v = (s["sound"] as? String).flatMap(Sound.init) ?? (s["sound"] == nil ? (s["playsSound"] as? Bool).flatMap { $0 == (p.sound != .none) ? nil : $0 ? .standard : Sound.none } : nil), v != p.sound { c.changes.append(Change(line: "Sound: \(v.title)") { p.sound = v }) }
         if let v = (s["model"] as? String).flatMap(Model.init), v != p.model { c.changes.append(Change(line: "Text recognition: \(v == .balanced ? "Accurate" : "Fastest")") { p.model = v }) }
         if let raw = s["language"] as? String, Language(stored: raw).stored == raw, Language(stored: raw) != p.language {
             let v = Language(stored: raw)

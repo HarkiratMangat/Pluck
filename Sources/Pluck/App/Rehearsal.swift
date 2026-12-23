@@ -181,10 +181,12 @@ enum Rehearsal {
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
         case "sounds": // sounds folder: Pluck's own sounds as files
-            for (name, notes) in [("Pluck", [(587.33, 0.0)]), ("Two Notes", [(587.33, 0.0), (880, 0.075)])] {
-                let t = CFAbsoluteTimeGetCurrent(), data = Strings.wave(Strings.samples(notes.map { (frequency: $0.0, start: $0.1) }))
-                print("sound \(name) \(data.count) bytes in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, plays \(NSSound(data: data) != nil)")
-                try? data.write(to: URL(fileURLWithPath: words[1] + "/\(name).wav"))
+            print("every sound is in the menu \(Set(Sound.own + Sound.fromMacOS + [.none]) == Set(Sound.allCases))")
+            for sound in Sound.own {
+                let t = CFAbsoluteTimeGetCurrent()
+                guard let data = sound.wave else { print("sound \(sound.title) missing"); continue }
+                print("sound \(sound.title) \(data.count) bytes in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, plays \(NSSound(data: data) != nil)")
+                try? data.write(to: URL(fileURLWithPath: words[1] + "/\(sound.title).wav"))
             }
         case "copied": NotificationCenter.default.post(name: .textDelivered, object: nil)
         case "sound": Preferences.shared.sound = Sound(rawValue: words[1])!

@@ -72,9 +72,9 @@ struct GeneralPane: View {
                 Picker(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
                     Text(Sound.none.title).tag(Sound.none)
                     Divider()
-                    ForEach([Sound.pluck, .twoNotes]) { Text($0.title).tag($0) }
+                    ForEach(Sound.own) { Text($0.title).tag($0) }
                     Divider()
-                    ForEach(Sound.allCases.dropFirst(3)) { Text($0.title).tag($0) }
+                    ForEach(Sound.fromMacOS) { Text($0.title).tag($0) }
                 } label: { Text("Sound") }
             }
             Section {

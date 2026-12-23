@@ -7,7 +7,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Copies tables as CSV, Markdown or tabs for a spreadsheet. Choose in Settings, Text. Empty cells keep their place, wrapped cells stay in one row, and the text around a table stays text.
 - Find and replace in Clean Up: your own list of what should become what, applied to everything you copy.
 - One level of dimming while you select, with a smooth fade in and out. It used to get darker again as you began to drag.
-- New sounds: Pluck, a soft plucked string, is the default. Choose it, Two Notes or one of the Mac's own in Settings, General. They are all about equally loud.
+- New sounds. Drop, a quick rising blip, is the default. Settings, General has seven more of Pluck's own, five of the Mac's, or none. They are all about equally loud, and you hear each one as you choose it.
 - The menu bar icon shows a tick when text is copied.
 - With the pop-up notification off, "Reading" stays away too, and only problems show.
 - The notification changes shape smoothly instead of jumping, and lights up where a click opens history.

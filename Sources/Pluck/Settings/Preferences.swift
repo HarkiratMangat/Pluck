@@ -151,7 +151,7 @@ final class Preferences: ObservableObject {
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
         language = Language(stored: store.string(forKey: "language") ?? "")
         showsResult = store.bool(forKey: "showsResult")
-        sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .pluck : .none)
+        sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .standard : .none)
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")
         historyLimit = store.integer(forKey: "historyLimit")

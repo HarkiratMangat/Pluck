@@ -12,7 +12,7 @@
 
 **The screen while selecting.** One level of dimming, from the shortcut to the release. It comes in over 0.24 s and lifts in 0.2 s, starting fast. The mouse and keyboard are back with the app below before it has begun to lift.
 
-**Sound.** One soft plucked string by default, worked out by the app itself. All the choices are about equally loud.
+**Sound.** Drop by default, a quick rising blip. Eight sounds are worked out by the app itself, five are the Mac's. All the choices are about equally loud.
 
 **Menu.** Six rows. Everyday actions first, occasional ones one level down.
 
