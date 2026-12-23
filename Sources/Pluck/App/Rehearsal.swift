@@ -128,6 +128,12 @@ enum Rehearsal {
                 print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0)")
                 try? await Task.sleep(for: .seconds(1))
             }
+        case "openfiles": (NSApp.delegate as? AppDelegate)?.application(NSApp, open: words.dropFirst().map { URL(fileURLWithPath: $0) })
+        case "empty": if let first = History.shared.entries.first { History.shared.update(first.id, text: "") }
+        case "menukey": print("menu key", Shortcut(key: UInt32(words[1])!, modifiers: .command).menuKey.unicodeScalars.map { String($0.value, radix: 16) }.joined())
+        case "addlink": // a link added to what is on the clipboard
+            let link = URL(string: "https://www.example.com/help")!, entry = Entry(text: link.absoluteString)
+            print("added link says", Copied.added.title, Copied.added.detail(entry.text))
         case "pill": // when the Quit pill takes the keys
             guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
             app.menuNeedsUpdate(menu)
