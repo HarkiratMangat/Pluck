@@ -54,6 +54,7 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Copy something from earlier | menu bar, **Copy Recent** |
 | Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
+| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad** |
 
 <img src="docs/images/clean-up.png" alt="The Clean Up settings, with an example before and after" width="380" align="right">
 

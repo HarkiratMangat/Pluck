@@ -125,6 +125,30 @@ enum ImageFile {
     static func load(_ data: Data) -> CGImage? {
         CGImageSourceCreateWithData(data as CFData, nil).flatMap(load)
     }
+    /// A photo as one page, a scanned document as all of its pages. Each is drawn only when its turn comes.
+    static func pages(on board: NSPasteboard) -> [() -> CGImage?] {
+        if let data = board.data(forType: .pdf), let file = CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init), file.numberOfPages > 0 {
+            return (1...file.numberOfPages).map { n in { file.page(at: n).flatMap(draw) } }
+        }
+        for type in board.types ?? [] where NSImage.imageTypes.contains(type.rawValue) {
+            if let data = board.data(forType: type), let image = load(data) { return [{ image }] }
+        }
+        return []
+    }
+    private static func draw(_ page: CGPDFPage) -> CGImage? {
+        let box = page.getBoxRect(.cropBox), isTurned = page.rotationAngle % 180 != 0
+        let size = isTurned ? CGSize(width: box.height, height: box.width) : box.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        // About 250 dots per inch for a sheet of paper.
+        let scale = 2800 / max(size.width, size.height), width = Int(size.width * scale), height = Int(size.height * scale)
+        guard width > 0, height > 0, let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.setFillColor(.white)
+        c.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        c.scaleBy(x: scale, y: scale)
+        c.concatenate(page.getDrawingTransform(.cropBox, rect: CGRect(origin: .zero, size: size), rotate: 0, preserveAspectRatio: true))
+        c.drawPDFPage(page)
+        return c.makeImage()
+    }
     private static func load(_ source: CGImageSource) -> CGImage? {
         CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 5000,

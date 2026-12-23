@@ -267,11 +267,22 @@ final class CaptureController: NSObject, OverlayDelegate {
         finish(work, rect: last.rect, on: last.display, near: area, intent: Intent(source: .lastArea))
     }
 
-    func read(_ image: CGImage) {
+    func read(_ image: CGImage) { read([{ image }]) }
+
+    func read(_ pages: [() -> CGImage?]) {
         if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         Task {
-            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(source: .image), near: nil, owners: nil) }
+            do {
+                var results: [Result] = []
+                for page in pages {
+                    guard let image = page() else { continue }
+                    results.append(try await Reader.shared.read(image, model: model, language: language, codes: codes))
+                }
+                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil) }
+                // Codes know their place on one page only, so they count when there is one.
+                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page))), intent: Intent(source: .image), near: nil, owners: nil)
+            }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
     }

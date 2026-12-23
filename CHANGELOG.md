@@ -4,6 +4,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- OCR an Image can use your iPhone or iPad: take a photo, scan a document or draw, and the text lands on your clipboard. Every page of a scan is read. It is macOS's own menu, and shows when a device is nearby.
 - The Quit button in the menu no longer lights up as soon as the menu opens. Return could have quit Pluck there by accident.
 - Capture Text stands level with its icon in the menu.
 

@@ -17,6 +17,35 @@ enum MenuIcon {
     }
 }
 
+/// The list macOS keeps of iPhones and iPads nearby, each with Take Photo and Scan Documents.
+@MainActor
+enum PhoneMenu {
+    private static var row: NSMenuItem?
+
+    /// macOS makes its list only for a menu of the main menu bar, at the moment that becomes the main one. Pluck never shows
+    /// its own, so another takes its place for an instant, and the list moves here.
+    static func add(to menu: NSMenu) {
+        if let row, menu.items.contains(row) { return }
+        let main = NSApp.mainMenu, stand = NSMenu(), host = NSMenuItem(), lender = NSMenu(), item = NSMenuItem(title: "From iPhone or iPad", action: nil, keyEquivalent: "")
+        item.identifier = NSMenuItem.importFromDeviceIdentifier
+        lender.addItem(item)
+        host.submenu = lender
+        stand.addItem(NSMenuItem())
+        stand.addItem(host)
+        NSApp.mainMenu = stand
+        defer { NSApp.mainMenu = main }
+        guard let list = item.submenu else { return }
+        list.update()
+        // Without a device nearby there is nothing to offer.
+        guard list.items.contains(where: { $0.action != nil }) else { return }
+        item.submenu = nil
+        let row = NSMenuItem(title: "From iPhone or iPad", action: nil, keyEquivalent: "")
+        row.submenu = list
+        menu.addItem(row)
+        Self.row = row
+    }
+}
+
 /// The last row: which Pluck this is, and the way out.
 final class MenuFooter: NSView {
     private let quit: () -> Void

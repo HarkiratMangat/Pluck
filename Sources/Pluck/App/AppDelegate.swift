@@ -4,9 +4,10 @@ import PluckCore
 import UniformTypeIdentifiers
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, NSServicesMenuRequestor {
     private var lit: (item: NSMenuItem, wasTemplate: Bool)?
     private var status: NSStatusItem?
+    private weak var phones: NSMenu?
     private var mark: MenuMark?
     private var watching: Set<AnyCancellable> = []
     private let preferences = Preferences.shared
@@ -89,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     #endif
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === phones { return PhoneMenu.add(to: menu) }
         guard menu === status?.menu else { return }
         menu.removeAllItems()
         /// The one everyday action is twice as tall.
@@ -152,6 +154,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let read = submenu("OCR an Image", MenuIcon.image("photo", Ink.yellow))
         add("From Clipboard", #selector(readClipboard), to: read)
         add("From File…", #selector(chooseFile), to: read)
+        // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
+        read.delegate = self
+        phones = read
         menu.addItem(.separator())
         add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", Ink.grey))
         add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", Ink.grey))
@@ -212,6 +217,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         readFile(url)
+    }
+
+    /// macOS asks who would take a picture from a phone.
+    @objc func validRequestor(forSendType send: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        send == nil && returnType.map { NSImage.imageTypes.contains($0.rawValue) } == true ? self : nil
+    }
+
+    func readSelection(from board: NSPasteboard) -> Bool {
+        let pages = ImageFile.pages(on: board)
+        guard !pages.isEmpty else {
+            ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
+            return false
+        }
+        CaptureController.shared.read(pages)
+        return true
     }
 
     private func readFile(_ url: URL) {
