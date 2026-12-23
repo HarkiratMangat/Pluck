@@ -236,8 +236,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return send == nil && returnType.map { NSImage.imageTypes.contains($0.rawValue) } == true ? self : nil
     }
 
-    func readSelection(from board: NSPasteboard) -> Bool {
+    /// macOS doesn't promise on which thread the picture arrives.
+    nonisolated func readSelection(from board: NSPasteboard) -> Bool {
         let pages = ImageFile.pages(on: board)
+        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { read(pages) } } }
+        return MainActor.assumeIsolated { read(pages) }
+    }
+
+    private func read(_ pages: [() -> CGImage?]) -> Bool {
         guard !pages.isEmpty else {
             ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
             return false
