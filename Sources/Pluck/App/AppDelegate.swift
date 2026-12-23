@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             #endif
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm() }
-        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) is installed", "Your settings and history are as you left them."), near: nil) }
+        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", symbol: "checkmark", Ink.green), near: nil) }
         EmojiTable.folder = History.folder
         EmojiTable.maker = Bundle.main.executableURL
         // Once per version of macOS, and out of the way of starting up.
@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         /// The one everyday action is twice as tall.
         func enlarge(_ item: NSMenuItem, _ symbol: String) {
             item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)])
-            item.image = MenuIcon.image(symbol, MenuIcon.cyan, isBig: true)
+            item.image = MenuIcon.image(symbol, Ink.cyan, isBig: true)
         }
         func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", icon: NSImage? = nil, to target: NSMenu? = nil) {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
@@ -124,19 +124,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 if canSwap { unsaved.keyEquivalentModifierMask = first.keyEquivalentModifierMask.union(.option) }
                 unsaved.isAlternate = canSwap
                 unsaved.target = self
-                if canSwap { enlarge(unsaved, "eye.slash") } else { unsaved.image = MenuIcon.image("eye.slash", MenuIcon.cyan) }
+                if canSwap { enlarge(unsaved, "eye.slash") } else { unsaved.image = MenuIcon.image("eye.slash", Ink.cyan) }
                 menu.addItem(unsaved)
             }
             menu.addItem(.separator())
             // Without a last area the row is off, and so is its colour.
-            add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: MenuIcon.image("arrow.counterclockwise", preferences.lastArea == nil ? nil : MenuIcon.cyan))
+            add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: MenuIcon.image("arrow.counterclockwise", preferences.lastArea == nil ? nil : Ink.cyan))
         } else {
             add("Allow Screen Recording…", #selector(allow))
             enlarge(menu.items.last!, "text.viewfinder")
             menu.addItem(.separator())
         }
         if preferences.historyLimit > 0 {
-            let recent = submenu("Copy Recent", MenuIcon.image("clock", MenuIcon.magenta))
+            let recent = submenu("Copy Recent", MenuIcon.image("clock", Ink.magenta))
             for entry in History.shared.entries.prefix(8) {
                 let preview = entry.preview
                 add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
@@ -146,13 +146,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if !recent.items.isEmpty { recent.addItem(.separator()) }
             add("Show History", #selector(showHistory), .history, to: recent)
         }
-        let read = submenu("OCR an Image", MenuIcon.image("photo", MenuIcon.yellow))
+        let read = submenu("OCR an Image", MenuIcon.image("photo", Ink.yellow))
         add("From Clipboard", #selector(readClipboard), to: read)
         add("From File…", #selector(chooseFile), to: read)
         menu.addItem(.separator())
-        add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", MenuIcon.grey))
-        add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", MenuIcon.grey))
-        add("Settings…", #selector(showSettings), key: ",", icon: MenuIcon.image("gearshape", MenuIcon.grey))
+        add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", Ink.grey))
+        add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", Ink.grey))
+        add("Settings…", #selector(showSettings), key: ",", icon: MenuIcon.image("gearshape", Ink.grey))
         menu.addItem(.separator())
         // The shortcut belongs to a hidden row: one with a view of its own does not answer to it.
         add("Quit Pluck", #selector(quit), key: "q")
@@ -212,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func readFile(_ url: URL) {
         guard let image = ImageFile.load(url) else {
-            return ResultCard.shared.show(.failure("“\(url.lastPathComponent)” could not be opened", "Choose a PNG, JPEG, HEIC or other image file."), near: nil)
+            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image", symbol: "exclamationmark"), near: nil)
         }
         CaptureController.shared.read(image)
     }

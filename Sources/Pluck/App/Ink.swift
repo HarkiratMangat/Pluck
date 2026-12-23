@@ -5,6 +5,20 @@ import SwiftUI
 /// cameras could not see. The blue appears only where Pluck touches the screen or its own mark, never on ordinary controls.
 enum Ink {
     static let pencil = NSColor(srgbRed: 0.55, green: 0.85, blue: 0.96, alpha: 1)
+    /// Printing inks for the menu and the notification, deeper on light surfaces.
+    static let cyan = tone((0, 0.52, 0.75), (0.36, 0.80, 0.97)), magenta = tone((0.80, 0.13, 0.43), (1, 0.48, 0.70)), yellow = tone((0.76, 0.49, 0), (1, 0.80, 0.28))
+    static let red = tone((0.80, 0.23, 0.17), (1, 0.55, 0.50)), green = tone((0.11, 0.54, 0.26), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75))
+
+    /// Small coloured words need more contrast than icons do.
+    static let link = tone((0, 0.35, 0.55), (0.48, 0.86, 1))
+
+    static func tone(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat)) -> NSColor {
+        NSColor(name: nil) { look in
+            let c = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1)
+        }
+    }
+
     static let casing = NSColor(srgbRed: 0.02, green: 0.10, blue: 0.16, alpha: 0.55)
 
     /// Four corner marks that point outwards and stop short of the area they trim, as on a printed sheet.

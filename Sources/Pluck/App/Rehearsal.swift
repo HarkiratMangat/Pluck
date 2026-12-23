@@ -191,9 +191,10 @@ enum Rehearsal {
             default:
                 let state = ResultCard.State()
                 state.isShown = true
-                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first, then try again.")
-                    : words[1] == "nothing" ? .nothing : .text(Entry(text: words[1] == "link" ? "https://example.com/help" : "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), added: false, isKept: words[1] != "unsaved")
-                view = NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
+                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first", symbol: "photo")
+                    : words[1] == "nothing" ? .nothing : words[1] == "link" ? .copied(Entry(text: "https://example.com/help"), .link(URL(string: "https://example.com/help")!), isKept: true)
+                    : .copied(Entry(text: "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), .text, isKept: words[1] != "unsaved", isPrivate: words[1] == "unsaved")
+                view = NSHostingView(rootView: CardView(state: state, isSolid: true, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
             }
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -210,6 +211,36 @@ enum Rehearsal {
                 view.cacheDisplay(in: view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
+        case "underneath": // underneath light|dark [over] [against]: every notification over a made-up desktop, below the wallpaper where only a window capture sees it. macOS draws the blur only with `over`, in sight. `against` puts dark cards on a light desk and light ones on a dark desk.
+            let isDark = words[1] == "dark", look = NSAppearance(named: isDark ? .darkAqua : .aqua), low = words.contains("over") ? NSWindow.Level.floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 20)
+            let origin = NSScreen.main!.frame.origin, stage = NSRect(x: origin.x, y: origin.y, width: 1200, height: 560)
+            let desk = NSWindow(contentRect: stage, styleMask: .borderless, backing: .buffered, defer: false)
+            desk.contentView = NSHostingView(rootView: MadeUpDesk(isOpposite: words.contains("against")))
+            var windows = [desk], x: CGFloat = 0, y = stage.maxY - 150
+            let link = URL(string: "https://www.example.com/help?id=42")!, mail = URL(string: "mailto:ferry@example.com")!, prosaic = Entry(text: "One line\nand another\nand a third")
+            let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
+                .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbour"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
+                .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
+                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", symbol: "checkmark", Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red)]
+            for message in messages {
+                let state = ResultCard.State(); state.isShown = true; state.message = message
+                let panel = NSPanel(contentRect: NSRect(x: stage.minX + x, y: y, width: CardView.room.width, height: CardView.room.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                panel.contentView = NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in }))
+                (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
+                windows.append(panel)
+                x += 285; if x > 900 { x = 0; y -= 120 }
+            }
+            for (i, w) in windows.enumerated() {
+                w.isReleasedWhenClosed = false; w.appearance = look; w.ignoresMouseEvents = true; w.collectionBehavior = [.stationary, .ignoresCycle]
+                w.level = NSWindow.Level(rawValue: low.rawValue + (i == 0 ? 0 : 1)); w.orderFrontRegardless()
+            }
+            print("underneath", windows.map { String($0.windowNumber) }.joined(separator: ",")); fflush(stdout)
+            try? await Task.sleep(for: .seconds(words.contains("over") ? 1.7 : 9))
+            if words.contains("over") {  // The other appearance, without showing it all twice.
+                windows.forEach { $0.appearance = NSAppearance(named: isDark ? .aqua : .darkAqua) }
+                try? await Task.sleep(for: .seconds(1.7))
+            }
+            windows.forEach { $0.orderOut(nil) }
         case "sounds": // sounds folder: Pluck's own sounds as files
             print("every sound is in the menu \(Set(Sound.own + Sound.fromMacOS + [.none]) == Set(Sound.allCases))")
             for sound in Sound.own {
@@ -223,7 +254,7 @@ enum Rehearsal {
         case "stay": Preferences.shared.stay = Stay(rawValue: words[1])!
         case "stayis":
             let p = Preferences.shared.stay, link = Entry(text: "https://example.com"), short = Entry(text: "Hello there")
-            print("stay is \(p.rawValue):", [.text(short, added: false, isKept: true), .text(link, added: false, isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))
+            print("stay is \(p.rawValue):", [.copied(short, .text, isKept: true), .copied(link, .link(link.link!), isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))
         case "soundis": print("sound is \(Preferences.shared.sound.rawValue)")
         case "marks": // marks file: the icon's answer, frame by frame, enlarged
             let n = 24, side: CGFloat = 72
@@ -287,7 +318,7 @@ enum Rehearsal {
         case "welcome": Windows.shared.showWelcome()
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)
-            if words[1] == "text" { ResultCard.shared.show(.text(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), added: false, isKept: true), near: area) }
+            if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
         case "copy": Clipboard.copy(step.dropFirst(5).description)
@@ -353,6 +384,25 @@ enum Rehearsal {
         case "windows": for w in NSApp.windows where w.isVisible { print("window \(w.windowNumber) \(type(of: w)) \(w.title) \(w.frame)") }
         case "quit": NSApp.terminate(nil)
         default: print("unknown step \(step)")
+        }
+    }
+}
+#endif
+
+#if DEBUG
+/// Something for the notification to lie on.
+private struct MadeUpDesk: View {
+    var isOpposite = false
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let isDark = (scheme == .dark) != isOpposite
+        let colours: [Color] = isDark ? [Color(red: 0.62, green: 0.25, blue: 0.40), Color(red: 0.16, green: 0.12, blue: 0.30), Color(red: 0.10, green: 0.48, blue: 0.62)]
+            : [Color(red: 1, green: 0.72, blue: 0.80), Color(red: 0.90, green: 0.88, blue: 0.97), Color(red: 0.55, green: 0.86, blue: 0.95)]
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: colours, startPoint: .topLeading, endPoint: .bottomTrailing)
+            Text(String(repeating: "The ferry leaves at nine, so be at the pier by half past eight. Bring a coat, because the wind picks up once you pass the lighthouse. ", count: 9))
+                .font(.system(size: 16, design: .serif)).lineSpacing(6).foregroundStyle(isDark ? Color(white: 0.85) : Color(white: 0.12)).padding(24).frame(width: 540, height: 520, alignment: .topLeading)
+                .background(isDark ? Color(white: 0.11) : .white).padding(20)
         }
     }
 }

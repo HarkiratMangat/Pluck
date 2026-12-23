@@ -7,6 +7,8 @@ struct Intent: Equatable {
     var joinsLines = false
     var addsToClipboard = false
     var isUnsaved = false
+    var source = Source.screen
+    enum Source { case screen, lastArea, image }
 }
 
 @MainActor
@@ -262,14 +264,14 @@ final class CaptureController: NSObject, OverlayDelegate {
             }
         }
         let area = CGRect(x: screen.frame.minX + last.rect.minX, y: screen.frame.maxY - last.rect.maxY, width: last.rect.width, height: last.rect.height)
-        finish(work, rect: last.rect, on: last.display, near: area, intent: Intent())
+        finish(work, rect: last.rect, on: last.display, near: area, intent: Intent(source: .lastArea))
     }
 
     func read(_ image: CGImage) {
         if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         Task {
-            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(), near: nil, owners: nil) }
+            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(source: .image), near: nil, owners: nil) }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
     }
@@ -278,7 +280,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         let board = Place.clipboard
         if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
         for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
-        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first, then try again."), near: nil)
+        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), near: nil)
     }
 
     static var clipboardHasImage: Bool {
@@ -316,7 +318,7 @@ enum Delivery {
         let text = result.text(options)
         Trace.mark("laid out")
         if let script = result.page.unreadable, result.codes.isEmpty {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", "Nothing was copied. Settings lists the languages Pluck reads."), near: area)
+            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", "Settings lists the languages Pluck reads"), near: area)
             return false
         }
         guard !text.isEmpty else {
@@ -349,7 +351,13 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
-        if preferences.showsResult { ResultCard.shared.show(.text(entry, added: added, isKept: isKept), near: area) } else { ResultCard.shared.hide() }
+        let what: Copied = if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
+            else if added { .added }
+            else if result.isOnlyCode { .code }
+            else if result.page.holdsTable(options) { .table(options.tables) }
+            else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
+        // With history off nothing is ever saved, and nobody needs to hear so each time.
+        if preferences.showsResult { ResultCard.shared.show(.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0), near: area) } else { ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])

@@ -2,16 +2,6 @@ import AppKit
 
 /// The icons of the menu, all centred in one column so that every title starts at the same place.
 enum MenuIcon {
-    private static func ink(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat)) -> NSColor {
-        NSColor(name: nil) { look in
-            let c = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1)
-        }
-    }
-    /// Printing inks, a little deeper on light menus.
-    static let cyan = ink((0, 0.58, 0.82), (0.36, 0.80, 0.97)), magenta = ink((0.86, 0.16, 0.48), (1, 0.46, 0.68)), yellow = ink((0.87, 0.58, 0), (1, 0.80, 0.28))
-    static let grey = ink((0.42, 0.42, 0.45), (0.69, 0.69, 0.71))
-
     /// Without a colour the menu tints it like its own text.
     static func image(_ symbol: String, _ color: NSColor? = nil, isBig: Bool = false) -> NSImage? {
         let configuration = NSImage.SymbolConfiguration(pointSize: isBig ? 18 : 13.5, weight: .medium)
@@ -47,9 +37,7 @@ final class MenuFooter: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func pillText(_ isLit: Bool) -> NSAttributedString {
-        let red = NSColor(name: nil) { look in
-            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 1, green: 0.62, blue: 0.59, alpha: 1) : NSColor(srgbRed: 0.68, green: 0.13, blue: 0.10, alpha: 1)
-        }
+        let red = Ink.tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
         let text = NSMutableAttributedString(string: "Quit", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: red])
         text.append(NSAttributedString(string: "  ⌘Q", attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: red.withAlphaComponent(isLit ? 0.95 : 0.72)]))
         return text

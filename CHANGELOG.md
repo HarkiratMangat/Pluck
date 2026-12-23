@@ -12,7 +12,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - The menu bar icon shows a tick when text is copied.
 - Choose how long the pop-up notification stays: Quick, Normal, Relaxed or Long. It shows itself as you choose.
 - With the pop-up notification off, "Reading" stays away too, and only problems show.
-- The notification changes shape smoothly instead of jumping, and lights up where a click opens history.
+- A new notification. It says what happened, such as "Text copied, 3 lines", and no longer shows the text to people looking on. Each kind has its own icon and colour, on a card that lets the colours behind it through. A link names its site next to the Open button. It changes shape smoothly instead of jumping.
 - History has a Delete button, and says "Just now" instead of counting seconds. Settings opens where you left it.
 - Both new features are part of exported settings. Importing shows every rule before anything changes.
 - What history skips is judged by the text on the screen too, so clean-up can't hide a password or a blocked phrase.

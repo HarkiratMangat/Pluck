@@ -66,7 +66,7 @@ final class History: ObservableObject {
         storage = .ready
         trim()
         if isNew { save() }
-        if lost { ResultCard.shared.show(.note("Your old history can’t be opened", "This Mac no longer has its key. New captures are saved as usual."), near: nil) }
+        if lost { ResultCard.shared.show(.note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red), near: nil) }
     }
 
     nonisolated private static func read(_ folder: URL, _ key: SymmetricKey) -> (entries: [Entry], lost: Bool) {

@@ -59,7 +59,7 @@ private struct StaySlider: View {
     private func choose(_ new: Stay) {
         guard new != stay else { return }
         stay = new
-        ResultCard.shared.show(.note("Stays about this long", "Longer when there is more to read."), near: nil)
+        ResultCard.shared.show(.note("Stays about this long", "Longer for links and problems", symbol: "clock", Ink.cyan), near: nil)
     }
 }
 
@@ -99,7 +99,7 @@ struct GeneralPane: View {
             }
             Section("After copying") {
                 Toggle(isOn: $preferences.showsResult) {
-                    Labelled("Show a pop-up notification", "The copied text, briefly, at the top of the screen. When off, only problems show.")
+                    Labelled("Show a pop-up notification", "What was copied, briefly, at the top of the screen. When off, only problems show.")
                 }
                 LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
                 // Heard as it is chosen.

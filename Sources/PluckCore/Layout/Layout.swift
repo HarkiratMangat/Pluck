@@ -97,6 +97,11 @@ public struct Page {
         ([drawn] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
     }
 
+    /// Whether `text` writes any of this down as a table.
+    public func holdsTable(_ options: TextOptions) -> Bool {
+        options.tables != .text && blocks.contains { !($0.count > 1 && Self.monospacedAdvance($0) != nil) && Table(in: $0) != nil }
+    }
+
     private static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
         let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
         func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
