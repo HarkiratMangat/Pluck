@@ -113,7 +113,6 @@ final class CaptureController: NSObject, OverlayDelegate {
         NSCursor.arrow.set()
     }
 
-    /// `kept` loses only its catcher; its ink stays to show what was read.
     private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
         for panel in panels {
@@ -238,7 +237,10 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     private func fail(_ error: Error, near area: CGRect?) {
         if error is CancellationError { return }
-        guard ScreenGrabber.isAllowed, (error as? SCStreamError)?.code != .userDeclined else { return needsPermission() }
+        guard ScreenGrabber.isAllowed, (error as? SCStreamError)?.code != .userDeclined else {
+            ResultCard.shared.hide()
+            return needsPermission()
+        }
         ResultCard.shared.show(.failure("The text could not be read", error.localizedDescription), near: area)
     }
 
@@ -267,11 +269,22 @@ final class CaptureController: NSObject, OverlayDelegate {
         finish(work, rect: last.rect, on: last.display, near: area, intent: Intent(source: .lastArea))
     }
 
-    func read(_ image: CGImage) {
+    func read(_ image: CGImage) { read([{ image }]) }
+
+    func read(_ pages: [() -> CGImage?]) {
         if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
         Task {
-            do { _ = Delivery.deliver(try await Reader.shared.read(image, model: model, language: language, codes: codes), intent: Intent(source: .image), near: nil, owners: nil) }
+            do {
+                var results: [Result] = []
+                for page in pages {
+                    guard let image = page() else { continue }
+                    results.append(try await Reader.shared.read(image, model: model, language: language, codes: codes))
+                }
+                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
+                // Codes know their place on one page only, so they count when there is one.
+                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page))), intent: Intent(source: .image), near: nil, owners: nil)
+            }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
     }
@@ -351,8 +364,8 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
-        let what: Copied = if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
-            else if added { .added }
+        let what: Copied = if added { .added }
+            else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }

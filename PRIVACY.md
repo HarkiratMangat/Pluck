@@ -9,6 +9,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 | | |
 |---|---|
 | Pictures of the screen | in memory while the text is read, then gone. Never written to disk |
+| Photos and scans from your iPhone or iPad | macOS brings them over. Pluck reads them in memory and never writes them to disk |
 | Copied text | on your clipboard |
 | History | the last 50 captures, encrypted with a key in your keychain. You choose how many, for how long, or none |
 | Emoji table | small pictures of your Mac's own emoji, to compare with. Nothing of yours is in it |

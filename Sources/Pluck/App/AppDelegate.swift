@@ -4,15 +4,17 @@ import PluckCore
 import UniformTypeIdentifiers
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, NSServicesMenuRequestor {
     private var lit: (item: NSMenuItem, wasTemplate: Bool)?
     private var status: NSStatusItem?
+    private weak var phones: NSMenu?
     private var mark: MenuMark?
     private var watching: Set<AnyCancellable> = []
     private let preferences = Preferences.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.mainMenu()
+        Focus.start()
         HotKeys.shared.perform = { action in MainActor.assumeIsolated { self.perform(action) } }
         preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
@@ -44,7 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let url = urls.first(where: \.isFileURL) { readFile(url) }
+        let files = urls.filter(\.isFileURL)
+        guard files.count > 1 else { return files.first.map(readFile) ?? () }
+        CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
     func applicationWillTerminate(_ notification: Notification) { History.shared.flush() }
@@ -89,11 +93,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     #endif
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === phones { return PhoneMenu.add(to: menu) }
         guard menu === status?.menu else { return }
         menu.removeAllItems()
         /// The one everyday action is twice as tall.
         func enlarge(_ item: NSMenuItem, _ symbol: String) {
-            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)])
+            // The line of text is what makes the row tall. A tall icon would leave the title at its foot.
+            let line = NSMutableParagraphStyle()
+            line.minimumLineHeight = 34
+            item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .paragraphStyle: line, .baselineOffset: 7.25])
             item.image = MenuIcon.image(symbol, Ink.cyan, isBig: true)
         }
         func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", icon: NSImage? = nil, to target: NSMenu? = nil) {
@@ -137,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         if preferences.historyLimit > 0 {
             let recent = submenu("Copy Recent", MenuIcon.image("clock", Ink.magenta))
-            for entry in History.shared.entries.prefix(8) {
+            for entry in History.shared.entries.filter({ !$0.preview.isEmpty }).prefix(8) {
                 let preview = entry.preview
                 add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
                 recent.items.last?.representedObject = entry.text
@@ -149,6 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let read = submenu("OCR an Image", MenuIcon.image("photo", Ink.yellow))
         add("From Clipboard", #selector(readClipboard), to: read)
         add("From File…", #selector(chooseFile), to: read)
+        // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
+        read.delegate = self
+        phones = read
         menu.addItem(.separator())
         add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", Ink.grey))
         add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", Ink.grey))
@@ -164,9 +175,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(footer)
     }
 
-    /// Up to macOS 15 the chosen row turns the accent colour, where only a white icon shows.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        if #available(macOS 26, *) { return }
+        (menu.items.last?.view as? MenuFooter)?.isChosen = item?.view is MenuFooter
+        // The chosen row turns the accent colour, where only a white icon shows. While a submenu is used, the row above stays chosen.
+        guard menu === status?.menu else { return }
         lit?.item.image?.isTemplate = lit?.wasTemplate ?? false
         lit = item.flatMap { i in i.image.map { (i, $0.isTemplate) } }
         item?.image?.isTemplate = true
@@ -186,7 +198,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
     @objc private func readClipboard() { CaptureController.shared.readClipboardImage() }
-    @objc private func copyEntry(_ item: NSMenuItem) { if let text = item.representedObject as? String { Clipboard.copy(text) } }
+    @objc private func copyEntry(_ item: NSMenuItem) { 
+        guard let text = item.representedObject as? String else { return }
+        Clipboard.copy(text)
+        mark?.copied()
+    }
     @objc private func showHistory() { Windows.shared.showHistory() }
     @objc private func showSettings() { Windows.shared.showSettings() }
     @objc private func showAbout() { Windows.shared.showSettings(.about) }
@@ -205,9 +221,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         panel.allowedContentTypes = [.image]
         panel.message = "Choose an image to read the text from."
         panel.prompt = "Read"
+        Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
+        defer { Focus.giveBack() }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         readFile(url)
+    }
+
+    /// macOS asks who would take a picture from a phone.
+    @objc func validRequestor(forSendType send: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        // Not from the menu of a text field in Pluck's own windows: the text goes to the clipboard, not into the field.
+        if let click = NSApp.currentEvent, click.window?.styleMask.contains(.titled) == true,
+           click.type == .rightMouseDown || click.type == .leftMouseDown && click.modifierFlags.contains(.control) { return nil }
+        return send == nil && returnType.map { NSImage.imageTypes.contains($0.rawValue) } == true ? self : nil
+    }
+
+    /// macOS doesn't promise on which thread the picture arrives.
+    nonisolated func readSelection(from board: NSPasteboard) -> Bool {
+        let pages = ImageFile.pages(on: board)
+        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { read(pages) } } }
+        return MainActor.assumeIsolated { read(pages) }
+    }
+
+    private func read(_ pages: [() -> CGImage?]) -> Bool {
+        guard !pages.isEmpty else {
+            ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
+            return false
+        }
+        CaptureController.shared.read(pages)
+        return true
     }
 
     private func readFile(_ url: URL) {

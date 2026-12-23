@@ -49,7 +49,7 @@ struct WelcomeView: View {
 
     private var detail: String {
         if isDone { return "Paste it anywhere. Pluck waits in the menu bar until you need it again." }
-        if permission.isGranted { return "Press the shortcut, drag across the text and let go. It works on anything you can see: images, videos, menus, error messages." }
+        if permission.isGranted { return (shortcut == nil ? "Press Capture Text" : "Press the shortcut") + ", drag across the text and let go. It works on anything you can see: images, videos, menus, error messages." }
         if permission.needsRestart { return "Screen recording is allowed now. Pluck has to restart before macOS lets it through." }
         return "macOS asks this of every app that reads the screen. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
     }

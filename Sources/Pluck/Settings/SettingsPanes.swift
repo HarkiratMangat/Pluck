@@ -99,7 +99,7 @@ struct GeneralPane: View {
             }
             Section("After copying") {
                 Toggle(isOn: $preferences.showsResult) {
-                    Labelled("Show a pop-up notification", "What was copied, briefly, at the top of the screen. When off, only problems show.")
+                    Labelled("Show a pop-up notification", "What was copied, briefly, at the top of the screen. Problems always show.")
                 }
                 LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
                 // Heard as it is chosen.
@@ -236,6 +236,7 @@ struct HistoryPane: View {
     @ObservedObject private var exclusions = Exclusions.shared
     @State private var isClearing = false
     @State private var isStartingOver = false
+    private var kept: String { history.storage == .paused ? "not saved yet" : "saved" }
 
     var body: some View {
         Pane {
@@ -267,7 +268,7 @@ struct HistoryPane: View {
                 LabeledContent {
                     Button("Clear…") { isClearing = true }.disabled(history.entries.isEmpty)
                 } label: {
-                    Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture saved" : "\(history.entries.count) captures saved", "Encrypted, and only on this Mac.")
+                    Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture \(kept)" : "\(history.entries.count) captures \(kept)", history.storage == .paused ? "Gone when Pluck quits, unless the key opens first." : "Encrypted, and only on this Mac.")
                 }
             }
             Section {
@@ -449,7 +450,8 @@ struct ShortcutField: View {
         }
         .onDisappear { stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
-        .onReceive(NotificationCenter.default.publisher(for: .shortcutFieldStarted)) { _ in stop() }
+        // Its own call may arrive only after it has begun to listen.
+        .onReceive(NotificationCenter.default.publisher(for: .shortcutFieldStarted)) { if $0.object as? String != action.rawValue { stop() } }
     }
 
     private var label: String {
@@ -461,7 +463,7 @@ struct ShortcutField: View {
 
     private func start() {
         // Only one field listens at a time; the others hear this and stop.
-        NotificationCenter.default.post(name: .shortcutFieldStarted, object: nil)
+        NotificationCenter.default.post(name: .shortcutFieldStarted, object: action.rawValue)
         HotKeys.shared.suspend()
         isRecording = true
         refused = false

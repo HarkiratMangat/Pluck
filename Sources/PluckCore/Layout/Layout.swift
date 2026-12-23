@@ -37,6 +37,15 @@ public struct Page {
     }
     private var drawn: String?
 
+    /// The pages of one document, one after the other.
+    public init(joining pages: [Page]) {
+        lines = pages.flatMap(\.lines)
+        blocks = pages.flatMap(\.blocks)
+        let drawings = pages.compactMap(\.drawn)
+        drawn = drawings.isEmpty ? nil : drawings.joined(separator: "\n")
+        unreadable = pages.allSatisfy { $0.unreadable != nil } ? pages.first?.unreadable : nil
+    }
+
     public var isEmpty: Bool { lines.isEmpty }
 
     // MARK: Reading order

@@ -109,6 +109,40 @@ enum Rehearsal {
                 if case .failed(let why) = Updater.shared.state { return print("refused: \(why)") }
             }
         case "language": Preferences.shared.language = Language(stored: words[1])
+        case "phone": // phone file: what happens when a phone sends this picture or scan
+            let board = NSPasteboard.withUniqueName(), url = URL(fileURLWithPath: words[1])
+            board.declareTypes([url.pathExtension == "pdf" ? .pdf : .init("public.\(url.pathExtension)")], owner: nil)
+            if let data = try? Data(contentsOf: url) { board.setData(data, forType: board.types![0]) }
+            print("phone taken \((NSApp.delegate as? AppDelegate)?.readSelection(from: board) ?? false)")
+            board.releaseGlobally()
+        case "phonemenu": // what OCR an Image offers when it opens, how long that takes, and what it leaves in memory
+            guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
+            func size() -> Int { var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint / 1_048_576) }
+            for turn in 1...3 {
+                var t = CFAbsoluteTimeGetCurrent(); let before = size()
+                menu.delegate?.menuNeedsUpdate?(menu)
+                let first = (CFAbsoluteTimeGetCurrent() - t) * 1000
+                guard let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu else { return print("no submenu") }
+                t = CFAbsoluteTimeGetCurrent()
+                read.delegate?.menuNeedsUpdate?(read); read.delegate?.menuNeedsUpdate?(read)
+                print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0)")
+                try? await Task.sleep(for: .seconds(1))
+            }
+        case "openfiles": (NSApp.delegate as? AppDelegate)?.application(NSApp, open: words.dropFirst().map { URL(fileURLWithPath: $0) })
+        case "empty": if let first = History.shared.entries.first { History.shared.update(first.id, text: "") }
+        case "menukey": print("menu key", Shortcut(key: UInt32(words[1])!, modifiers: .command).menuKey.unicodeScalars.map { String($0.value, radix: 16) }.joined())
+        case "addlink": // a link added to what is on the clipboard
+            let link = URL(string: "https://www.example.com/help")!, entry = Entry(text: link.absoluteString)
+            print("added link says", Copied.added.title, Copied.added.detail(entry.text))
+        case "pill": // when the Quit pill takes the keys
+            guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
+            app.menuNeedsUpdate(menu)
+            guard let last = menu.items.last, let pill = last.view as? MenuFooter else { return print("no pill") }
+            var said = ["opened \(pill.acceptsFirstResponder)"]
+            for (name, item) in [("chosen", last), ("left", menu.items.first), ("chosen again", last), ("closed", nil)] { app.menu(menu, willHighlight: item); said.append("\(name) \(pill.acceptsFirstResponder)") }
+            print("pill takes keys:", said.joined(separator: ", "))
+        case "requestor":
+            print("requestor for tiff \(NSApp.validRequestor(forSendType: nil, returnType: .tiff).map { "\(type(of: $0))" } ?? "none"), pdf \(NSApp.validRequestor(forSendType: nil, returnType: .pdf).map { "\(type(of: $0))" } ?? "none")")
         case "menuitems":
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             menu.delegate?.menuNeedsUpdate?(menu)
@@ -117,7 +151,7 @@ enum Rehearsal {
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             menu.delegate?.menuNeedsUpdate?(menu)
             let rows = menu.items.filter { !$0.isHidden && !$0.isAlternate }, width: CGFloat = 256
-            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6) }
+            func height(_ i: NSMenuItem) -> CGFloat { i.isSeparatorItem ? 11 : i.view?.frame.height ?? max(24, (i.image?.size.height ?? 0) + 6, (i.attributedTitle?.size().height ?? 0) + 6) }
             let total = rows.map(height).reduce(12, +), sheet = NSView(frame: NSRect(x: 0, y: 0, width: width, height: total))
             let map = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * 2), pixelsHigh: Int(total * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
             map.size = sheet.frame.size
@@ -143,6 +177,40 @@ enum Rehearsal {
                 NSGraphicsContext.restoreGraphicsState()
             }
             try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
+        case "menuprobe": // menuprobe seconds [up|down|right|return ...]: opens the menu in sight, presses the keys after a second, inside this app only, and says what is chosen
+            guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
+            var keys = Array(words.dropFirst(2)), ticks = 0
+            let end = Int(Double(words[1])! / 0.08)
+            func later(_ seconds: Double, repeats: Bool, _ work: @escaping @MainActor () -> Void) -> Timer {
+                let t = Timer(timeInterval: seconds, repeats: repeats) { _ in MainActor.assumeIsolated(work) }
+                RunLoop.main.add(t, forMode: .common)
+                return t
+            }
+            _ = later(0.01, repeats: false) { app.openMenu() }
+            let watch = later(0.08, repeats: true) {
+                ticks += 1
+                let footer = menu.items.last?.view as? MenuFooter, window = footer?.window
+                if ticks <= end { print("menu \(ticks): window \(window?.windowNumber ?? 0), chosen \(menu.highlightedItem?.title ?? "nothing"), pill lit \(footer?.isLit ?? false), listening \(window?.firstResponder === footer)"); fflush(stdout) }
+                if ticks == 22 {
+                    let mine = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).filter { $0[kCGWindowOwnerPID as String] as? Int32 == getpid() && ($0[kCGWindowLayer as String] as? Int ?? 0) > 100 }
+                    print("menus \(mine.compactMap { ($0[kCGWindowNumber as String] as? Int).map(String.init) }.joined(separator: ","))"); fflush(stdout)
+                }
+                if ticks == end, let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu {
+                    func tree(_ m: NSMenu, _ depth: Int) { for i in m.items { print("tree \(String(repeating: "  ", count: depth))\(i.isSeparatorItem ? "---" : i.title)\(i.isEnabled ? "" : " (off)")\(i.image == nil ? "" : " (icon)")"); i.submenu.map { tree($0, depth + 1) } } }
+                    tree(read, 0); print("tree window \(NSApp.windows.filter { $0.isVisible }.map(\.windowNumber))"); fflush(stdout)
+                }
+                if ticks >= end { return app.closeMenu() }
+                if ticks > 12, !keys.isEmpty {
+                    let key = keys.removeFirst(), (code, text): (UInt16, String) = ["up": (126, "\u{F700}"), "down": (125, "\u{F701}"), "right": (124, "\u{F703}"), "return": (36, "\r")][key]!
+                    print("press \(key)"); fflush(stdout)
+                    for type in [NSEvent.EventType.keyDown, .keyUp] {
+                        if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window?.windowNumber ?? 0, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) { NSApp.postEvent(e, atStart: false) }
+                    }
+                }
+            }
+            try? await Task.sleep(for: .seconds(Double(words[1])! + 0.6))
+            watch.invalidate()
+            print("probe over")
         case "menu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openMenu() } }  // Not on the main queue, which a menu would hold up.
         case "submenu": Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { (NSApp.delegate as? AppDelegate)?.openSubmenu(words[1...].joined(separator: " ")) } }
         case "endmenu": (NSApp.delegate as? AppDelegate)?.closeMenu()

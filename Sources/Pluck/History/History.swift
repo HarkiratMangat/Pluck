@@ -153,6 +153,7 @@ struct HistoryView: View {
     @ObservedObject private var preferences = Preferences.shared
     @ObservedObject var selection: HistorySelection
     @State private var search = ""
+    @State private var justCopied = false
 
     private var found: [Entry] {
         search.isEmpty ? history.entries : history.entries.filter { $0.text.localizedCaseInsensitiveContains(search) }
@@ -186,12 +187,35 @@ struct HistoryView: View {
             .overlay { empty }
         } detail: {
             if let current {
-                EntryEditor(entry: current, delete: { delete([current.id]) }).id(current.id)
+                EntryEditor(entry: current).id(current.id)
             } else {
                 Text(selection.ids.count > 1 ? "\(selection.ids.count) captures selected" : "Select a capture to read or correct it.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+        // Always there, or the window would change shape whenever nothing is selected.
+        .toolbar {
+            ToolbarItem {
+                Button("Delete", systemImage: "trash") { delete(selection.ids) }.help("Delete").disabled(selection.ids.isEmpty)
+            }
+            if let link = current?.link {
+                ToolbarItem { Button("Open Link", systemImage: "safari") { NSWorkspace.shared.open(link) }.help("Open this link") }
+            }
+            ToolbarItem {
+                Button(justCopied ? "Copied" : "Copy", systemImage: justCopied ? "checkmark" : "doc.on.doc") {
+                    copy(selection.ids)
+                    justCopied = true
+                }
+                .help("Copy all of the text").keyboardShortcut("c", modifiers: [.command, .shift]).disabled(selection.ids.isEmpty)
+            }
+        }
+        .onChange(of: selection.ids) { justCopied = false }
+        .onChange(of: current?.text) { justCopied = false }
+        .task(id: justCopied) {
+            guard justCopied else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { justCopied = false }
         }
         .frame(minWidth: 620, minHeight: 360)
         .onChange(of: found.map(\.id)) { _, ids in
@@ -235,14 +259,12 @@ enum Clipboard {
 
 private struct EntryEditor: View {
     let entry: Entry
-    let delete: () -> Void
     @State private var text: String
-    @State private var justCopied = false
 
     /// Indented lines only line up in a fixed-width font.
     private var isCode: Bool { entry.text.contains("\n  ") }
 
-    init(entry: Entry, delete: @escaping () -> Void) { self.entry = entry; self.delete = delete; _text = State(initialValue: entry.text) }
+    init(entry: Entry) { self.entry = entry; _text = State(initialValue: entry.text) }
 
     var body: some View {
         TextEditor(text: $text)
@@ -252,25 +274,7 @@ private struct EntryEditor: View {
             .padding(.horizontal, 8)  // In line with the title.
             .padding(.top, 8)
             .onChange(of: text) { _, new in
-                justCopied = false
                 History.shared.update(entry.id, text: new)
-            }
-            .toolbar {
-                ToolbarItemGroup {
-                    Button("Delete", systemImage: "trash", action: delete).help("Delete this capture")
-                    if let link = Entry(text: text).link { Button("Open Link", systemImage: "safari") { NSWorkspace.shared.open(link) } }
-                    Button(justCopied ? "Copied" : "Copy", systemImage: justCopied ? "checkmark" : "doc.on.doc") {
-                        Clipboard.copy(text)
-                        justCopied = true
-                    }
-                    .help("Copy all of this text")
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                }
-            }
-            .task(id: justCopied) {
-                guard justCopied else { return }
-                try? await Task.sleep(for: .seconds(1.6))
-                if !Task.isCancelled { justCopied = false }
             }
     }
 }
