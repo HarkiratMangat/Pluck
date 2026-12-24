@@ -2,34 +2,6 @@ import PluckCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private let paneWidth: CGFloat = 520
-
-private struct Pane<Content: View>: View {
-    @ViewBuilder var content: Content
-    /// What a window can be on this screen, less its title bar and tabs.
-    private var tallest: CGFloat { max(420, (NSScreen.main?.visibleFrame.height ?? 800) - 110) }
-    private var form: some View { Form { content }.formStyle(.grouped) }
-
-    var body: some View {
-        // As tall as it needs to be. Long lists of apps or phrases scroll instead of running off the screen.
-        ViewThatFits(in: .vertical) {
-            form.scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
-            form
-        }
-        .frame(width: paneWidth)
-        .frame(maxHeight: tallest)
-    }
-}
-
-private struct Labelled: View {
-    var title: String, detail: String
-    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
-    var body: some View {
-        Text(title)
-        Text(detail)
-    }
-}
-
 /// A few moments to choose from. Each one is shown as it is chosen.
 private struct StaySlider: View {
     @Binding var stay: Stay
@@ -46,7 +18,7 @@ private struct StaySlider: View {
                 .accessibilityValue(stay.title)
             HStack(spacing: 0) {
                 ForEach(Stay.allCases) { s in
-                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? .primary : .secondary)
+                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? Color.primary : Ink.detail)
                         .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { choose(s) }
                 }
             }
@@ -74,7 +46,7 @@ struct GeneralPane: View {
     var body: some View {
         Pane {
             if !permission.isGranted {
-                Section {
+                Card {
                     LabeledContent {
                         if permission.needsRestart { Button("Restart Pluck") { Permission.restart() } } else { Button("Allow…") { Permission.ask() } }
                     } label: {
@@ -82,28 +54,28 @@ struct GeneralPane: View {
                     }
                 }
             }
-            Section {
+            Card {
                 Toggle(isOn: $startsAtLogin) {
                     Text("Start at login")
-                    if let loginProblem { Text(loginProblem) }
+                    if let loginProblem { Text(loginProblem).font(.system(size: 11)).foregroundStyle(Ink.detail) }
                 }
                 .onChange(of: startsAtLogin) { _, on in changeLogin(on) }
                 Toggle(isOn: $preferences.showsMenuIcon) {
-                    Labelled("Show in menu bar", "Shows a tick when text is copied. If hidden, open Pluck again to get here.")
+                    Labelled("Show in menu bar", preferences.showsMenuIcon ? "Shows a tick when text is copied." : "Hidden. Open Pluck again to get back here.")
                 }
             }
-            Section("Capturing") {
+            Card("Capturing") {
                 Toggle(isOn: $preferences.freezesScreen) {
-                    Labelled("Freeze the screen while selecting", "For video, and for menus that would close. Selecting starts a moment later.")
+                    Labelled("Freeze the screen while selecting", "For video, and for menus that would close. Starts a moment later.")
                 }
             }
-            Section("After copying") {
+            Card("After copying") {
                 Toggle(isOn: $preferences.showsResult) {
-                    Labelled("Show a pop-up notification", "What was copied, briefly, at the top of the screen. Problems always show.")
+                    Labelled("Show a pop-up notification", "At the top of the screen, briefly. Problems always show.")
                 }
                 LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
                 // Heard as it is chosen.
-                Picker(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
+                Choice(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
                     Text(Sound.none.title).tag(Sound.none)
                     Divider()
                     ForEach(Sound.own) { Text($0.title).tag($0) }
@@ -111,7 +83,7 @@ struct GeneralPane: View {
                     ForEach(Sound.fromMacOS) { Text($0.title).tag($0) }
                 } label: { Text("Sound") }
             }
-            Section {
+            Card {
                 LabeledContent {
                     Button("Import…") { SettingsFile.importFile() }
                     Button("Export…") { SettingsFile.export() }
@@ -140,48 +112,49 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "HARBOUR NEWS FOR TODAY 🎉\nthe ferry is back. it leaves at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    private static let example = "HARBOUR NEWS FOR TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
 
     var body: some View {
         Pane {
-            Section {
+            Card("Leave out") {
                 toggle(\.removesEmoji, "Emoji", nil)
                 toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and maths stay.")
                 toggle(\.removesBullets, "Bullets and list numbers", nil)
                 toggle(\.removesBlankLines, "Blank lines", nil)
-            } header: { Text("Leave out") }
-            Section {
+            }
+            Card("Fix") {
                 toggle(\.capitalisesSentences, "Start sentences with a capital letter", "Names like iPhone, links and commands stay as they are.")
-                toggle(\.calmsCapitals, "Turn ALL CAPS into normal sentences", "Common initials such as PDF and USA stay. Names may lose their capital.")
+                toggle(\.calmsCapitals, "Turn ALL CAPS into normal sentences", "PDF, USA and the like stay. Names may lose their capital.")
                 toggle(\.plainPunctuation, "Use plain quotes and dashes", "Straight quotes, short dashes and three dots, for code and forms.")
-            } header: { Text("Fix") }
-            Section {
+            }
+            Card {
                 HStack(alignment: .top, spacing: 12) {
                     sheet("On screen", Self.example)
                     sheet("Copied", preferences.tidying.apply(to: Self.example))
                 }
             } footer: {
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
-                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10)
+                    .font(.callout).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
-            Section { ReplacementList() } header: { Labelled("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") }
+            Card("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") { ReplacementList() }
         }
     }
 
     private func toggle(_ path: WritableKeyPath<Polish, Bool>, _ title: String, _ detail: String?) -> some View {
         Toggle(isOn: Binding(get: { preferences.polish[keyPath: path] }, set: { preferences.polish[keyPath: path] = $0 })) {
-            Text(title)
-            if let detail { Text(detail) }
+            if let detail { Labelled(title, detail) } else { Text(title) }
         }
     }
 
     private func sheet(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            // Room for the untouched text, so that nothing moves as switches change.
-            Text(Self.example).font(.callout).hidden().overlay(alignment: .topLeading) { Text(text).font(.callout) }
-                .frame(maxWidth: .infinity, alignment: .topLeading).padding(10)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        Example(title) {
+            // Room for the longer of the two, so that both stay level and nothing is cut off.
+            ZStack(alignment: .topLeading) {
+                Text(Self.example).hidden()
+                Text(preferences.tidying.apply(to: Self.example)).hidden()
+                Text(text)
+            }
+            .font(.callout).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 }
@@ -205,8 +178,8 @@ struct ReplacementList: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(Self.shown(rule.find)).lineLimit(1)
-                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityLabel("becomes")
-                    if rule.with.isEmpty { Text("nothing").foregroundStyle(.secondary) } else { Text(Self.shown(rule.with)).lineLimit(1) }
+                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(Ink.detail).accessibilityLabel("becomes")
+                    if rule.with.isEmpty { Text("nothing").foregroundStyle(Ink.detail) } else { Text(Self.shown(rule.with)).lineLimit(1) }
                 }
             }
         }
@@ -241,7 +214,7 @@ struct HistoryPane: View {
     var body: some View {
         Pane {
             if history.storage == .paused {
-                Section {
+                Card {
                     LabeledContent {
                         Button("Start Over…") { isStartingOver = true }
                     } label: {
@@ -249,15 +222,15 @@ struct HistoryPane: View {
                     }
                 }
             }
-            Section {
-                Picker("Keep in history", selection: $preferences.historyLimit) {
+            Card {
+                Choice("Keep in history", selection: $preferences.historyLimit) {
                     Text("Nothing").tag(0)
                     Text("Last 10 captures").tag(10)
                     Text("Last 50 captures").tag(50)
                     Text("Last 200 captures").tag(200)
                 }
                 .onChange(of: preferences.historyLimit) { _, _ in history.trim() }
-                Picker("Delete captures after", selection: $preferences.historyDays) {
+                Choice("Delete captures after", selection: $preferences.historyDays) {
                     Text("Never").tag(0)
                     Text("1 day").tag(1)
                     Text("7 days").tag(7)
@@ -271,23 +244,21 @@ struct HistoryPane: View {
                     Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture \(kept)" : "\(history.entries.count) captures \(kept)", history.storage == .paused ? "Gone when Pluck quits, unless the key opens first." : "Encrypted, and only on this Mac.")
                 }
             }
-            Section {
+            Card("Never save", "Skipped captures are still copied. They just don’t go into history.") {
                 Toggle("Skip passwords and keys", isOn: $preferences.skipsSecrets)
                 Toggle("Skip card numbers", isOn: $preferences.skipsCards)
                 Toggle("Skip one-time codes", isOn: $preferences.skipsCodes)
                 Toggle(isOn: $preferences.hidesUnsaved) {
                     Labelled("Hide skipped captures from clipboard managers", "Most of them respect this. You can still paste.")
                 }
-            } header: {
-                Labelled("Never save", "Skipped captures are still copied. They just don’t go into history.")
             }
-            Section {
-                Picker("Save captures from", selection: $exclusions.appRule) {
+            Card {
+                Choice("Save captures from", selection: $exclusions.appRule) {
                     Text("Every app except these").tag(Exclusions.Rule.except)
                     Text("Only these apps").tag(Exclusions.Rule.only)
                 }
                 AppList(apps: Binding(get: { exclusions.apps[exclusions.appRule] ?? [] }, set: { exclusions.apps[exclusions.appRule] = $0 }), isOnly: exclusions.appRule == .only)
-                Picker("Save text", selection: $exclusions.phraseRule) {
+                Choice("Save text", selection: $exclusions.phraseRule) {
                     Text("Unless it contains").tag(Exclusions.Rule.except)
                     Text("Only if it contains").tag(Exclusions.Rule.only)
                 }
@@ -320,7 +291,7 @@ private struct AppList: View {
         LabeledContent {
             Button("Add App…", action: choose)
         } label: {
-            Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(.secondary)
+            Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(Ink.detail)
         }
         ForEach(apps, id: \.self) { id in
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
@@ -381,13 +352,13 @@ struct ShortcutsPane: View {
 
     var body: some View {
         Pane {
-            Section {
+            Card {
                 ForEach(Action.allCases) { action in
                     LabeledContent {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
-                        if let warning = warning(for: action) { Text(warning).foregroundStyle(.red) }
+                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(.red) }
                     }
                 }
             } footer: {
@@ -397,7 +368,7 @@ struct ShortcutsPane: View {
                         .disabled(preferences.shortcuts == [.capture: .standard])
                 }
             }
-            Section("While selecting") {
+            Card("While selecting") {
                 key("Hold ⇧", "Add to what is already on the clipboard")
                 key("Hold ⌥", preferences.keepLineBreaks ? "Join the lines into one paragraph" : "Keep the line breaks")
                 key("Hold Space", "Move the selection")
@@ -502,34 +473,34 @@ struct TextPane: View {
 
     var body: some View {
         Pane {
-            Section {
+            Card {
                 Toggle(isOn: $preferences.keepLineBreaks.animating(to: .paragraph, $sample)) {
-                    Labelled("Keep line breaks", "Turn off to join wrapped lines into paragraphs. Code always keeps its lines.")
+                    Labelled("Keep line breaks", "Turn off to join wrapped lines into paragraphs. Code keeps its lines.")
                 }
                 Toggle(isOn: $preferences.keepIndentation.animating(to: .code, $sample)) { Text("Keep indentation in code") }
-                Picker(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table })) {
+                Choice(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table })) {
                     ForEach(TableStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 } label: {
                     Labelled("Copy tables as", "Text that lines up in columns. Everything else stays plain.")
                 }
                 SamplePreview(sample: $sample, options: preferences.textOptions)
             }
-            Section {
-                Picker("When adding to the clipboard, start with", selection: $preferences.joiner) {
+            Card {
+                Choice("When adding to the clipboard, start with", selection: $preferences.joiner) {
                     Text("A new line").tag(Joiner.newLine)
                     Text("A blank line").tag(Joiner.blankLine)
                     Text("A space").tag(Joiner.space)
                 }
                 Toggle("Read QR codes", isOn: $preferences.readsCodes)
             }
-            Section {
-                Picker(selection: $preferences.language) {
+            Card {
+                Choice(selection: $preferences.language) {
                     Text("Automatic").tag(Language.automatic)
                     Divider()
-                    Text("Latin, Chinese and Japanese").tag(Language.standard)
+                    Text(Language.standardTitle).tag(Language.standard)
                     ForEach(Script.allCases, id: \.self) { Text($0.title).tag(Language.script($0)) }
                 } label: {
-                    Labelled("Language", "Automatic works it out line by line. Choose one if it guesses wrong.")
+                    Labelled("Language", "Automatic reads them all. Choose one if it guesses wrong.")
                 }
                 LabeledContent {
                     Picker("Text recognition", selection: $preferences.model) {
@@ -588,7 +559,7 @@ private struct SamplePreview: View {
             Picker("Example", selection: $sample) { ForEach(Sample.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             HStack(alignment: .top, spacing: 12) {
-                side("On screen") {
+                Example("On screen") {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(sample.placed.enumerated()), id: \.offset) { _, p in
                             Text(p.text).font(font).fixedSize().offset(x: p.x * 7, y: p.line * 17)
@@ -596,10 +567,11 @@ private struct SamplePreview: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
                 }
-                side("Copied") {
+                Example("Copied") {
                     Text(Page(sample.lines).text(options).replacingOccurrences(of: "\t", with: "  ⇥  "))
                         .font(font)
                         .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
                 }
             }
@@ -607,16 +579,6 @@ private struct SamplePreview: View {
         .padding(.vertical, 4)
     }
 
-    private func side(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            content()
-                .padding(10)
-                .background(.background, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
-        }
-        .accessibilityElement(children: .combine)
-    }
 }
 
 // MARK: About
@@ -627,8 +589,8 @@ struct AboutPane: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Pluck").font(.system(size: 22, weight: .semibold)).padding(.top, 10)
-            Text("Version \(version)").foregroundStyle(.secondary).padding(.top, 2)
+            Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 8)
+            Text("Version \(version)").foregroundStyle(Ink.detail).padding(.top, 2)
             UpdateRow().padding(.top, 14)
             Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
                 .multilineTextAlignment(.center).padding(.top, 4)
@@ -637,14 +599,13 @@ struct AboutPane: View {
                 Button("Licenses") {
                     if let url = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { NSWorkspace.shared.open(url) }
                 }
-                Button("Source Code") { NSWorkspace.shared.open(Updater.home) }
+                Button("GitHub") { NSWorkspace.shared.open(Updater.home) }
             }
             .padding(.top, 18)
             Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
-                .font(.caption).foregroundStyle(.secondary).padding(.top, 18)
+                .font(.caption).foregroundStyle(Ink.detail).padding(.top, 18)
         }
-        .padding(.vertical, 28)
-        .padding(.horizontal, 60)
-        .frame(width: paneWidth)
+        .padding(.vertical, 16).padding(.horizontal, 24)
+        .frame(maxWidth: .infinity)
     }
 }

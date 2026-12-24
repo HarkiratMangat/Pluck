@@ -7,6 +7,8 @@ enum Model: String, CaseIterable, Identifiable {
 }
 
 extension Language {
+    /// One model reads all of these.
+    static let standardTitle = "English, Spanish, French… Chinese, Japanese"
     var stored: String {
         switch self { case .automatic: "automatic"; case .standard: "standard"; case .script(let s): s.rawValue }
     }

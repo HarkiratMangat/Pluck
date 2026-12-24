@@ -43,19 +43,22 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
         queue.async { _ = try? self.load(model) }
     }
 
-    func read(_ image: CGImage, model: Model, language: Language, codes: Bool) async throws -> Result {
-        async let found = codes ? Self.codes(in: image) : []
+    /// `area` is the part of the picture to read, in pixels, when the picture shows a little more than that. Nil for all of it.
+    func read(_ image: CGImage, area: CGRect? = nil, model: Model, language: Language, codes: Bool) async throws -> Result {
+        async let found = codes ? Self.codes(in: area.flatMap(image.cropping) ?? image) : []
         let ticket = Ticket()
-        let page = try await withTaskCancellationHandler {
+        let (page, shift) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { done in
                 queue.async { done.resume(with: Swift.Result {
                     // Waiting in line behind another one, it may not be wanted any more.
                     if ticket.isCancelled { throw CancellationError() }
-                    return try self.load(model).read(image, language: language, isCancelled: { ticket.isCancelled })
+                    let engine = try self.load(model)
+                    if let area { return try engine.read(image, area: area, language: language, isCancelled: { ticket.isCancelled }) }
+                    return (try engine.read(image, language: language, isCancelled: { ticket.isCancelled }), .zero)
                 }) }
             }
         } onCancel: { ticket.cancel() }
-        return Result(page: page, codes: await found)
+        return Result(page: page, codes: await found.map { ($0.text, $0.bounds.offsetBy(dx: shift.x, dy: shift.y)) })
     }
 
     private final class Ticket: @unchecked Sendable {
@@ -149,9 +152,34 @@ enum ImageFile {
         c.drawPDFPage(page)
         return c.makeImage()
     }
+    private static let most = 5000
     private static func load(_ source: CGImageSource) -> CGImage? {
-        CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 5000,
-        ] as CFDictionary)
+        let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let side = max(facts?[kCGImagePropertyPixelWidth] as? Int ?? .max, facts?[kCGImagePropertyPixelHeight] as? Int ?? .max)
+        // Small and upright, it is taken as it is: macOS makes some grey pictures with transparency blank when it scales them.
+        if side <= most, facts?[kCGImagePropertyOrientation] as? Int ?? 1 == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil) { return onPaper(image) }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most,
+        ] as CFDictionary).map(onPaper)
+    }
+
+    /// Light text on nothing would be lost on the white page the reader puts under it, so it gets a black one.
+    private static func onPaper(_ image: CGImage) -> CGImage {
+        guard ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) else { return image }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, layout = CGImageAlphaInfo.premultipliedLast.rawValue
+        // A small copy is enough to judge by.
+        let w = min(200, image.width), h = min(200, image.height)
+        guard let small = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: layout) else { return image }
+        small.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let p = small.data?.assumingMemoryBound(to: UInt8.self) else { return image }
+        var light = 0, solid = 0
+        for i in 0..<w * h { light += Int(p[i * 4]) + 2 * Int(p[i * 4 + 1]) + Int(p[i * 4 + 2]); solid += Int(p[i * 4 + 3]) }
+        guard solid < w * h * 250, light > solid * 4 * 6 / 10,
+              let page = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: layout) else { return image }
+        let all = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        page.setFillColor(.black)
+        page.fill(all)
+        page.draw(image, in: all)
+        return page.makeImage() ?? image
     }
 }

@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let preferences = Preferences.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Thin scroll bars with a mouse too, since the wide ones bring a white strip onto see-through windows. Only a default:
+        // whoever asked macOS to always show them still gets them.
+        UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "WhenScrolling"])
         NSApp.mainMenu = Self.mainMenu()
         Focus.start()
         HotKeys.shared.perform = { action in MainActor.assumeIsolated { self.perform(action) } }
@@ -211,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Updater.shared.check()
     }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc func openBluetooth() { if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) } }
 
     private func afterMenu(_ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { MainActor.assumeIsolated(work) }

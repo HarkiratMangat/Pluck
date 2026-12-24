@@ -46,6 +46,7 @@ enum Rehearsal {
     }
 
     private static var held: NSEvent.ModifierFlags = []
+    private static var backdrop: NSWindow?
     private static var overlays: [OverlayPanel] { NSApp.windows.compactMap { $0 as? OverlayPanel }.filter(\.isVisible) }
 
     private static func perform(_ step: String) async {
@@ -88,7 +89,15 @@ enum Rehearsal {
         case "rule": Exclusions.shared.appRule = .init(rawValue: words[1])!; Exclusions.shared.phraseRule = .init(rawValue: words[2])!
         case "apps": Exclusions.shared.apps[.init(rawValue: words[1])!] = Array(words.dropFirst(2))
         case "phrases": Exclusions.shared.setPhrases(words.dropFirst(2).joined(separator: " ").components(separatedBy: ","), for: .init(rawValue: words[1])!)
+        case "veils": // which of these windows show at a place: the Dock's clear one over the whole screen, one like it of another app, a panel, an ordinary one, and one behind it
+            let dock = Int(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier ?? 0)
+            let all = CGDisplayBounds(CGMainDisplayID()), place = CGRect(x: 100, y: 100, width: 200, height: 100)
+            let list: [[CFString: Any]] = [(dock, 20, all), (11, 25, all), (12, 3, place), (13, 0, place.insetBy(dx: -50, dy: -50)), (14, 0, all)].map { pid, layer, frame in
+                [kCGWindowOwnerPID: pid_t(pid), kCGWindowLayer: layer, kCGWindowAlpha: 1.0, kCGWindowBounds: frame.dictionaryRepresentation]
+            }
+            print("seen", Exclusions.windows(under: place, on: CGMainDisplayID(), in: list).keys.sorted())
         case "owners": print("owners", Exclusions.owners(of: CGRect(x: Double(words[1])!, y: Double(words[2])!, width: Double(words[3])!, height: Double(words[4])!), on: CGMainDisplayID()).count)
+            print("owners by name", Exclusions.owners(of: CGRect(x: Double(words[1])!, y: Double(words[2])!, width: Double(words[3])!, height: Double(words[4])!), on: CGMainDisplayID()).sorted())
         case "export": try? SettingsFile.make().write(to: URL(fileURLWithPath: words[1]))
         case "import":
             do {
@@ -125,7 +134,7 @@ enum Rehearsal {
                 guard let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu else { return print("no submenu") }
                 t = CFAbsoluteTimeGetCurrent()
                 read.delegate?.menuNeedsUpdate?(read); read.delegate?.menuNeedsUpdate?(read)
-                print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0)")
+                print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0), inside \(read.items.last?.submenu?.items.map(\.title) ?? [])")
                 try? await Task.sleep(for: .seconds(1))
             }
         case "openfiles": (NSApp.delegate as? AppDelegate)?.application(NSApp, open: words.dropFirst().map { URL(fileURLWithPath: $0) })
@@ -375,16 +384,15 @@ enum Rehearsal {
             await watch("out", 240) { ink.ink.fades.stage }
             print("lifted \(isDone)")
             ink.orderOut(nil)
-        case "render": // render pane file [dark]: a settings tab as a picture, without a window on screen
-            let tabs = SettingsTabs(), pane = Int(words[1])!
-            _ = tabs.view
-            let host = tabs.tabViewItems[pane].viewController!
-            let size = host.view.fittingSize
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        case "render": // render pane file [dark|light] [width height]: Settings as a picture, without a window on screen
+            let place = SettingsPlace(), size = words.count > 5 ? NSSize(width: Double(words[4])!, height: Double(words[5])!) : SettingsView.usual
+            place.pane = SettingsPane(rawValue: Int(words[1])!)!
+            let host = NSHostingController(rootView: SettingsView(place: place))
+            host.sizingOptions = []
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.appearance = NSAppearance(named: words.count > 3 ? .darkAqua : .aqua)
-            host.view.removeFromSuperview()
-            window.contentView = host.view
+            window.appearance = NSAppearance(named: words.count > 3 && words[3] == "dark" ? .darkAqua : .aqua)
+            window.contentViewController = host
             window.setContentSize(size)
             try? await Task.sleep(for: .milliseconds(300))
             host.view.layoutSubtreeIfNeeded()
@@ -392,8 +400,68 @@ enum Rehearsal {
                 host.view.cacheDisplay(in: host.view.bounds, to: map)
                 try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[2]))
             }
-            print("pane \(pane) \(Int(size.width)) x \(Int(size.height)), screen allows \(Int((NSScreen.main?.visibleFrame.height ?? 0)))")
+            print("pane \(words[1]) \(Int(host.view.bounds.width)) x \(Int(host.view.bounds.height)), needs \(Int(host.view.fittingSize.width)) x \(Int(host.view.fittingSize.height))")
         case "deactivate": NSApp.hide(nil)
+        case "cut": // selections whose edges run through letters, on a made-up screen: in the middle, in a corner of the display, and beside a code
+            let size = CGDisplayBounds(CGMainDisplayID()).size, scale: CGFloat = 2, words: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.black]
+            let sheet = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            sheet.scaleBy(x: scale, y: scale)
+            sheet.setFillColor(.white); sheet.fill(CGRect(origin: .zero, size: size))
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: sheet, flipped: false)
+            let line = "website.com/user/username", before = ("website.com/user/" as NSString).size(withAttributes: words).width, all = (line as NSString).size(withAttributes: words)
+            for (x, y) in [(400, 300), (0, 0), (size.width - all.width, size.height - all.height)] as [(CGFloat, CGFloat)] { (line as NSString).draw(at: NSPoint(x: x, y: size.height - y - all.height), withAttributes: words) }
+            let maker = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data("a code".utf8)])!.outputImage!.transformed(by: .init(scaleX: 5, y: 5))
+            sheet.draw(CIContext().createCGImage(maker, from: maker.extent)!, in: CGRect(x: 700, y: size.height - 420, width: 110, height: 110))
+            NSGraphicsContext.current = nil
+            let screen = sheet.makeImage()!, after = all.width - before
+            for (name, rect) in [("middle", CGRect(x: 400 + before - 3, y: 296, width: after + 8, height: all.height + 6)), ("whole", CGRect(x: 396, y: 296, width: all.width + 8, height: all.height + 8)), ("top left", CGRect(x: 0, y: 0, width: ("website" as NSString).size(withAttributes: words).width + 1, height: all.height + 2)),
+                                 ("bottom right", CGRect(x: size.width - after - 3, y: size.height - all.height - 2, width: after + 3, height: all.height + 2)), ("with a code", CGRect(x: 400 + before - 3, y: 290, width: 440, height: 150))] {
+                print("cut \(name):", await CaptureController.shared.rehearse(screen, rect, scale: scale)?.text(TextOptions()).debugDescription ?? "failed")
+            }
+        case "look": NSApp.appearance = NSAppearance(named: words[1] == "dark" ? .darkAqua : .aqua)
+        case "tall": // tall w: how tall each pane's content is at a width; the same as at another width when nothing wraps
+            var heights: [Int] = []
+            for pane in SettingsPane.allCases where pane != .about {
+                let host = NSHostingView(rootView: Group { switch pane {
+                    case .general: GeneralPane()
+                    case .shortcuts: ShortcutsPane()
+                    case .text: TextPane()
+                    case .cleanUp: CleanUpPane()
+                    default: HistoryPane()
+                } })
+                host.frame = NSRect(x: 0, y: 0, width: Double(words[1])! - SettingsView.sidebar, height: 400)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                try? await Task.sleep(for: .milliseconds(250))
+                host.layoutSubtreeIfNeeded()
+                func first(_ v: NSView) -> NSScrollView? { v as? NSScrollView ?? v.subviews.lazy.compactMap(first).first }
+                heights.append(Int(first(host)?.documentView?.frame.height ?? 0))
+            }
+            print("tall", heights.map(String.init).joined(separator: " "))
+        case "scroll": // scroll title lines: turns the wheel over the largest thing that scrolls in a window
+            func all(_ v: NSView) -> [NSScrollView] { (v as? NSScrollView).map { [$0] } ?? v.subviews.flatMap(all) }
+            guard let root = NSApp.windows.first(where: { $0.title == words[1] })?.contentView, let v = all(root).max(by: { $0.frame.height < $1.frame.height }),
+                  let turn = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -Int32(words[2])!, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)) else { return print("nothing scrolls") }
+            let before = v.contentView.bounds.minY
+            v.scrollWheel(with: turn)
+            try? await Task.sleep(for: .milliseconds(500))
+            print("scrolled \(Int(v.contentView.bounds.minY - before)) of \(Int((v.documentView?.frame.height ?? 0) - v.contentView.bounds.height)), \(v.scrollerStyle == .overlay ? "thin" : "wide") bar")
+        case "backdrop": // flat bands of known colours behind everything, to measure what shows through
+            let screen = NSScreen.screens[0].frame, back = NSWindow(contentRect: screen, styleMask: [.borderless], backing: .buffered, defer: false)
+            let colours: [NSColor] = [.white, .black, NSColor(srgbRed: 0.957, green: 0.643, blue: 0.373, alpha: 1), NSColor(srgbRed: 0.541, green: 0.247, blue: 0.42, alpha: 1)]
+            back.contentView = NSImageView(image: NSImage(size: screen.size, flipped: true) { r in
+                for (i, c) in colours.enumerated() { c.setFill(); NSRect(x: 0, y: r.height / 4 * CGFloat(i), width: r.width, height: r.height / 4 + 1).fill() }
+                return true
+            })
+            (back.level, back.isReleasedWhenClosed) = (NSWindow.Level(-1), false)
+            back.orderFrontRegardless()
+            backdrop = back
+        case "size": // size title w h: as if dragged, so never smaller than the window allows
+            guard let w = NSApp.windows.first(where: { $0.title == words[1] }) else { return print("no window") }
+            let least = w.contentMinSize
+            w.setContentSize(NSSize(width: max(least.width, Double(words[2])!), height: max(least.height, Double(words[3])!)))
+            print("size \(Int(w.frame.width)) x \(Int(w.frame.height)), least \(Int(least.width)) x \(Int(least.height))")
         case "history": Windows.shared.showHistory()
         case "windowsclosed": // opens every tab and the history out of sight, closes both, and says what is left of them
             var left: [() -> NSWindow?] = []

@@ -54,9 +54,9 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Copy something from earlier | menu bar, **Copy Recent** |
 | Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
-| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad** |
+| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
 
-<img src="docs/images/clean-up.png" alt="The Clean Up settings, with an example before and after" width="380" align="right">
+<img src="docs/images/clean-up.png" alt="The Clean Up pane in Settings, with an example before and after" width="430" align="right">
 
 **Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. You can also keep a list of your own words to find and replace. All of it is off until you turn it on.
 

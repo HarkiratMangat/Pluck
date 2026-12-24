@@ -83,21 +83,36 @@ final class Exclusions: ObservableObject {
 
     /// The apps whose windows can be seen inside an area, in points from the top left of its display.
     nonisolated static func owners(of area: CGRect, on display: CGDirectDisplayID, in windows: [[CFString: Any]]? = windowList()) -> Set<String> {
+        guard let windows else { return [unknown] }
+        return Set(self.windows(under: area, on: display, in: windows).keys.map { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier ?? unknown })
+    }
+
+    /// The windows that show there, by app.
+    nonisolated static func windows(under area: CGRect, on display: CGDirectDisplayID, in list: [[CFString: Any]]) -> [pid_t: [CGRect]] {
         let origin = CGDisplayBounds(display).origin, place = area.offsetBy(dx: origin.x, dy: origin.y), me = getpid()
-        guard let list = windows else { return [unknown] }
-        let shown = list.compactMap { w -> (pid: pid_t, frame: CGRect)? in
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+        let whole = CGDisplayBounds(display).width * CGDisplayBounds(display).height * 0.95
+        let shown = list.compactMap { w -> (pid: pid_t, frame: CGRect, isOrdinary: Bool)? in
             guard let pid = w[kCGWindowOwnerPID] as? pid_t, pid != me, (w[kCGWindowAlpha] as? Double ?? 1) > 0.05,
                   let bounds = w[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds), frame.intersects(place) else { return nil }
-            return (pid, frame)
+            let isOrdinary = w[kCGWindowLayer] as? Int ?? 0 <= 0
+            // The Dock lays a clear window over the whole screen. Only the Dock is known to: from any other app it counts,
+            // since what it shows may be what was selected.
+            if pid == dock, !isOrdinary, frame.width * frame.height > whole { return nil }
+            return (pid, frame, isOrdinary)
         }
-        // The list runs from front to back, so the first window at a point is the one that shows there.
-        var seen = Set<pid_t>()
+        // The list runs from front to back. The first ordinary window at a point is the one that shows there. Whatever
+        // floats above it counts as well, but may be see-through, so the search goes on below.
+        var seen: [pid_t: [CGRect]] = [:]
         let n = 12
         for i in 0..<n { for j in 0..<n {
             let point = CGPoint(x: place.minX + place.width * (CGFloat(i) + 0.5) / CGFloat(n), y: place.minY + place.height * (CGFloat(j) + 0.5) / CGFloat(n))
-            if let w = shown.first(where: { $0.frame.contains(point) }) { seen.insert(w.pid) }
+            for w in shown where w.frame.contains(point) {
+                if seen[w.pid]?.contains(w.frame) != true { seen[w.pid, default: []].append(w.frame) }
+                if w.isOrdinary { break }
+            }
         } }
-        return Set(seen.map { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier ?? unknown })
+        return seen
     }
 }
 

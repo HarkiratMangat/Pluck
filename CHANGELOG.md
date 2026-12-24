@@ -2,6 +2,17 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.3.0
+
+- History's app rules work with the Dock in sight. "Every app except these" saved captures from the apps you had listed, because the Dock's clear, screen-sized window was taken for the app you captured.
+- Settings has a new look: a sidebar where the open pane lies between Pluck's crop marks, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.
+- The notification has a deeper background in dark mode, and a slightly deeper one in light mode, so its words are easier to read over anything bright. It matches Settings.
+- On the About pane, Source Code is now called GitHub.
+- From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
+- A selection need not be exact. A letter that the edge cuts through is read whole when most of it was meant, and left out when it only peeks in. Part of a "/" beside a word no longer comes out as an apostrophe, and a line drawn too flat keeps its tops and tails.
+- The language list names English, Spanish and French instead of "Latin". They were always read, accents included.
+- Pictures with a clear background are read when their text is light, and some grey ones no longer come out empty.
+
 ## 1.2.0
 
 - OCR an Image can use your iPhone or iPad: take a photo, scan a document or draw, and the text lands on your clipboard. Every page of a scan is read. It is macOS's own menu, and shows when a device is nearby.

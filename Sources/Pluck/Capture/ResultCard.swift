@@ -250,7 +250,7 @@ struct CardView: View {
     private var words: some View {
         HStack(spacing: 12) {
             ZStack {
-                CropMarks().stroke(Color(nsColor: look.color), lineWidth: 1.5)
+                CropMarks(gap: 1, length: 5, inset: CGSize(width: 6.5, height: 6.5)).stroke(Color(nsColor: look.color), lineWidth: 1.5)
                 if let symbol = look.symbol { Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Color(nsColor: look.color)) } else { ProgressView().controlSize(.small).scaleEffect(0.9) }
             }
             .frame(width: 32, height: 32)
@@ -258,7 +258,7 @@ struct CardView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(look.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 if !look.detail.isEmpty {
-                    Text(look.detail).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.72)).lineLimit(3)
+                    Text(look.detail).font(.system(size: 11)).foregroundStyle(Ink.detail).lineLimit(3)
                         .frame(width: look.detail.count > 46 ? 250 : nil, alignment: .leading)  // Long ones wrap; short ones keep the card small.
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -268,20 +268,15 @@ struct CardView: View {
     }
 }
 
-private struct CropMarks: Shape {
-    func path(in rect: CGRect) -> Path { Path(Ink.cropMarks(around: rect.insetBy(dx: 6.5, dy: 6.5), gap: 1, length: 5)) }
-}
-
 /// Frosted, so that the colours behind it come through and their shapes do not. The ink of the icon soaks into it.
 private struct TracingPaper: ViewModifier {
     var ink: Color
     var isSolid: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous), sheet = Color(nsColor: .windowBackgroundColor)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         content
             .clipShape(shape)
             .background {
@@ -289,11 +284,7 @@ private struct TracingPaper: ViewModifier {
                     // Only the shadow outside the card. Under it, it would darken the paper.
                     shape.fill(.black).shadow(color: .black.opacity(0.26), radius: 9, y: 5)
                         .overlay(shape.fill(.black).blendMode(.destinationOut)).compositingGroup()
-                    if isSolid || reduceTransparency { shape.fill(sheet) } else {
-                        Frost(radius: 16)
-                        shape.fill(scheme == .dark ? sheet.opacity(0.25) : .white.opacity(0.25))
-                    }
-                    shape.fill(RadialGradient(colors: [ink.opacity(0.26), ink.opacity(0)], center: .leading, startRadius: 0, endRadius: 170))
+                    Glass(ink: ink, radius: 16, isSolid: isSolid)
                 }
             }
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.30 : 0.85), .white.opacity(scheme == .dark ? 0.10 : 0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
@@ -301,28 +292,3 @@ private struct TracingPaper: ViewModifier {
     }
 }
 
-/// The blur of what lies behind the window, which macOS draws.
-private struct Frost: NSViewRepresentable {
-    var radius: CGFloat
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let v = NSVisualEffectView()
-        (v.material, v.blendingMode, v.state) = (.popover, .behindWindow, .active)
-        let side = radius * 2 + 1
-        let mask = NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
-            Path(roundedRect: r, cornerRadius: radius, style: .continuous).cgPath.fill()
-            return true
-        }
-        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        mask.resizingMode = .stretch
-        v.maskImage = mask
-        return v
-    }
-    func updateNSView(_ v: NSVisualEffectView, context: Context) {}
-}
-
-private extension CGPath {
-    func fill() {
-        guard let c = NSGraphicsContext.current?.cgContext else { return }
-        c.setFillColor(.black); c.addPath(self); c.fillPath()
-    }
-}
