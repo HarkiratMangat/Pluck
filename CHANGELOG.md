@@ -4,6 +4,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## 1.3.0
 
+- History's app rules work with the Dock in sight. "Every app except these" saved captures from the apps you had listed, because the Dock's clear, screen-sized window was taken for the app you captured.
 - Settings has a new look: a sidebar where the open pane lies between Pluck's crop marks, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.
 - The notification has a deeper background in dark mode, and a slightly deeper one in light mode, so its words are easier to read over anything bright. It matches Settings.
 - On the About pane, Source Code is now called GitHub.
