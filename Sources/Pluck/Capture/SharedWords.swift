@@ -13,12 +13,20 @@ enum SharedWords {
     struct Answer { var words: [(text: String, frame: CGRect)] = []; var elements = 0, seconds = 0.0, ranOut = false }
 
     /// Asked while the picture is being taken and read, so that the answer is there when the reading is done.
-    static func ask(under rect: CGRect, on display: CGDirectDisplayID) -> Task<Answer, Never> {
+    static func ask(under rect: CGRect, on display: CGDirectDisplayID, limits: Limits = Limits()) -> Task<Answer, Never> {
         Task.detached(priority: .userInitiated) {
             guard let windows = Exclusions.windowList() else { return Answer() }
             let origin = CGDisplayBounds(display).origin
-            return ask(Exclusions.windows(under: rect, on: display, in: windows), in: rect.offsetBy(dx: origin.x, dy: origin.y))
+            return ask(Exclusions.windows(under: rect, on: display, in: windows), in: rect.offsetBy(dx: origin.x, dy: origin.y), limits: limits)
         }
+    }
+
+    /// Browsers put their text together only once somebody asks, and that takes a moment. Asked when the shortcut is
+    /// pressed, they have it by the time an area is drawn.
+    static func wake() {
+        let point = NSEvent.mouseLocation, screen = NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main
+        guard let screen else { return }
+        _ = ask(under: CGRect(origin: .zero, size: screen.frame.size), on: screen.displayID, limits: Limits(time: 0.3, elements: 300))
     }
 
     /// What has been answered by then, or nothing. An app that hangs can hold up its own answer and not the capture.
@@ -47,10 +55,10 @@ enum SharedWords {
             var windows: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) == .success, let list = windows as? [AXUIElement] else { continue }
             // A window behind the others is not what was selected.
-            var queue = list.filter { w in
-                guard let f = frame(of: w) else { return false }
-                return frames.contains { abs($0.minX - f.minX) < 3 && abs($0.minY - f.minY) < 3 && abs($0.width - f.width) < 3 && abs($0.height - f.height) < 3 }
-            }
+            let framed = list.compactMap { w in frame(of: w).map { (w, $0) } }
+            var queue = framed.filter { _, f in frames.contains { abs($0.minX - f.minX) < 3 && abs($0.minY - f.minY) < 3 && abs($0.width - f.width) < 3 && abs($0.height - f.height) < 3 } }.map(\.0)
+            // A sheet is no window of its own to the app, but a part of the one it hangs from.
+            if queue.isEmpty, let parent = framed.first(where: { _, f in frames.contains { f.insetBy(dx: -3, dy: -3).contains($0) } }) { queue = [parent.0] }
             var next = 0
             while next < queue.count {
                 if Task.isCancelled || answer.elements >= limits.elements || CFAbsoluteTimeGetCurrent() > end { answer.ranOut = true; break }

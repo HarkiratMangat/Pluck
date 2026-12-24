@@ -49,7 +49,10 @@ final class CaptureController: NSObject, OverlayDelegate {
         Reader.shared.prepare(Preferences.shared.model)
         ResultCard.shared.hide()
 
-        guard Preferences.shared.freezesScreen else { return present() }
+        guard Preferences.shared.freezesScreen else {
+            if Preferences.shared.usesExactText, SharedWords.isAllowed { SharedWords.wake() }
+            return present()
+        }
         isStarting = true
         let current = session, hidden = leftovers
         Task {

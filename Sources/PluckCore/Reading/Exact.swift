@@ -19,7 +19,7 @@ public extension Page {
             var near = sources.filter { $0.1.insetBy(dx: -8, dy: -8).intersects(line.bounds) }
             // Labels side by side may have been found as one line.
             let row = near.filter { min($0.1.maxY, line.bounds.maxY) - max($0.1.minY, line.bounds.minY) > line.bounds.height / 2 && $0.1.height < line.bounds.height * 2.5 }.sorted { $0.1.minX < $1.1.minX }
-            if row.count > 1 { near.append((Exact.Source(joining: row.map(\.0)), line.bounds)) }
+            if row.count > 1 { near.append((Exact.Source(joining: row, height: line.bounds.height), line.bounds)) }
             func settle(_ text: String) -> String? { Exact.settle(text, by: near.map(\.0), isUnsure: line.confidence < 0.9) }
             var better = line
             if line.parts.isEmpty {
@@ -48,8 +48,12 @@ enum Exact {
             }
             keys = characters.map(Exact.key)
         }
-        init(joining sources: [Source]) {
-            characters = Array(sources.map(\.characters).joined(separator: [" "]))
+        /// Pieces that touch are one text, such as words around a link. Labels with room between them are not.
+        init(joining pieces: [(source: Source, bounds: CGRect)], height: CGFloat) {
+            for (i, piece) in pieces.enumerated() {
+                if i > 0, piece.bounds.minX - pieces[i - 1].bounds.maxX > height * 0.15, characters.last != " " { characters.append(" ") }
+                characters += characters.last == " " ? Array(piece.source.characters.drop { $0 == " " }) : piece.source.characters
+            }
             keys = characters.map(Exact.key)
         }
         /// The character with nothing in it that can't be seen: hidden marks could carry words of their own onto the clipboard.
@@ -175,9 +179,9 @@ enum Exact {
                 if !b.isNumber, isUnsure || !b.isLetter { out.append(b); asRead.append(b) }
                 j -= 1
             } else {
-                // Seen, but not mentioned: an emoji drawn beside the words, or a figure that is new. Only a poor reading invents letters.
+                // Seen, but not mentioned: an emoji drawn beside the words, the dot of a list, or a figure that is new. Only a poor reading invents letters.
                 let c = line[i - 1]
-                if !(c == " " || c.isPunctuation && c != "…" || c.isLetter && isUnsure) { out.append(c); asRead.append(c) }
+                if !(c == " " || (c.isLetter || c.isPunctuation) && c != "…" && isUnsure) { out.append(c); asRead.append(c) }
                 i -= 1
             }
         }
@@ -191,6 +195,8 @@ enum Exact {
         // The app may hold the whole title where the screen shows its beginning.
         if a == "…", isLast { return a }
         if isSameLetter(a, b) { return lookAlike.contains(a) ? b : a }
+        // Dashes that only say where a line may not break are plain ones to whoever pastes them.
+        if a == "-", "−‐‑".contains(b) { return a }
         if alike[a]?.contains(b) == true { return b }
         // A figure may have changed since. The screen is what was asked for.
         if a.isNumber || b.isNumber { return a }

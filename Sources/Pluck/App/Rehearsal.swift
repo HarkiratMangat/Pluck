@@ -89,7 +89,14 @@ enum Rehearsal {
         case "rule": Exclusions.shared.appRule = .init(rawValue: words[1])!; Exclusions.shared.phraseRule = .init(rawValue: words[2])!
         case "apps": Exclusions.shared.apps[.init(rawValue: words[1])!] = Array(words.dropFirst(2))
         case "phrases": Exclusions.shared.setPhrases(words.dropFirst(2).joined(separator: " ").components(separatedBy: ","), for: .init(rawValue: words[1])!)
+        case "veils": // which of these windows show at a place: a clear one over the whole screen, a panel, an ordinary one, and one behind it
+            let all = CGDisplayBounds(CGMainDisplayID()), place = CGRect(x: 100, y: 100, width: 200, height: 100)
+            let list: [[CFString: Any]] = [(11, 20, all), (12, 3, place), (13, 0, place.insetBy(dx: -50, dy: -50)), (14, 0, all)].map { pid, layer, frame in
+                [kCGWindowOwnerPID: pid_t(pid), kCGWindowLayer: layer, kCGWindowAlpha: 1.0, kCGWindowBounds: frame.dictionaryRepresentation]
+            }
+            print("seen", Exclusions.windows(under: place, on: CGMainDisplayID(), in: list).keys.sorted())
         case "owners": print("owners", Exclusions.owners(of: CGRect(x: Double(words[1])!, y: Double(words[2])!, width: Double(words[3])!, height: Double(words[4])!), on: CGMainDisplayID()).count)
+            print("owners by name", Exclusions.owners(of: CGRect(x: Double(words[1])!, y: Double(words[2])!, width: Double(words[3])!, height: Double(words[4])!), on: CGMainDisplayID()).sorted())
         case "export": try? SettingsFile.make().write(to: URL(fileURLWithPath: words[1]))
         case "import":
             do {

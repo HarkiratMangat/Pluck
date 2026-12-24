@@ -99,7 +99,7 @@ func check(_ engine: Engine) throws {
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
     func agree(_ name: String, _ read: String, _ app: [String], _ want: String) {
         let place = CGRect(x: 0, y: 0, width: 400, height: 20)
-        let got = Page([TextLine(text: read, confidence: 1, bounds: place)]).settled(by: app.map { SharedText($0, place) }).text()
+        let got = Page([TextLine(text: read, confidence: 1, bounds: place)]).settled(by: app.enumerated().map { SharedText($1, app.count == 1 ? place : CGRect(x: CGFloat($0) * 210, y: 0, width: 190, height: 20)) }).text()
         expect("exact: " + name, got == want, got)
     }
     agree("letters that look alike", "sk-lIO0OOlI1x9", ["sk-lIO0O0lI1x9"], "sk-lIO0O0lI1x9")
@@ -126,6 +126,8 @@ func check(_ engine: Engine) throws {
     agree("emoji keep what holds them together", "Hello 👩‍👩‍👧 all!", ["Hello 👩‍👩‍👧 all!"], "Hello 👩‍👩‍👧 all!")
     agree("accents", "Zurich cafe naive", ["Zürich café naïve"], "Zürich café naïve")
     agree("quotes and dashes", "\"It's\" 5-7 km", ["“It’s” 5–7 km"], "“It’s” 5–7 km")
+    agree("a dash that never breaks", "Wi-Fi network", ["Wi\u{2011}Fi network"], "Wi-Fi network")
+    agree("a number the list draws", "1. Bring a coat", ["Bring a coat"], "1. Bring a coat")
     agree("nothing to compare with", "Hello", [""], "Hello")
     if failures > 0 { exit(1) }
 }
