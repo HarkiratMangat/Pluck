@@ -90,17 +90,19 @@ final class Exclusions: ObservableObject {
     /// The windows that show there, by app.
     nonisolated static func windows(under area: CGRect, on display: CGDirectDisplayID, in list: [[CFString: Any]]) -> [pid_t: [CGRect]] {
         let origin = CGDisplayBounds(display).origin, place = area.offsetBy(dx: origin.x, dy: origin.y), me = getpid()
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
         let whole = CGDisplayBounds(display).width * CGDisplayBounds(display).height * 0.95
         let shown = list.compactMap { w -> (pid: pid_t, frame: CGRect, isOrdinary: Bool)? in
             guard let pid = w[kCGWindowOwnerPID] as? pid_t, pid != me, (w[kCGWindowAlpha] as? Double ?? 1) > 0.05,
                   let bounds = w[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds), frame.intersects(place) else { return nil }
             let isOrdinary = w[kCGWindowLayer] as? Int ?? 0 <= 0
-            // The Dock, and apps that draw on the screen, lay a clear window over all of it. Nobody sees it, and it hides nothing.
-            if !isOrdinary, frame.width * frame.height > whole { return nil }
+            // The Dock lays a clear window over the whole screen. Only the Dock is known to: from any other app it counts,
+            // since what it shows may be what was selected.
+            if pid == dock, !isOrdinary, frame.width * frame.height > whole { return nil }
             return (pid, frame, isOrdinary)
         }
-        // The list runs from front to back. The first ordinary window at a point is the one that shows there. Panels and
-        // menus above it count as well, but they may be see-through, so the search goes on below them.
+        // The list runs from front to back. The first ordinary window at a point is the one that shows there. Whatever
+        // floats above it counts as well, but may be see-through, so the search goes on below.
         var seen: [pid_t: [CGRect]] = [:]
         let n = 12
         for i in 0..<n { for j in 0..<n {
