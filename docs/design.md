@@ -35,7 +35,7 @@ Square ends, straight lines, and **one proportion for all of them**, counted in 
 | | Lines |
 |---|---|
 | Gap, from the corner to where a mark begins | 1½, which leaves one line of clear space |
-| Length | 3, or 4 where the marks stand alone |
+| Length | the more room there is, the longer: 2 inside an icon, 3 round something, 4 alone |
 | Room round a symbol they hold | 1, to the nearest ¼ point, so that the marks fall on whole pixels |
 | Room round a shape they trim, such as a slip or a selection | none. They stand on its corners |
 
@@ -43,7 +43,7 @@ So there is only one thing to choose, how thick the line is:
 
 | Line | For | Gap | Length |
 |---|---|---|---|
-| 1 | inside an icon: the menu bar, the menu | 1.5 | 3 |
+| 1.25 | inside an icon: the menu bar, the menu | 1.9 | 2.5 |
 | 1.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection | 2.25 | 4.5 |
 | 1.75 | alone: the pointer, the line in the welcome picture | 2.6 | 7 |
 | 28 of 1024 | alone: the app icon | 42 | 112 |
