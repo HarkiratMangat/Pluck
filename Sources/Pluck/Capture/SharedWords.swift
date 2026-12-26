@@ -16,8 +16,10 @@ enum SharedWords {
     static func ask(under rect: CGRect, on display: CGDirectDisplayID, limits: Limits = Limits()) -> Task<Answer, Never> {
         Task.detached(priority: .userInitiated) {
             guard let windows = Exclusions.windowList() else { return Answer() }
-            let origin = CGDisplayBounds(display).origin
-            return ask(Exclusions.windows(under: rect, on: display, in: windows), in: rect.offsetBy(dx: origin.x, dy: origin.y), limits: limits)
+            let origin = CGDisplayBounds(display).origin, apps = Exclusions.windows(under: rect, on: display, in: windows)
+            keepShort()
+            Sharing.shared.start(apps.keys)
+            return ask(apps, in: rect.offsetBy(dx: origin.x, dy: origin.y), limits: limits)
         }
     }
 
@@ -26,8 +28,19 @@ enum SharedWords {
     static func wake() {
         let point = NSEvent.mouseLocation, screen = NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main
         guard let screen else { return }
-        _ = ask(under: CGRect(origin: .zero, size: screen.frame.size), on: screen.displayID, limits: Limits(time: 0.3, elements: 300))
+        let id = screen.displayID, frame = screen.frame
+        Task.detached(priority: .userInitiated) {
+            guard let windows = Exclusions.windowList() else { return }
+            keepShort()
+            // Chrome and its like cost memory while they share, so only the one under the pointer is told this early.
+            let spot = CGRect(x: point.x - frame.minX - 1, y: frame.maxY - point.y - 1, width: 2, height: 2)
+            Sharing.shared.start(Exclusions.windows(under: spot, on: id, in: windows).keys)
+            _ = ask(Exclusions.windows(under: CGRect(origin: .zero, size: frame.size), on: id, in: windows), in: CGDisplayBounds(id), limits: Limits(time: 0.3, elements: 300))
+        }
     }
+
+    /// Counts for every element of every app. An app that is busy is not waited for.
+    static func keepShort() { AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.04) }
 
     /// What has been answered by then, or nothing. An app that hangs can hold up its own answer and not the capture.
     static func answer(of task: Task<Answer, Never>, within seconds: Double) async -> Answer {
@@ -48,8 +61,7 @@ enum SharedWords {
     static func ask(_ apps: [pid_t: [CGRect]], in area: CGRect, limits: Limits = Limits()) -> Answer {
         let start = CFAbsoluteTimeGetCurrent(), end = start + limits.time
         var answer = Answer()
-        // Counts for every element of every app. An app that is busy is not waited for.
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Float(min(0.04, limits.time)))
+        keepShort()
         for (pid, frames) in apps {
             let app = AXUIElementCreateApplication(pid)
             var windows: CFTypeRef?

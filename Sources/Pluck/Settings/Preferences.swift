@@ -88,7 +88,7 @@ final class Preferences: ObservableObject {
     @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
     /// Needs the Accessibility permission as well. Without it nothing is asked.
-    @Published var usesExactText: Bool { didSet { store.set(usesExactText, forKey: "usesExactText") } }
+    @Published var usesExactText: Bool { didSet { store.set(usesExactText, forKey: "usesExactText"); if !usesExactText { DispatchQueue.global().async { Sharing.shared.stop() } } } }
     @Published var joiner: Joiner { didSet { store.set(joiner.rawValue, forKey: "joiner") } }
     @Published var model: Model { didSet { store.set(model.rawValue, forKey: "model") } }
 

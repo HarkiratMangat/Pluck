@@ -63,6 +63,7 @@ enum Rehearsal {
             switch words[1] {
             case "freezesScreen": p.freezesScreen = on
             case "showsResult": p.showsResult = on
+            case "usesExactText": p.usesExactText = on
             case "keepLineBreaks": p.keepLineBreaks = on
             case "historyLimit": p.historyLimit = Int(words[2])!; History.shared.trim()
             case "model": p.model = Model(rawValue: words[2])!
@@ -422,6 +423,15 @@ enum Rehearsal {
         case "waitwords": // until the Accessibility permission is there
             for _ in 0..<3600 where !SharedWords.isAllowed { try? await Task.sleep(for: .seconds(1)) }
             print("words allowed:", SharedWords.isAllowed); fflush(stdout)
+        case "engine": // engine path...: which of these apps have to be told to share their text
+            for path in step.dropFirst(7).description.components(separatedBy: "|") { print("engine \((path as NSString).lastPathComponent):", Sharing.Engine(at: URL(fileURLWithPath: path)).map { "\($0)" } ?? "none") }
+        case "wake": SharedWords.wake() // as the shortcut does, for the app under the pointer
+        case "sharing": // which apps on the screen share their text only when told, and whether they do now
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                guard let url = app.bundleURL, let engine = Sharing.Engine(at: url) else { continue }
+                print("sharing \(app.localizedName ?? "?"): \(engine), \(Sharing.shared.isOn(app.processIdentifier, engine) ? "on" : "off")")
+            }
+            fflush(stdout)
         case "words": // words picture.png x y w h: a picture of the whole screen, and an area read off it with and without the apps' own text
             guard let shot = NSImage(contentsOfFile: words[1])?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return print("no picture") }
             let n = words[2...5].map { Double($0)! }, area = CGRect(x: n[0], y: n[1], width: n[2], height: n[3]), scale = CGFloat(shot.width) / CGDisplayBounds(CGMainDisplayID()).width
@@ -430,6 +440,7 @@ enum Rehearsal {
             print("READ\n" + result.text(TextOptions()))
             var answer = SharedWords.Answer(), times: [String] = []
             for _ in 0..<5 { answer = await SharedWords.ask(under: area, on: CGMainDisplayID()).value; times.append(String(format: "%.0f", answer.seconds * 1000)) }
+            if ProcessInfo.processInfo.environment["PLUCK_SAY_WORDS"] != nil { for w in answer.words { print("SHARED \(NSStringFromRect(w.frame)) \(w.text.debugDescription)") } }
             let t = CFAbsoluteTimeGetCurrent()
             result.settle(by: answer, at: area.origin, scale: scale)
             print("SETTLED\n" + result.text(TextOptions()))

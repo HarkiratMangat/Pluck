@@ -112,6 +112,14 @@ func check(_ engine: Engine) throws {
     agree("a short word that only resembles it", "Son", ["Sun"], "Son")
     agree("labels side by side", "S1ze Kind", ["Size", "Kind"], "Size Kind")
     agree("an emoji the app leaves out", "Done 🎉", ["Done"], "Done 🎉")
+    func beside(_ name: String, _ read: String, _ pieces: [(String, CGFloat)], _ want: String) {
+        var x: CGFloat = 0
+        let shared = pieces.map { text, width in defer { x += width }; return SharedText(text, CGRect(x: x, y: 0, width: width, height: 20)) }
+        let got = Page([TextLine(text: read, confidence: 1, bounds: CGRect(x: 0, y: 0, width: x, height: 20))]).settled(by: shared).text()
+        expect("exact: " + name, got == want, got)
+    }
+    beside("the space beside a link", "Auto Save is set to on", [("Auto Save", 90), ("is set to on", 120)], "Auto Save is set to on")
+    beside("a link with a full stop", "Read more about the harb0ur .", [("Read more about ", 150), ("the harbour", 100), (".", 5)], "Read more about the harbour.")
     // A screen full of text against apps that say a lot, with a slip in every line.
     let long = (0..<60).map { "line \($0) of the timetable: the ferry number \($0 * 37) leaves the harbour at nine and is back by noon" }
     let lines = long.enumerated().map { TextLine(text: $1.replacingOccurrences(of: "harbour", with: "harb0ur"), confidence: 1, bounds: CGRect(x: 0, y: CGFloat($0) * 20, width: 800, height: 18)) }
@@ -128,6 +136,12 @@ func check(_ engine: Engine) throws {
     agree("quotes and dashes", "\"It's\" 5-7 km", ["“It’s” 5–7 km"], "“It’s” 5–7 km")
     agree("a dash that never breaks", "Wi-Fi network", ["Wi\u{2011}Fi network"], "Wi-Fi network")
     agree("a number the list draws", "1. Bring a coat", ["Bring a coat"], "1. Bring a coat")
+    agree("a short number inside a word", "10", ["Notification Center"], "10")
+    agree("a number that could be a word", "1", ["Yes, I am"], "1")
+    agree("a code in a cell of its own", "111-00", ["lI1-O0"], "lI1-O0")
+    agree("a short code among others", "0O0", ["use O0O or 0OO", "O0O"], "O0O")
+    agree("a single letter inside a word", "X", ["Extensions"], "X")
+    agree("a short word with a slip", "naive", ["a naïve plan"], "naïve")
     agree("nothing to compare with", "Hello", [""], "Hello")
     if failures > 0 { exit(1) }
 }

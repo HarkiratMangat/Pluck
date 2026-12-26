@@ -21,7 +21,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 
 **Screen recording:** macOS uses this name for any app that takes a picture of the screen. Pluck takes one when you select an area, and only of that area. With **Freeze the screen while selecting** turned on, it takes the whole screen for as long as you're selecting.
 
-**Accessibility:** only if you turn on **Use exact text from apps**. macOS uses this name for apps that may look inside other apps, and it allows far more than Pluck does with it. While you make a capture, Pluck asks the apps under your selection for the text they show there, uses it to correct what it read, and forgets it. Password fields are skipped. It never clicks, types or changes anything. Turn the switch off and Pluck stops asking; you can take the permission back in System Settings.
+**Accessibility:** only if you turn on **Use exact text from apps**. macOS uses this name for apps that may look inside other apps, and it allows far more than Pluck does with it. While you make a capture, Pluck asks the apps under your selection for the text they show there, uses it to correct what it read, and forgets it. Password fields are skipped. It never clicks or types. The one thing it changes: Chrome, and apps built like it, share their text only when told that something reads it, so Pluck switches that on when you capture from them, and off again five minutes after the last capture, or when it quits. Turn the switch off and Pluck stops asking; you can take the permission back in System Settings.
 
 **Exported settings** are a plain file that includes your blocked phrases and find and replace rules, so keep it somewhere safe. History and keys are never in it.
 

@@ -41,6 +41,8 @@ enum Exact {
     /// An app's words, with what nobody sees taken out and every kind of space made one.
     struct Source {
         var characters: [Character] = [], keys: [Int] = []
+        /// Where one piece touches the next.
+        var seams: Set<Int> = []
         init(_ text: String) {
             for c in text {
                 if c.isWhitespace { if let last = characters.last, last != " " { characters.append(" ") }; continue }
@@ -52,6 +54,7 @@ enum Exact {
         init(joining pieces: [(source: Source, bounds: CGRect)], height: CGFloat) {
             for (i, piece) in pieces.enumerated() {
                 if i > 0, piece.bounds.minX - pieces[i - 1].bounds.maxX > height * 0.15, characters.last != " " { characters.append(" ") }
+                if i > 0 { seams.insert(characters.count) }
                 characters += characters.last == " " ? Array(piece.source.characters.drop { $0 == " " }) : piece.source.characters
             }
             keys = characters.map(Exact.key)
@@ -101,8 +104,9 @@ enum Exact {
     static func settle(_ read: String, by sources: [Source], isUnsure: Bool = false) -> String? {
         let line = Array(read), keys = line.map(key)
         guard line.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
-        // One slip in seven letters. A short word may differ by one letter, and one of three or less by none.
-        let most = max(line.count >= 4 ? 1 : 0, line.count / 7)
+        if line.count < 8 { return short(line, keys, by: sources, isUnsure) }
+        // One slip in seven letters.
+        let most = line.count / 7
         // Nearly every line has no slip or one, and looking for few is much quicker than looking for many.
         for limit in [0, 1, 3].filter({ $0 < most }) + [most] {
             var best: (cost: Int, text: [Character])?
@@ -115,6 +119,26 @@ enum Exact {
         }
         return nil
     }
+
+    /// Few letters turn up inside other words by chance: 10 looks like the "io" of "Notification". So they have to be words
+    /// of their own there, and a number has to be all that the app says.
+    private static func short(_ line: [Character], _ keys: [Int], by sources: [Source], _ isUnsure: Bool) -> String? {
+        let n = line.count, isNumber = line.allSatisfy(\.isNumber)
+        var best: (cost: Int, text: [Character])?
+        for source in sources where source.keys.count >= n && (!isNumber || source.keys.count == n) {
+            let c = source.characters
+            func isEdge(_ j: Int) -> Bool { j == 0 || j == c.count || !isWord(c[j - 1]) || !isWord(c[j]) }
+            for j in 0...(c.count - n) where isEdge(j) && isEdge(j + n) {
+                let slips = (0..<n).count { keys[$0] != source.keys[j + $0] }
+                // The very same words end the search: nothing is to be put right.
+                if slips == 0, c[j..<(j + n)].elementsEqual(line) { return String(line) }
+                guard slips <= min(n >= 4 ? 1 : 0, best.map { $0.cost - 1 } ?? 1) else { continue }
+                if let found = align(line, keys, source, j..<(j + n), most: slips, isUnsure) { best = found }
+            }
+        }
+        return best.map { String($0.text) }
+    }
+    private static func isWord(_ c: Character) -> Bool { c.isLetter || c.isNumber }
 
     /// With at most `most` slips, one of `most` + 1 pieces of the line has none. Only where one turns up is it worth looking closer.
     private static func closest(_ line: [Character], _ keys: [Int], in source: Source, most: Int, _ isUnsure: Bool) -> (cost: Int, text: [Character])? {
@@ -180,8 +204,10 @@ enum Exact {
                 j -= 1
             } else {
                 // Seen, but not mentioned: an emoji drawn beside the words, the dot of a list, or a figure that is new. Only a poor reading invents letters.
-                let c = line[i - 1]
-                if !(c == " " || (c.isLetter || c.isPunctuation) && c != "…" && isUnsure) { out.append(c); asRead.append(c) }
+                let c = line[i - 1], at = window.lowerBound + j
+                // Browsers leave out the space beside a link, so between two pieces the eye is right.
+                let isGap = c == " " && source.seams.contains(at) && at < source.characters.count && isWord(source.characters[at - 1]) && isWord(source.characters[at])
+                if isGap || !(c == " " || (c.isLetter || c.isPunctuation) && c != "…" && isUnsure) { out.append(c); asRead.append(c) }
                 i -= 1
             }
         }

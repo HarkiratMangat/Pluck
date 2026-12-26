@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
-    func applicationWillTerminate(_ notification: Notification) { History.shared.flush() }
+    func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Sharing.shared.stop() }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func perform(_ action: Action) {
