@@ -40,17 +40,18 @@ Square ends, straight lines. **A mark is a row of squares**, and a square is as 
 ■  ■  ■  □  □   corner
 ```
 
-There are **three sizes**, and nothing in between. Each step up is ¼ point thicker and one square longer.
+A mark is **three squares long**. Where the marks themselves lead, in the pointer and the logo, it is four. There are **three thicknesses**, ¼ point apart, which makes three sizes and nothing in between.
 
 | Size | Squares | One square | Length | For |
 |---|---|---|---|---|
-| Small | 2 | 1.25 | 2.5 | inside an icon: the menu bar, Capture Text in the menu |
+| Small | 3 | 1.25 | 3.75 | inside an icon: the menu bar, Capture Text in the menu |
 | Medium | 3 | 1.5 | 4.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection |
 | Large | 4 | 1.75 | 7 | alone: the pointer, the line in the welcome picture, and the app icon, where it is drawn 16 times larger |
 
 - **Choose a size, never a number.** A new place that fits none of the three is a reason to think again, not to add a fourth.
 - For drawing: measured from the point where the two marks would cross, a mark begins after 1½ squares.
-- Marks round a shape, such as a tab or a selection, cross exactly at its corners. Marks round a symbol leave it about one square of room, to the nearest ¼ point, so that they fall on whole pixels.
+- Marks round a shape, such as a tab or a selection, cross exactly at its corners. Marks round a symbol leave it about one square of room, a little less in the menu bar, to the nearest ¼ point, so that they fall on whole pixels.
+- macOS gives a menu bar icon 22 points of height. Small marks round a box of 10.75 fill exactly that, so the symbol between them is 9. Two squares would leave room for a larger symbol, but look like dashes.
 - The pointer turns into the selection by going from Large to Medium.
 - One exception: in the app icon at 32 pixels and below the marks are thicker and shorter, to be seen at all.
 
@@ -77,7 +78,7 @@ Apple's symbols, in line style, and a few of Pluck's own where Apple has none. A
 
 | Place | Size of the ink | Canvas |
 |---|---|---|
-| Menu bar, showing what happened | about 10 | 22 |
+| Menu bar, showing what happened | about 9 | 22 |
 | Menu and sidebar | about 14 | 26 by 22 |
 | Notification | about 14.5 | 32 |
 | Small ones on controls | 8 to 14 | 12 to 16 |
