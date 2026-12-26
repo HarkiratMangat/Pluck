@@ -30,25 +30,59 @@ At each corner of an area stand two short lines, one level and one upright. They
    ╷          ╷
 ```
 
-Always drawn by `Ink.cropMarks(around:gap:length:)`, or as a shape by `CropMarks`. Square ends, straight lines.
+Square ends, straight lines, and **one proportion for all of them**, counted in the thickness of their own line:
 
-| Where | What lies between them | Gap | Length | Line | Colour |
-|---|---|---|---|---|---|
-| App icon, of 1024 | the place a slip was lifted from | 40 | 112 | 30 | blue glass |
-| Menu bar | the letter **a**, then a tick | 1 | 3.25 | 1.5 | one colour, by macOS |
-| Selection | the area being captured | 5 | 9 | 1.5 | `pencil`, over `casing` 2.5 |
-| Notification | the icon of what happened | 1 | 5 | 1.5 | the ink of that icon |
-| Settings | the row of the open pane | 1.5 | 5 | 1.5 | the ink of that row, at 65% |
-| Welcome | the line to try it on | 5 | 16 | 1.25 | `#339ECC` |
+| | Lines |
+|---|---|
+| Gap, from the corner to where a mark begins | 1½, which leaves one line of clear space |
+| Length | 3, or 4 where the marks stand alone |
+| Room round a symbol they hold | 1, to the nearest ¼ point, so that the marks fall on whole pixels |
+| Room round a shape they trim, such as a slip or a selection | none. They stand on its corners |
+
+So there is only one thing to choose, how thick the line is:
+
+| Line | For | Gap | Length |
+|---|---|---|---|
+| 1 | inside an icon: the menu bar, the menu | 1.5 | 3 |
+| 1.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection | 2.25 | 4.5 |
+| 1.75 | alone: the pointer, the line in the welcome picture | 2.6 | 7 |
+| 28 of 1024 | alone: the app icon | 42 | 112 |
+
+The pointer turns into the selection by going from the third row to the second. The only exception is the app icon at 32 pixels and below, where the marks are thicker and shorter to be seen at all.
+
+Colours: the ink of what they hold, at 65% round the open tab. White round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
+
+*Settled for the new look, which is being built on this branch. Until it is in, `Ink.cropMarks` still has the older numbers: 1.5 thick, with gaps from 1 to 5 and lengths from 3.25 to 16.*
 
 - **Do** put them round one thing per surface.
 - **Don't** let two lines meet in a corner. That is a viewfinder or a scanner, not a crop mark.
 - **Don't** round them, fill them, or use them round a button, a heading or a group.
 - **Don't** put them round the name. They would compete with the thing that matters.
 
+## Icons
+
+Apple's symbols, in line style, and a few of Pluck's own where Apple has none. All of them are set the same way:
+
+| Rule | Why |
+|---|---|
+| Placed by their **ink**, what is really drawn, not by the box macOS gives them | the boxes have uneven room, up to 0.8 points |
+| All about **one size** in one place, measured as the square root of ink width times ink height | Apple's run from 11 to 17 points at the same type size |
+| Lines about **1.5 thick**, like the crop marks | so that symbol and marks look drawn by one hand |
+| Straight lines stand on **whole pixels** of a Retina display | text, table, QR code, picture, plus and sidebar are drawn by hand for that |
+| A triangle stands a little high, 0.35 to 0.5 points | centred by its box it looks low |
+
+| Place | Size of the ink | Canvas |
+|---|---|---|
+| Menu bar, showing what happened | about 10 | 22 |
+| Menu and sidebar | about 14 | 26 by 22 |
+| Notification | about 14.5 | 32 |
+| Small ones on controls | 8 to 14 | 12 to 16 |
+
+*Settled for the new look, like the crop marks.*
+
 ## App icon
 
-A slip with a small **p** on it, lifted out from between its crop marks. Drawn by `scripts/icon.swift` the way macOS draws its own icons: a plain ground lit from above, layers of tinted glass on it, light along their edges, soft shadows in their own colour, and the outline of Apple's icons (corner 212 of 824). At 32 pixels and below the marks are thicker and the slip is larger.
+A slip of white glass with four dark lines of text on it, lifted out from between its crop marks. About 30% of what is below shows through. Drawn by `scripts/icon.swift` the way macOS draws its own icons: a plain ground lit from above, layers of glass on it, light along their edges, soft shadows in their own colour, and the outline of Apple's icons (corner 212 of 824). At 32 pixels and below the marks are thicker, the slip is larger, and there are three lines, or two at 16.
 
 | Colour | For |
 |---|---|
@@ -95,7 +129,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Description | 11, `detail` | under a row, in the notification, the version |
 | Captured text | 14, or 13 fixed-width for code | History |
 
-**The serif is Pluck's voice**, and it is only for the name, the welcome line and the **p** of the icon. Rows, titles and buttons are never set in it.
+**The serif is Pluck's voice**, and it is only for the name and the welcome line. Rows, titles and buttons are never set in it.
 
 ## Space, corners and lines
 
