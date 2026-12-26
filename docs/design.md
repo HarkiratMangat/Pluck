@@ -34,7 +34,7 @@ Always drawn by `Ink.cropMarks(around:gap:length:)`, or as a shape by `CropMarks
 
 | Where | What lies between them | Gap | Length | Line | Colour |
 |---|---|---|---|---|---|
-| App icon, of 1024 | the letter **a** | 34 | 112 | 17 | `#1C92C2` |
+| App icon, of 1024 | the place a slip was lifted from | 40 | 112 | 30 | blue glass |
 | Menu bar | the letter **a**, then a tick | 1 | 3.25 | 1.5 | one colour, by macOS |
 | Selection | the area being captured | 5 | 9 | 1.5 | `pencil`, over `casing` 2.5 |
 | Notification | the icon of what happened | 1 | 5 | 1.5 | the ink of that icon |
@@ -45,6 +45,15 @@ Always drawn by `Ink.cropMarks(around:gap:length:)`, or as a shape by `CropMarks
 - **Don't** let two lines meet in a corner. That is a viewfinder or a scanner, not a crop mark.
 - **Don't** round them, fill them, or use them round a button, a heading or a group.
 - **Don't** put them round the name. They would compete with the thing that matters.
+
+## App icon
+
+A slip with a small **p** on it, lifted out from between its crop marks. Drawn by `scripts/icon.swift` the way macOS draws its own icons: a plain ground lit from above, layers of tinted glass on it, light along their edges, soft shadows in their own colour, and the outline of Apple's icons (corner 212 of 824). At 32 pixels and below the marks are thicker and the slip is larger.
+
+| Colour | For |
+|---|---|
+| Paper | Pluck |
+| Night | the test build, Pluck Nightly, so that nobody takes one for the other |
 
 ## Colour
 
@@ -86,7 +95,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Description | 11, `detail` | under a row, in the notification, the version |
 | Captured text | 14, or 13 fixed-width for code | History |
 
-**The serif is Pluck's voice**, and it is only for the name, the welcome line and the **a** of the icon. Rows, titles and buttons are never set in it.
+**The serif is Pluck's voice**, and it is only for the name, the welcome line and the **p** of the icon. Rows, titles and buttons are never set in it.
 
 ## Space, corners and lines
 
