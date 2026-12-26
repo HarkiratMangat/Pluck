@@ -66,22 +66,24 @@ Colours: the ink of what they hold, at 65% round the open tab. White round a sel
 
 ## Icons
 
-Apple's symbols, in line style, and a few of Pluck's own where Apple has none. All of them are set the same way:
+Apple's symbols, in line style, and a few of Pluck's own where Apple has none. **Every icon is drawn once.** A place chooses a size, never a shape or a weight:
 
-| Rule | Why |
-|---|---|
-| Placed by their **ink**, what is really drawn, not by the box macOS gives them | the boxes have uneven room, up to 0.8 points |
-| All about **one size** in one place, measured as the square root of ink width times ink height | Apple's run from 11 to 17 points at the same type size |
-| Lines about **1.5 thick**, like the crop marks | so that symbol and marks look drawn by one hand |
-| Straight lines stand on **whole pixels** of a Retina display | text, table, QR code, picture, plus and sidebar are drawn by hand for that |
-| A triangle stands a little high, 0.35 to 0.5 points | centred by its box it looks low |
+| Size | Ink | Lines | Bars, as in text and plus | For |
+|---|---|---|---|---|
+| Small | about 9 | 1.25 | 1.5 | between small crop marks: the menu bar, Capture Text in the menu |
+| Regular | about 14.5 | 1.5 | 2 | the menu, the sidebar, the notification |
 
-| Place | Size of the ink | Canvas |
-|---|---|---|
-| Menu bar, showing what happened | about 9 | 22 |
-| Menu and sidebar | about 14 | 26 by 22 |
-| Notification | about 14.5 | 32 |
-| Small ones on controls | 8 to 14 | 12 to 16 |
+**An icon's lines are as thick as the crop marks of its size.** So lines don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point, too faint beside the marks. Should a larger size ever be needed, it goes on the same way: 5.5 points larger, ¼ point thicker.
+
+A new icon:
+
+1. Draw it in outline at Regular. The same parts in the same proportions make Small. Nothing is left out or added.
+2. One of Apple's: take whichever of its weights comes closest to the lines of that size, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
+3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
+4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
+5. Look at both sizes side by side, at the same height. They should look like one drawing.
+
+The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
 
 *Settled for the new look, like the crop marks.*
 
