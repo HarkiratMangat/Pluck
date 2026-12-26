@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
-Two things are still open: how much of the app icon the menu bar icon shows at rest, and whether Copy Recent becomes violet and Capture Without Saving magenta.
+One thing is still open: whether Copy Recent becomes violet and Capture Without Saving magenta.
 
 ## The idea
 
@@ -204,13 +204,22 @@ Settings and the notification lie on the same sheet, `Glass`. macOS blurs what i
 ## The parts
 
 ### Menu bar icon
-**At rest:** small crop marks round a box of 8.75, and a slip of 8, lifted up and to the right by a point and leaning 10°. It is the app icon in one colour. macOS picks that colour.
+**At rest** it is the app icon in one colour, which macOS picks: small crop marks round a box of 8.75, and a solid slip. As in the app icon, the slip is **large and lies on the top right marks**.
+
+| The slip | |
+|---|---|
+| Size | 10, corners 1.35 |
+| Middle | 1.5 to the right and 2 up from the middle of the marks |
+| Leans | 10° to the right |
+| Clear edge | 0.75 all round, cut out of the marks. One colour can't show otherwise what lies on what |
+
+It covers part of the two marks at the top right and touches no other. The blue square below and the lines of text are left out: at this size they are only noise.
 
 **After a capture** it says what happened: the notification's own symbol, at the small size, between the marks and in the same ink. The colours follow the menu bar, not the windows: it can be dark while they are light.
 
 | Moment | What moves | Time |
 |---|---|---|
-| Caught | the marks close in by a square, and the slip straightens | 0.09 s |
+| Caught | the marks close in by a square, and the slip straightens and shrinks to 8 to fit between them | 0.09 s |
 | Coloured | marks and slip take the ink | by 0.13 s |
 | Turned over | the slip turns like a card, and its other side is the symbol. The marks move out by a point to make room | by 0.28 s |
 | Held | a success 1.6 s; a problem, or nothing found, 3 s | |
@@ -411,6 +420,8 @@ So that nobody has to try them again without a reason.
 | A setting of its own for the failure sound | One choice is enough. None turns both off |
 | A gap and a length of its own for each place with crop marks | Every place looked a little different, and nobody could say why |
 | Crop marks two squares long in the menu bar | Stubby. They look like dashes |
+| A small slip between the marks in the menu bar | It didn't look like the app icon, where the slip is large and lies on the marks |
+| A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
 | Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
 | Icons filled, in two tones, or on tiles | Line icons go with crop marks |
