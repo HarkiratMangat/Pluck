@@ -30,25 +30,29 @@ At each corner of an area stand two short lines, one level and one upright. They
    ╷          ╷
 ```
 
-Square ends, straight lines, and **one proportion for all of them**, counted in the thickness of their own line:
+Square ends, straight lines. **A mark is a row of squares**, and a square is as wide as the mark is thick. The corner itself stays empty, so does the square after it, and then the mark begins:
 
-| | Lines |
-|---|---|
-| Gap, from the corner to where a mark begins | 1½, which leaves one line of clear space |
-| Length | the more room there is, the longer: 2 inside an icon, 3 round something, 4 alone |
-| Room round a symbol they hold | 1, to the nearest ¼ point, so that the marks fall on whole pixels |
-| Room round a shape they trim, such as a slip or a selection | none. They stand on its corners |
+```
+            ■
+            ■
+            ■
+            □   empty
+■  ■  ■  □  □   corner
+```
 
-So there is only one thing to choose, how thick the line is:
+There are **three sizes**, and nothing in between. Each step up is ¼ point thicker and one square longer.
 
-| Line | For | Gap | Length |
-|---|---|---|---|
-| 1.25 | inside an icon: the menu bar, the menu | 1.9 | 2.5 |
-| 1.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection | 2.25 | 4.5 |
-| 1.75 | alone: the pointer, the line in the welcome picture | 2.6 | 7 |
-| 28 of 1024 | alone: the app icon | 42 | 112 |
+| Size | Squares | One square | Length | For |
+|---|---|---|---|---|
+| Small | 2 | 1.25 | 2.5 | inside an icon: the menu bar, Capture Text in the menu |
+| Medium | 3 | 1.5 | 4.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection |
+| Large | 4 | 1.75 | 7 | alone: the pointer, the line in the welcome picture, and the app icon, where it is drawn 16 times larger |
 
-The pointer turns into the selection by going from the third row to the second. The only exception is the app icon at 32 pixels and below, where the marks are thicker and shorter to be seen at all.
+- **Choose a size, never a number.** A new place that fits none of the three is a reason to think again, not to add a fourth.
+- For drawing: measured from the point where the two marks would cross, a mark begins after 1½ squares.
+- Marks round a shape, such as a tab or a selection, cross exactly at its corners. Marks round a symbol leave it about one square of room, to the nearest ¼ point, so that they fall on whole pixels.
+- The pointer turns into the selection by going from Large to Medium.
+- One exception: in the app icon at 32 pixels and below the marks are thicker and shorter, to be seen at all.
 
 Colours: the ink of what they hold, at 65% round the open tab. White round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
 
