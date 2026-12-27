@@ -13,7 +13,7 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 Still open:
 
 - **The icon that opens a list.** Suggested: one chevron. Today it is two, up and down. Also drawn: a triangle, two triangles, a chevron in a ring.
-- **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the line at the foot.
+- **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the lines at the foot. Asked for and settled: the glass, the sidebar that tucks away, icons in the menus, the title in the sidebar, Clear History, swiping, and selecting several.
 
 ## The idea
 
@@ -373,12 +373,23 @@ A second tile, for Accessibility, is there only for people who turned on exact t
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. |
 
 ### Quit pill
-Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. Pluck draws no other red button.
+Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
 ### History
-A macOS split window with a list, a search field and the text. The toolbar never changes shape: what can't be used is dimmed, not removed.
+The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 620 by 360. The toolbar never changes shape: what can't be used is dimmed, not removed.
 
-**The header** has the title at the left and four groups at the right, each on a ground of its own:
+**The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
+
+**Hidden, the sidebar is tucked away, not gone.** The text never reaches the edge of the window. A strip of 26 is left free, in the lighter glass of the sidebar, and in it shows the edge of the panel, 15 wide with corners of 12.
+
+| | |
+|---|---|
+| Comes out | the pointer rests on the strip for 0.06 s, someone clicks the strip, or ⌘F |
+| Looks like | a floating panel over the text: 8 from the left and the foot, corners 12, menu glass, a soft shadow |
+| Goes back | 0.22 s after the pointer has left it, when someone clicks the text, or with Escape. Never while its search field is in use |
+| Moves | 0.24 s, as the sidebar in Settings. With Reduce Motion it is simply there |
+
+**The header** has four groups, each on a ground of its own: Text at the left, the others at the right:
 
 | Group | Holds |
 |---|---|
@@ -408,11 +419,17 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 - **Writing Tools are Apple's own**, never something like them. The group is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
 - Open Link, for a capture that is a link, stands beside Copy in its group.
 - **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
-- The window is at least 680 wide, so that the header always fits.
+- **Every row of a menu has an icon**, regular, at 85% of the text colour.
 
 **The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. The pointer on one shows a pin at its right; a pinned one keeps it. Pinned captures are never removed by the limits under History in Settings.
 
-**The foot** says how many words and characters there are, or are selected, and when it was captured. 11, `detail`.
+- **Swipe a capture to the left** with two fingers, or drag it with the mouse: Copy (`#1A83B8`), Pin (`#7A62EA`) and Delete (`#D8453A`) come out from the right, 126 wide together. Past 45% they stay, else they go back. Only one row is open at a time. A swipe alone never deletes, however far.
+- **Several at once:** ⌘-click, ⇧-click, ⌘A, or Select, which gives every row a round box. The foot of the sidebar then says how many are selected, with All, Copy, Pin and Delete. Copied together, they are joined with a new line between them.
+- **Deleting can be undone** for 6 s, in a small note at the top right, and with ⌘Z.
+
+**The foot of the sidebar** says how many captures there are, and has **Clear History…** in small grey words: it is there, but never the first thing seen. It asks "Clear all saved captures?" and says that pinned ones stay, with a box to clear those too. The same in Settings.
+
+**The foot of the text** says how many words and characters there are, or are selected, and when it was captured. 11, `detail`.
 
 ### Welcome
 A paper sheet, white in both looks, ruled in `pencil`, with a line of type between crop marks to try Pluck on. Below it one title, one or two sentences, and one button.
@@ -480,6 +497,7 @@ So that nobody has to try them again without a reason.
 | Crop marks round the name | Two frames in one sidebar compete |
 | The name beside the window buttons | Too small, and too close to them |
 | A sidebar as a floating panel | The look of macOS 26. Since macOS 27 a sidebar reaches the edge of the window |
+| History in macOS's plain grey | Ugly beside Settings |
 | The deep tint in light mode | Plain white, and nothing shows through |
 | The captured text in the notification | Others may be looking |
 | Menu rows with filled, coloured icons | Too loud for something that opens many times a day |
