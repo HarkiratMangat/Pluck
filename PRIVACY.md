@@ -9,6 +9,7 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 | | |
 |---|---|
 | Pictures of the screen | in memory while the text is read, then gone. Never written to disk |
+| Help from macOS | where Pluck is unsure, the reader built into macOS looks at the same picture, on your Mac and in memory |
 | Your wallpaper | its file is read for the colours behind Pluck's windows. A small, blurred copy stays in memory |
 | Photos and scans from your iPhone or iPad | macOS brings them over. Pluck reads them in memory and never writes them to disk |
 | Copied text | on your clipboard |

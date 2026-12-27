@@ -53,12 +53,15 @@ Measured on 27 December 2026 with 225 pictures from public collections. Pluck is
 |---|--:|--:|--:|--:|--:|
 | **Pluck, Accurate** | 18 | 89 | 93 | 61 | 0.3 s |
 | **Pluck, Fastest** | 24 | 82 | 88 | 47 | 0.1 s |
+| **Pluck, Accurate, together with macOS** | 11 | 91 | 93 | 64 | see below |
 | GLM-OCR | **2** | 89 | **97** | **85** | 3.6 s |
 | PaddleOCR-VL | 2 | 82 | 94 | 69 | 6.1 s |
 | Apple's Vision, in macOS | 13 | 78 | 89 | 58 | 0.1 s |
 | Apple's Live Text, in macOS | 11 | 91 | 90 | 57 | 0.2 s |
 | docTR, PARSeq | 28 | **90** | 94 | 42 | 1.1 s |
 | docTR, small | 38 | 88 | 92 | 27 | 0.3 s |
+| Florence-2 base | 26 | 65 | 87 | 69 | 6.6 s |
+| OpenOCR, large | 36 | 75 | 88 | 54 | 0.5 s |
 | OpenOCR mobile | 39 | 52 | 86 | 52 | 0.2 s |
 | Tesseract, English | 52 | 59 | 41 | 3 | 0.3 s |
 | EasyOCR | 60 | 52 | 64 | 35 | 3.9 s |
@@ -67,11 +70,30 @@ Handwriting counts wrong letters in 100, so less is better. The other three coun
 
 **The large models read handwriting and photos far better than anything small.** These collections have been public for years, and the large models have probably learned from some of them, so their lead may look bigger than it is.
 
+### Together with macOS
+
+Pluck's own model is the better reader for a screen, and macOS's for handwriting. So Pluck asks macOS too, and takes its word only for lines that its own model was unsure of or missed.
+
+| | Pluck's model alone | Together |
+|---|--:|--:|
+| Handwriting, wrong letters in 100 | 18 | **11** |
+| Scanned forms, words missed in 100 | 11.1 | **8.5** |
+| Signs and streets, words missed in 100 | 39 | **36** |
+| Receipts, words missed in 100 | **6.7** | 7.0 |
+| Arabic and Persian, wrong characters in 100 | 9.5 | **7.2** |
+| English on screens, wrong characters in 100 | 0.2 | 0.2 |
+| Code, symbols and the other languages | | the same |
+
+- None of the 245 pictures of screen text got worse, and none of the English, code or European ones made Pluck ask while capturing. An ordinary capture is as fast as before.
+- Where macOS is asked, a capture takes about 0.2 s longer. OCR an Image always asks, at the same time as it reads.
+- macOS prepares its Vision reader for each app anew, which took one to two minutes here. Until that is done, Pluck uses Live Text, which is the same reader without the places of the lines. It was ready in half a second.
+- The limits were chosen on half of these pictures and checked on the other half, with a first version of the rules.
+
 ## What to make of it
 
 - **PaddleOCR-VL reads other scripts better than Pluck**, Arabic and Persian above all, and English by a hair. Pluck is ahead on small text, symbols and European languages. PaddleOCR-VL also takes about twelve times as long, ten times the memory, and a 1.8 GB download.
 - **Tesseract is close on clean English.** It falls behind on small text and symbols, and it has to be told the language.
-- **Pluck's weak spots** are Arabic and Persian, at 7 to 10 errors in 100 characters.
+- **Pluck's weak spots** are Arabic and Persian, at 7 to 10 errors in 100 characters with its own model. For Arabic it now asks macOS, which reads it almost without a mistake.
 - **The Fastest model** more than halves the wait. It can't read Japanese.
 
 ## Why you should doubt this a little

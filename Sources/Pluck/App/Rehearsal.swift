@@ -270,6 +270,21 @@ enum Rehearsal {
                 let last = await time { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false) }
                 print("alone \(alone) ms, behind four \(givesUp ? "given up" : "still wanted") \(last) ms")
             }
+        case "look": // look file: what Pluck reads alone, who answered for macOS, how long that took, and what comes out
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))), var result = try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: true) else { return print("not read") }
+            print("alone: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))  doubtful \(result.page.isDoubtful)")
+            var seen: [Sighting] = []
+            let start = CFAbsoluteTimeGetCurrent()
+            seen = await MacReader.shared.look(at: image)
+            let took = CFAbsoluteTimeGetCurrent() - start
+            result.join(seen)
+            print("macOS: \(MacReader.shared.last?.rawValue ?? "none") \(seen.count) lines \(String(format: "%.2f", took)) s")
+            print("together: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))")
+        case "looks": // looks file: the picture as a screen, read by drawing an area. Who was asked, and how long it took
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
+            MacReader.shared.last = nil
+            let start = CFAbsoluteTimeGetCurrent(), text = await CaptureController.shared.rehearse(image, CGRect(x: 0, y: 0, width: image.width, height: image.height), scale: 1)?.text(TextOptions()) ?? "failed"
+            print("capture: \(text.replacingOccurrences(of: "\n", with: " / "))  macOS \(MacReader.shared.last?.rawValue ?? "not asked"), \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - start)) s")
         case "picture": // picture history|cleanup|kept|welcome|card|link|unsaved|nothing|failure file [dark]: other windows as pictures, without showing them
             let view: NSView, size: NSSize
             switch words[1] {

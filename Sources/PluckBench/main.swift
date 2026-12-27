@@ -44,6 +44,19 @@ func check(_ engine: Engine) throws {
     expect("empty cells keep their place between tabs", gapped.contains("Hallan\t\t11:40"), gapped)
     let wrapped = try text(wrappedTableScene()) { $0.tables = .csv }
     expect("wrapped cells stay in their row", wrapped == "Day,Plan,Who\nMonday,Fix the harbour gate and paint the benches,Ana\nTuesday,Rest,Everyone\nFriday,Market in the morning then fish by the boats,Ben", wrapped)
+    func line(_ text: String, _ sure: Float, _ y: CGFloat) -> TextLine { TextLine(text: text, confidence: sure, bounds: CGRect(x: 10, y: y, width: 300, height: 20)) }
+    func seen(_ text: String, _ y: CGFloat? = nil, _ sure: Float = 1) -> Sighting { Sighting(text, confidence: sure, bounds: y.map { CGRect(x: 12, y: $0, width: 290, height: 18) }) }
+    let mixed = Page([line("Ferry to Hallan", 0.99, 10), line("bat t h hey arerer", 0.6, 50), line("⌘ Paste", 0.7, 90), line("|| .:", 0.3, 130)])
+    let placed = mixed.joined(with: [seen("Ferrv to Hallan", 11), seen("but to a child they are", 51), seen("# Paste", 91), seen("Gate four", 171), seen("%x", 211, 0.3)]).text().replacingOccurrences(of: "\n\n", with: "\n")
+    expect("macOS counts only for lines in doubt, and for ones nobody saw", placed == "Ferry to Hallan\nbut to a child they are\n⌘ Paste\nGate four", placed)
+    let unplaced = Page([line("Ferry to Hallan at nine", 0.99, 10)]).joined(with: [seen("Ferrv to Hallan at nine"), seen("Harbour market")]).text()
+    expect("without places, only what is missing is added", unplaced.hasPrefix("Ferry to Hallan at nine") && unplaced.contains("Harbour market") && !unplaced.contains("Ferrv"), unplaced)
+    let greek = Page([line("Καλημέρα σε όλους", 0.6, 10)]).joined(with: [seen("KaAnuepa oe oAouc", 10)]).text()
+    expect("another script stays as Pluck read it", greek == "Καλημέρα σε όλους", greek)
+    let arabic = Page([line("تم نقل الاجتماع إلى الساعة", 0.95, 10)]).joined(with: [seen("تم نقل الاجتماع إلى الساعة 3", 10)]).text()
+    expect("Arabic is macOS's", arabic.contains("3"), arabic)
+    let sure = try specimens().map { try engine.read($0.render()) }.filter(\.isDoubtful).count
+    expect("ordinary text never asks macOS", sure == 0, "\(sure) specimens do")
     let notTable = try text(specimens()[0].render()) { $0.tables = .markdown }
     expect("prose is no table", !notTable.contains("|"), notTable)
     let codeTable = try text(specimens()[8].render()) { $0.tables = .csv }
@@ -217,6 +230,25 @@ func makeCrops(_ directory: URL, _ input: URL, _ out: String) throws {
 }
 
 /// Reads every picture named in a truth file and writes what was read, with times, for comparing models.
+/// Reads the pictures and joins each page with what macOS saw on them: --join files.json seen.json out.json. A line without "b" has no place.
+func joinSet(_ models: URL, _ files: [URL]) throws {
+    let engine = try Engine(directory: models)
+    let set = try JSONSerialization.jsonObject(with: Data(contentsOf: files[0])) as! [[String: Any]]
+    let seen = Dictionary(uniqueKeysWithValues: ((try JSONSerialization.jsonObject(with: Data(contentsOf: files[1])) as! [String: Any])["results"] as! [[String: Any]]).map { ($0["file"] as! String, $0) })
+    var results: [[String: Any]] = []
+    for item in set {
+        let name = item["file"] as! String, image = NSBitmapImageRep(data: try Data(contentsOf: files[0].deletingLastPathComponent().appendingPathComponent("set/" + name)))!.cgImage!
+        let page = try engine.read(image), size = (CGFloat(image.width), CGFloat(image.height)), facts = seen[name]!
+        let sightings = (facts["lines"] as? [[String: Any]])?.map { line -> Sighting in
+            let b = (line["b"] as! [Double]).map { CGFloat($0) }
+            return Sighting(line["t"] as! String, confidence: Float(line["c"] as! Double), bounds: CGRect(x: b[0] * size.0, y: b[1] * size.1, width: (b[2] - b[0]) * size.0, height: (b[3] - b[1]) * size.1))
+        } ?? (facts["text"] as! String).split(separator: "\n").map { Sighting(String($0)) }
+        let start = CFAbsoluteTimeGetCurrent(), joined = page.joined(with: sightings)
+        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "script": page.unreadable ?? "", "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
+    }
+    try JSONSerialization.data(withJSONObject: ["results": results]).write(to: files[2])
+}
+
 func readSet(_ directory: URL, _ truth: URL, _ out: URL) throws {
     func cpu() -> Double {
         var u = rusage(); getrusage(RUSAGE_SELF, &u)
@@ -236,7 +268,7 @@ func readSet(_ directory: URL, _ truth: URL, _ out: URL) throws {
         try autoreleasepool {
             let picture = image(item["file"]!), t = CFAbsoluteTimeGetCurrent()
             let page = try engine.read(picture)
-            results.append(["file": item["file"]!, "ms": (CFAbsoluteTimeGetCurrent() - t) * 1000, "text": page.text(), "conf": page.lines.map { Double($0.confidence) }])
+            results.append(["file": item["file"]!, "ms": (CFAbsoluteTimeGetCurrent() - t) * 1000, "text": page.text(), "conf": page.lines.map { Double($0.confidence) }, "lines": page.lines.map { ["t": $0.text, "c": Double($0.confidence), "b": [$0.bounds.minX, $0.bounds.minY, $0.bounds.maxX, $0.bounds.maxY].map(Double.init)] as [String: Any] }])
         }
     }
     let report: [String: Any] = ["load_ms": load * 1000, "cpu_ms": (cpu() - c0) * 1000 / Double(list.count), "results": results]
@@ -247,6 +279,7 @@ func run() throws {
     let args = CommandLine.arguments
     if let i = args.firstIndex(of: "--crops") { return try makeCrops(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), args[i + 2]) }
     if let i = args.firstIndex(of: "--set") { return try readSet(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2])) }
+    if let i = args.firstIndex(of: "--join") { return try joinSet(URL(fileURLWithPath: args[1]), args[(i + 1)...].map { URL(fileURLWithPath: $0) }) }
     if args.contains("--memory") { return try memory(URL(fileURLWithPath: args[1])) }
     let t0 = CFAbsoluteTimeGetCurrent()
     let engine = try Engine(directory: URL(fileURLWithPath: args[1]))

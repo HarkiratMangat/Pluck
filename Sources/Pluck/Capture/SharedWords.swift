@@ -51,12 +51,6 @@ enum SharedWords {
         }
     }
 
-    private final class Once: @unchecked Sendable {
-        private let lock = NSLock()
-        private var isUsed = false
-        func first() -> Bool { lock.withLock { defer { isUsed = true }; return !isUsed } }
-    }
-
     /// `area` is in points from the top left of the main display, as macOS counts windows.
     static func ask(_ apps: [pid_t: [CGRect]], in area: CGRect, limits: Limits = Limits()) -> Answer {
         let start = CFAbsoluteTimeGetCurrent(), end = start + limits.time
@@ -136,4 +130,11 @@ extension Result {
             SharedText(text, CGRect(x: (f.minX - corner.x) * scale + shift.x, y: (f.minY - corner.y) * scale + shift.y, width: f.width * scale, height: f.height * scale))
         })
     }
+}
+
+/// Lets the first of several answers through.
+final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isUsed = false
+    func first() -> Bool { lock.withLock { defer { isUsed = true }; return !isUsed } }
 }

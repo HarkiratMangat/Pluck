@@ -6,6 +6,9 @@ if arguments.contains("--preflight") {
     // A new process sees a permission change at once; a running one may not.
     exit(ScreenGrabber.isAllowed ? 0 : 1)
 }
+if let i = arguments.firstIndex(of: "--look"), arguments.count > i + 1, let door = MacReader.Door(rawValue: arguments[i + 1]) {
+    MainActor.assumeIsolated { MacReader.run(door) }
+}
 if let i = arguments.firstIndex(of: "--read"), arguments.count > i + 1 {
     exit(CommandLineReader.run(path: arguments[i + 1]))
 }

@@ -228,11 +228,18 @@ final class CaptureController: NSObject, OverlayDelegate {
             try Task.checkCancellation()
             var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
+            var isExact = false
             if let words {
                 let answer = await SharedWords.answer(of: words, within: 0.05)
                 Trace.mark("apps answered")
                 result.settle(by: answer, at: rect.offsetBy(dx: CGDisplayBounds(display).minX, dy: CGDisplayBounds(display).minY).origin, scale: scale)
                 Trace.mark("words compared")
+                isExact = !answer.words.isEmpty
+            }
+            // Handwriting, a photo, Arabic. Ordinary text never gets here, so it never waits.
+            if !isExact, !result.page.isEmpty, result.page.isDoubtful, let part = image.cropping(to: area) {
+                result.join(await MacReader.shared.look(at: part), from: result.shift)
+                Trace.mark("macOS asked")
             }
             return result
         }
@@ -310,7 +317,11 @@ final class CaptureController: NSObject, OverlayDelegate {
                 var results: [Result] = []
                 for page in pages {
                     guard let image = page() else { continue }
-                    results.append(try await Reader.shared.read(image, model: model, language: language, codes: codes))
+                    // A picture can show anything, so macOS is asked at the same time and not only in doubt.
+                    async let seen = MacReader.shared.look(at: image)
+                    var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+                    result.join(await seen)
+                    results.append(result)
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
