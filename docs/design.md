@@ -8,7 +8,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 ## Where it stands
 
-All of it is built. Not looked at yet on a second display, on macOS 15 and with VoiceOver.
+All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
 Nothing in the design is open.
 

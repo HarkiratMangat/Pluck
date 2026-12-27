@@ -169,6 +169,7 @@ private func clear(_ body: () -> Void) { NSColor.black.set(); body(); NSColor.wh
 private func apple(_ name: String, _ w: CGFloat, _ h: CGFloat, _ s: Icon.Version, _ weight: NSFont.Weight, lift: CGFloat = 0) {
     let k: CGFloat = 2, white = NSImage.SymbolConfiguration(paletteColors: [.white])
     guard let here = NSGraphicsContext.current else { return }
+    if #unavailable(macOS 15), name == "textformat.abc" { return words(name, w * s.z, h * s.z) }
     guard let i = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 100, weight: weight).applying(white)) else { return words(name, w * s.z, h * s.z) }
     let across = Int((i.size.width + 8) * k), high = Int((i.size.height + 8) * k)
     guard let c = CGContext(data: nil, width: across, height: high, bitsPerComponent: 8, bytesPerRow: across * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
@@ -183,10 +184,10 @@ private func apple(_ name: String, _ w: CGFloat, _ h: CGFloat, _ s: Icon.Version
     let z = min(w / CGFloat(x1 - x0), h / CGFloat(y1 - y0)) * s.z
     here.cgContext.draw(drawn, in: CGRect(x: -CGFloat(x0 + x1) / 2 * z, y: lift * s.z - (CGFloat(high) - CGFloat(y0 + y1) / 2) * z, width: CGFloat(across) * z, height: CGFloat(high) * z))
 }
-/// macOS 14 has no symbols for these two.
+/// macOS 14 has no symbols for upper and lower case, and draws the one for sentences just like lower case.
 private func words(_ name: String, _ w: CGFloat, _ h: CGFloat) {
-    guard name.hasPrefix("characters.") else { return }
-    let t = NSAttributedString(string: name.hasSuffix("uppercase") ? "ABC" : "abc", attributes: [.font: NSFont.systemFont(ofSize: h, weight: .bold), .foregroundColor: NSColor.white]), size = t.size()
+    guard let says = ["characters.uppercase": "ABC", "characters.lowercase": "abc", "textformat.abc": "Abc"][name] else { return }
+    let t = NSAttributedString(string: says, attributes: [.font: NSFont.systemFont(ofSize: h, weight: .bold), .foregroundColor: NSColor.white]), size = t.size()
     t.draw(at: NSPoint(x: -size.width / 2, y: -size.height / 2))
 }
 
