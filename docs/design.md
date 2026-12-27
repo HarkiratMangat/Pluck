@@ -12,7 +12,7 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 
 Still open:
 
-- **The icon that opens a list.** Suggested: one chevron. Today it is two, up and down. Also drawn: a triangle, two triangles, a chevron in a ring.
+- **The cells of the regular table.** Nine today. Suggested: six, three across and two down, which is also closer to the condensed one.
 - **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the lines at the foot. Asked for and settled: the glass, the sidebar that tucks away, icons in the menus, the title in the sidebar, Clear History, swiping, and selecting several.
 
 ## The idea
@@ -92,14 +92,14 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 | Not saved | a shorter tail beyond the badge |
 | Picture | a little squarer, 10 by 9 instead of 16 by 13. Both mountains stay |
 | Table | two by two cells, not three by three. In both the cells are equally large, and the header is hardly taller than one |
-| Clean Up | a solid wand, divided where its tip ends. The three stars stay |
+| Clean Up | nothing: a hollow handle, a solid tip and three stars, drawn anew with a wider handle |
 | Shortcuts, Something went wrong | drawn anew, since Apple's heavy weights fill up or get squat |
 | Sidebar | no lines in the sidebar |
 | Copy | no folded corners |
 | Delete | no lines inside |
 | all others | the same parts |
 
-**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.5° for the long arm and 51.5° for the short one; Apple's change with the weight.
+**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.5° for the long arm and 51.5° for the short one. Apple's differ by less than a degree.
 
 A new icon:
 
@@ -134,6 +134,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Tidy, in History | the Clean Up wand | History |
 | Pinned | `pin`, `pin.fill` | History |
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
+| Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
 | Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
 
 In the menu only Capture Text stands between crop marks. It is the everyday action, and marks round the others would take that from it.
@@ -410,7 +411,7 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 | Part | Looks like |
 |---|---|
 | Group | corners 9, white at 8% (black at 5% in light mode), 2 of room inside, 10 between groups |
-| Button | 32 by 26, corners 7, a regular icon. With a menu 40 wide, with the small double arrow |
+| Button | 32 by 26, corners 7, a regular icon. With a menu 40 wide, with a small chevron |
 | Icon | the text colour at full strength. Never macOS's own shade for toolbars, which is 25% here and looks switched off (2.1 to 1) |
 | Pointer on it; pressed, menu open, or on where the cursor is | white at 12%; 20% (black at 8%; 14%) |
 | Just copied | the icon is a tick for 1.6 s |
@@ -497,6 +498,7 @@ So that nobody has to try them again without a reason.
 | Crop marks round the name | Two frames in one sidebar compete |
 | The name beside the window buttons | Too small, and too close to them |
 | A sidebar as a floating panel | The look of macOS 26. Since macOS 27 a sidebar reaches the edge of the window |
+| Two chevrons, triangles, or a chevron in a ring for a list | One chevron is the simplest, stays clear when tiny, and points to where the list opens |
 | History in macOS's plain grey | Ugly beside Settings |
 | The deep tint in light mode | Plain white, and nothing shows through |
 | The captured text in the notification | Others may be looking |
