@@ -18,16 +18,16 @@ enum Copied: Equatable {
         case .email: "Email address copied"
         }
     }
-    var symbol: String {
+    var icon: Icon {
         switch self {
-        case .text: "text.alignleft"
-        case .lastArea: "arrow.counterclockwise"
-        case .image: "photo"
-        case .added: "plus"
-        case .code: "qrcode"
-        case .table: "tablecells"
-        case .link: "link"
-        case .email: "envelope"
+        case .text: .text
+        case .lastArea: .again
+        case .image: .picture
+        case .added: .added
+        case .code: .code
+        case .table: .table
+        case .link: .link
+        case .email: .email
         }
     }
     /// The colour of the row in the menu it came from.
@@ -59,8 +59,28 @@ final class ResultCard {
         case working
         case copied(Entry, Copied, isKept: Bool, isPrivate: Bool = false)
         case nothing
-        case failure(String, String, symbol: String = "exclamationmark")
-        case note(String, String, symbol: String, NSColor)
+        case failure(String, String)
+        case note(String, String, Icon, NSColor)
+
+        /// What the notification and the menu bar both show. Nothing while it is still reading.
+        var icon: Icon? {
+            switch self {
+            case .working: nil
+            case .copied(let entry, let what, _, let isPrivate): isPrivate && entry.link == nil ? .unsaved : what.icon
+            case .nothing: .nothing
+            case .failure: .failure
+            case .note(_, _, let icon, _): icon
+            }
+        }
+        var ink: NSColor {
+            switch self {
+            case .working, .nothing: Ink.grey
+            case .copied(_, let what, _, let isPrivate): isPrivate ? Ink.magenta : what.color
+            case .failure: Ink.red
+            case .note(_, _, _, let ink): ink
+            }
+        }
+        var isProblem: Bool { switch self { case .nothing, .failure: true; default: false } }
     }
 
     final class State: ObservableObject {
@@ -78,11 +98,15 @@ final class ResultCard {
     private var turn = 0
     var windowID: CGWindowID? { panel.flatMap { $0.isVisible ? CGWindowID($0.windowNumber) : nil } }
     var openEntry: (Entry) -> Void = { _ in }
+    /// Told of everything that is shown, and of successes that nobody wants to see a notification for.
+    var happened: (Message) -> Void = { _ in }
 
     /// Built ahead of the first capture, which would otherwise wait for it.
     func warm() { if panel == nil { panel = makePanel(); panel?.contentView?.layoutSubtreeIfNeeded() } }
 
-    func show(_ message: Message, near area: CGRect?) {
+    /// An example only shows how the notification looks.
+    func show(_ message: Message, near area: CGRect?, isExample: Bool = false) {
+        if !isExample { happened(message); if message.isProblem { Chime.fail() } }
         #if DEBUG
         if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return print("card:", String(describing: message).prefix(600)) }
         #endif
@@ -197,7 +221,7 @@ struct CardView: View {
             .opacity(state.hasWords ? 1 : 0)
             .frame(maxWidth: 340)
             .fixedSize()
-            .modifier(TracingPaper(ink: Color(nsColor: look.color), isSolid: isSolid))
+            .modifier(TracingPaper(ink: ink, isSolid: isSolid))
             .onHover(perform: hover)
             .offset(y: state.isShown || reduceMotion ? 0 : -10)
             .opacity(state.isShown ? 1 : 0)
@@ -205,20 +229,19 @@ struct CardView: View {
             .frame(width: Self.room.width, height: Self.room.height, alignment: .top)
     }
 
-    private struct Look { var title: String, detail: String, symbol: String?, color: NSColor }
-    private var look: Look {
+    private var look: (title: String, detail: String) {
         switch state.message {
-        case .working: Look(title: "Reading", detail: "", symbol: nil, color: Ink.grey)
+        case .working: ("Reading", "")
         case .copied(let entry, let what, _, let isPrivate):
             // A link keeps its name: what can be done with it matters more.
-            if !isPrivate { Look(title: what.title, detail: what.detail(entry.text), symbol: what.symbol, color: what.color) }
-            else if entry.link == nil { Look(title: "Copied, not saved", detail: "Kept out of history", symbol: "eye.slash", color: Ink.magenta) }
-            else { Look(title: what.title, detail: [what.detail(entry.text), "not saved"].filter { !$0.isEmpty }.joined(separator: ", "), symbol: what.symbol, color: Ink.magenta) }
-        case .nothing: Look(title: "No text found", detail: "Try a slightly larger area", symbol: "magnifyingglass", color: Ink.grey)
-        case .failure(let title, let detail, let symbol): Look(title: title, detail: detail, symbol: symbol, color: Ink.red)
-        case .note(let title, let detail, let symbol, let color): Look(title: title, detail: detail, symbol: symbol, color: color)
+            if !isPrivate { (what.title, what.detail(entry.text)) }
+            else if entry.link == nil { ("Copied, not saved", "Kept out of history") }
+            else { (what.title, [what.detail(entry.text), "not saved"].filter { !$0.isEmpty }.joined(separator: ", ")) }
+        case .nothing: ("No text found", "Try a slightly larger area")
+        case .failure(let title, let detail), .note(let title, let detail, _, _): (title, detail)
         }
     }
+    private var ink: Color { Color(nsColor: state.message.ink) }
 
     @ViewBuilder private var content: some View {
         if case .copied(let entry, _, let isKept, _) = state.message {
@@ -237,7 +260,7 @@ struct CardView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color(nsColor: Ink.link))
-                    .background(Color(nsColor: look.color).opacity(isOverLink ? 0.18 : 0))
+                    .background(ink.opacity(isOverLink ? 0.18 : 0))
                     .onHover { isOverLink = $0 }
                     .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link")
                 }
@@ -250,8 +273,8 @@ struct CardView: View {
     private var words: some View {
         HStack(spacing: 12) {
             ZStack {
-                CropMarks(gap: 1, length: 5, inset: CGSize(width: 6.5, height: 6.5)).stroke(Color(nsColor: look.color), lineWidth: 1.5)
-                if let symbol = look.symbol { Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Color(nsColor: look.color)) } else { ProgressView().controlSize(.small).scaleEffect(0.9) }
+                CropMarks(.medium, inset: CGSize(width: 6.75, height: 6.75)).foregroundStyle(ink)
+                if let icon = state.message.icon { IconView(icon).foregroundStyle(ink) } else { ProgressView().controlSize(.small).scaleEffect(0.9) }
             }
             .frame(width: 32, height: 32)
             .accessibilityHidden(true)

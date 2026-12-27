@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, NSServicesMenuRequestor {
     private var lit: (item: NSMenuItem, wasTemplate: Bool)?
     private var status: NSStatusItem?
+    let statusMenu = NSMenu()
     private weak var phones: NSMenu?
     private var mark: MenuMark?
     private var watching: Set<AnyCancellable> = []
@@ -22,7 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         preferences.$shortcuts.sink { HotKeys.shared.register($0) }.store(in: &watching)
         preferences.$showsMenuIcon.sink { [weak self] in self?.showIcon($0) }.store(in: &watching)
         CaptureController.shared.needsPermission = { Windows.shared.showWelcome() }
-        NotificationCenter.default.publisher(for: .textDelivered).sink { [weak self] _ in MainActor.assumeIsolated { self?.mark?.copied() } }.store(in: &watching)
+        preferences.$clicksToCapture.sink { [weak self] in self?.setClick($0) }.store(in: &watching)
+        ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
@@ -32,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             #endif
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm() }
-        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", symbol: "checkmark", Ink.green), near: nil) }
+        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", .done, Ink.green), near: nil) }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.6) { Icon.warm() }
         EmojiTable.folder = History.folder
         EmojiTable.maker = Bundle.main.executableURL
         // Once per version of macOS, and out of the way of starting up.
@@ -75,11 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.button?.image = Ink.menuIcon
             item.button?.toolTip = "Pluck"
-            let menu = NSMenu()
-            menu.delegate = self
-            item.menu = menu
+            item.button?.target = self
+            item.button?.action = #selector(clicked)
+            item.button?.sendAction(on: [.leftMouseUp, .rightMouseDown])
+            item.button?.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Open Menu") { [weak self] in self?.openMenu(); return true }])
+            statusMenu.delegate = self
             status = item
             mark = MenuMark(item.button)
+            setClick(preferences.clicksToCapture)
         } else if !visible, let item = status {
             NSStatusBar.system.removeStatusItem(item)
             status = nil
@@ -87,25 +93,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
+    /// With a menu of its own macOS opens it at every click. Without one the click comes here.
+    private func setClick(_ captures: Bool) { status?.menu = captures ? nil : statusMenu }
+
+    @objc private func clicked() {
+        let event = NSApp.currentEvent, isOther = event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true
+        // An area is drawn with the mouse, so with VoiceOver on the menu is of more use.
+        if isOther || NSWorkspace.shared.isVoiceOverEnabled { openMenu() } else { CaptureController.shared.begin() }
+    }
+
+    func openMenu() {
+        status?.menu = statusMenu
+        status?.button?.performClick(nil)
+        setClick(preferences.clicksToCapture)
+    }
+
     #if DEBUG
-    var statusMenu: NSMenu? { status?.menu }
-    func openMenu() { status?.button?.performClick(nil) }
+    var clickOpensMenu: Bool { status?.menu != nil }
     /// Opens a submenu the way a click does, for pictures.
-    func openSubmenu(_ title: String) { status?.menu?.items.first { $0.title == title }.map { item in item.submenu?.popUp(positioning: nil, at: NSPoint(x: 700, y: 850), in: nil) } }
-    func closeMenu() { status?.menu?.cancelTracking(); status?.menu?.items.forEach { $0.submenu?.cancelTracking() } }
+    func openSubmenu(_ title: String) { statusMenu.items.first { $0.title == title }.map { item in item.submenu?.popUp(positioning: nil, at: NSPoint(x: 700, y: 850), in: nil) } }
+    func closeMenu() { statusMenu.cancelTracking(); statusMenu.items.forEach { $0.submenu?.cancelTracking() } }
     #endif
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === phones { return PhoneMenu.add(to: menu) }
-        guard menu === status?.menu else { return }
+        guard menu === statusMenu else { return }
         menu.removeAllItems()
-        /// The one everyday action is twice as tall.
-        func enlarge(_ item: NSMenuItem, _ symbol: String) {
+        func row(_ icon: Icon, _ ink: NSColor?) -> NSImage { icon.image(.regular, ink, canvas: NSSize(width: 26, height: 18)) }
+        /// The one everyday action is twice as tall, and the only one between crop marks.
+        func enlarge(_ item: NSMenuItem, _ image: NSImage) {
             // The line of text is what makes the row tall. A tall icon would leave the title at its foot.
             let line = NSMutableParagraphStyle()
             line.minimumLineHeight = 34
             item.attributedTitle = NSAttributedString(string: item.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .paragraphStyle: line, .baselineOffset: 7.25])
-            item.image = MenuIcon.image(symbol, Ink.cyan, isBig: true)
+            item.image = image
         }
         func add(_ title: String, _ selector: Selector, _ action: Action? = nil, key: String = "", icon: NSImage? = nil, to target: NSMenu? = nil) {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
@@ -127,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Short on purpose: the shortcut does the everyday work, and whatever is occasional waits one level down.
         if ScreenGrabber.isAllowed {
             add("Capture Text", #selector(capture), .capture)
-            enlarge(menu.items.last!, "text.viewfinder")
+            enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
             if preferences.historyLimit > 0 {
                 // Takes the place of the first row while Option is held. With Option in the shortcut already it can't, and gets a row.
                 let first = menu.items.last!, canSwap = !first.keyEquivalentModifierMask.contains(.option)
@@ -135,19 +156,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 if canSwap { unsaved.keyEquivalentModifierMask = first.keyEquivalentModifierMask.union(.option) }
                 unsaved.isAlternate = canSwap
                 unsaved.target = self
-                if canSwap { enlarge(unsaved, "eye.slash") } else { unsaved.image = MenuIcon.image("eye.slash", Ink.cyan) }
+                if canSwap { enlarge(unsaved, Icon.unsaved.image(.regular, Ink.magenta)) } else { unsaved.image = row(.unsaved, Ink.magenta) }
                 menu.addItem(unsaved)
             }
             menu.addItem(.separator())
             // Without a last area the row is off, and so is its colour.
-            add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: MenuIcon.image("arrow.counterclockwise", preferences.lastArea == nil ? nil : Ink.cyan))
+            add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: row(.again, preferences.lastArea == nil ? nil : Ink.cyan))
         } else {
             add("Allow Screen Recording…", #selector(allow))
-            enlarge(menu.items.last!, "text.viewfinder")
+            enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
             menu.addItem(.separator())
         }
+        let read = submenu("OCR an Image", row(.picture, Ink.yellow))
+        add("From Clipboard", #selector(readClipboard), to: read)
+        add("From File…", #selector(chooseFile), to: read)
+        // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
+        read.delegate = self
+        phones = read
         if preferences.historyLimit > 0 {
-            let recent = submenu("Copy Recent", MenuIcon.image("clock", Ink.magenta))
+            let recent = submenu("History", row(.history, Ink.violet))
             for entry in History.shared.entries.filter({ !$0.preview.isEmpty }).prefix(8) {
                 let preview = entry.preview
                 add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
@@ -157,16 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if !recent.items.isEmpty { recent.addItem(.separator()) }
             add("Show History", #selector(showHistory), .history, to: recent)
         }
-        let read = submenu("OCR an Image", MenuIcon.image("photo", Ink.yellow))
-        add("From Clipboard", #selector(readClipboard), to: read)
-        add("From File…", #selector(chooseFile), to: read)
-        // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
-        read.delegate = self
-        phones = read
         menu.addItem(.separator())
-        add("About Pluck", #selector(showAbout), icon: MenuIcon.image("info.circle", Ink.grey))
-        add("Check for Updates…", #selector(checkForUpdates), icon: MenuIcon.image("arrow.down.circle", Ink.grey))
-        add("Settings…", #selector(showSettings), key: ",", icon: MenuIcon.image("gearshape", Ink.grey))
+        add("About Pluck", #selector(showAbout), icon: row(.info, Ink.grey))
+        add("Check for Updates…", #selector(checkForUpdates), icon: row(.update, Ink.grey))
+        add("Settings…", #selector(showSettings), key: ",", icon: row(.gear, Ink.grey))
         menu.addItem(.separator())
         // The shortcut belongs to a hidden row: one with a view of its own does not answer to it.
         add("Quit Pluck", #selector(quit), key: "q")
@@ -181,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         (menu.items.last?.view as? MenuFooter)?.isChosen = item?.view is MenuFooter
         // The chosen row turns the accent colour, where only a white icon shows. While a submenu is used, the row above stays chosen.
-        guard menu === status?.menu else { return }
+        guard menu === statusMenu else { return }
         lit?.item.image?.isTemplate = lit?.wasTemplate ?? false
         lit = item.flatMap { i in i.image.map { (i, $0.isTemplate) } }
         item?.image?.isTemplate = true
@@ -204,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func copyEntry(_ item: NSMenuItem) { 
         guard let text = item.representedObject as? String else { return }
         Clipboard.copy(text)
-        mark?.copied()
+        mark?.say(.history, Ink.violet)
     }
     @objc private func showHistory() { Windows.shared.showHistory() }
     @objc private func showSettings() { Windows.shared.showSettings() }
@@ -258,7 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func readFile(_ url: URL) {
         guard let image = ImageFile.load(url) else {
-            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image", symbol: "exclamationmark"), near: nil)
+            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"), near: nil)
         }
         CaptureController.shared.read(image)
     }

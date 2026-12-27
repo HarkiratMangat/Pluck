@@ -321,7 +321,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         let board = Place.clipboard
         if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
         for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
-        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), near: nil)
+        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil)
     }
 
     static var clipboardHasImage: Bool {
@@ -401,7 +401,8 @@ enum Delivery {
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
-        if preferences.showsResult { ResultCard.shared.show(.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0), near: area) } else { ResultCard.shared.hide() }
+        let message = ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
+        if preferences.showsResult { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])

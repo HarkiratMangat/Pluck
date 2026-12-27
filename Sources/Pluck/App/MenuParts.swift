@@ -1,22 +1,5 @@
 import AppKit
 
-/// The icons of the menu, all centred in one column so that every title starts at the same place.
-enum MenuIcon {
-    /// Without a colour the menu tints it like its own text.
-    static func image(_ symbol: String, _ color: NSColor? = nil, isBig: Bool = false) -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: isBig ? 18 : 13.5, weight: .medium)
-        guard let mark = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return nil }
-        let image = NSImage(size: NSSize(width: 24, height: isBig ? 22 : 18), flipped: false) { r in
-            let place = NSRect(x: r.midX - mark.size.width / 2, y: r.midY - mark.size.height / 2, width: mark.size.width, height: mark.size.height)
-            mark.draw(in: place)
-            if let color { color.set(); place.insetBy(dx: -1, dy: -1).fill(using: .sourceAtop) }
-            return true
-        }
-        image.isTemplate = color == nil
-        return image
-    }
-}
-
 /// The list macOS keeps of iPhones and iPads nearby, each with Take Photo and Scan Documents.
 @MainActor
 enum PhoneMenu {

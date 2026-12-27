@@ -30,7 +30,7 @@ final class Windows: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var history: NSWindow?
     private var welcome: NSWindow?
-    private let selection = HistorySelection()
+    let desk = HistoryDesk()
     /// Settings opens again on the pane it was closed on.
     let place = SettingsPlace()
 
@@ -58,18 +58,33 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 
     func showHistory(_ entry: Entry? = nil) {
-        if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
+        if let entry { desk.search = ""; desk.isPicking = false; desk.only(entry.id) } else if desk.ids.isEmpty { desk.only(desk.order.first) }
         if history == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(selection: selection)))
-            window.title = "History"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.setContentSize(NSSize(width: 760, height: 460))
-            window.center()
+            let window = Self.sheet("History", NSRect(origin: .zero, size: HistoryStage.usual))
+            window.contentView = HistoryStage(desk: desk)
             window.setFrameAutosaveName("History")
+            window.contentMinSize = HistoryStage.smallest
+            if window.frame.width < HistoryStage.smallest.width || window.frame.height < HistoryStage.smallest.height {
+                window.setContentSize(NSSize(width: max(window.frame.width, HistoryStage.smallest.width), height: max(window.frame.height, HistoryStage.smallest.height)))
+            }
             window.delegate = self
             history = window
         }
         front(history)
+    }
+
+    /// See-through from edge to edge, with room for the window's buttons.
+    private static func sheet(_ title: String, _ frame: NSRect) -> NSWindow {
+        let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+        window.title = title
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.toolbar = NSToolbar()  // Empty. It gives the window buttons room.
+        window.toolbarStyle = .unified
+        window.collectionBehavior.insert(.fullScreenNone)
+        window.center()
+        return window
     }
 
     func showWelcome() {
@@ -105,7 +120,20 @@ final class Windows: NSObject, NSWindowDelegate {
 
     func windowWillResize(_ window: NSWindow, to size: NSSize) -> NSSize {
         guard window === settings else { return size }
-        return NSSize(width: max(size.width, SettingsView.smallest.width), height: max(size.height, SettingsView.smallest.height))
+        let least = SettingsView.smallest(place.isCollapsed)
+        return NSSize(width: max(size.width, least.width), height: max(size.height, least.height))
+    }
+
+    /// The window keeps its width, unless the pane would get too narrow.
+    func collapseSettings(_ place: SettingsPlace) {
+        let isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, willCollapse = !place.isCollapsed, least = SettingsView.smallest(willCollapse).width
+        if let window = settings, place === self.place, window.frame.width < least {
+            var frame = window.frame
+            frame.size.width = least
+            if let screen = window.screen?.visibleFrame { frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - least)) }
+            NSAnimationContext.runAnimationGroup { $0.duration = isCalm ? 0 : 0.24; window.animator().setFrame(frame, display: true) }
+        }
+        withAnimation(isCalm ? nil : SettingsView.turn) { place.isCollapsed = willCollapse }
     }
 
     private func front(_ window: NSWindow?) {

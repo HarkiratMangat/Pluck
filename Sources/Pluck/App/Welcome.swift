@@ -103,12 +103,7 @@ private struct Specimen: View {
                 .foregroundStyle(.black)
                 .padding(.horizontal, 26).padding(.vertical, 14)
                 .background(isRead ? pencil.opacity(0.4) : paper)
-                .overlay {
-                    GeometryReader { g in
-                        Path(Ink.cropMarks(around: CGRect(origin: .zero, size: g.size), gap: 5, length: 16))
-                            .stroke(Color(nsColor: NSColor(srgbRed: 0.2, green: 0.62, blue: 0.8, alpha: 1)), lineWidth: 1.25)
-                    }
-                }
+                .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
                 .padding(.top, 14)
                 .animation(.easeOut(duration: 0.2), value: isRead)
         }

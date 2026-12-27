@@ -99,14 +99,16 @@ final class OverlayView: NSView {
 
     // MARK: Pointer
 
-    override func cursorUpdate(with event: NSEvent) { if !finished { Ink.crosshair.set() } }
+    override func cursorUpdate(with event: NSEvent) { if !finished { cursor.set() } }
+    /// The pointer is made of the marks, and so is the selection: while one is there the other is not.
+    private var cursor: NSCursor { anchor == nil ? Ink.crosshair : Ink.nothing }
     override func resetCursorRects() { addCursorRect(bounds, cursor: Ink.crosshair) }
 
     override func mouseEntered(with event: NSEvent) {
         guard !finished else { return }
         // Keys go to the display the pointer is on. A drag stays with the display it began on.
         if anchor == nil { window?.makeKey() }
-        Ink.crosshair.set()
+        cursor.set()
     }
 
     /// Another display may have been the one listening when the keys came up.
@@ -128,6 +130,9 @@ final class OverlayView: NSView {
         pointer = clamped(convert(event.locationInWindow, from: nil))
         anchor = pointer
         ink.showHint(nil, at: pointer)
+        // From here the marks lie where the pointer was, and part as it moves.
+        ink.show(CGRect(origin: pointer, size: .zero))
+        cursor.set()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -155,6 +160,7 @@ final class OverlayView: NSView {
         guard let s = selection, s.width >= 5, s.height >= 5 else {
             selection = nil
             ink.clear()
+            cursor.set()
             ink.showHint("Drag across the text. Esc cancels.", at: pointer)
             return
         }
@@ -224,7 +230,7 @@ final class InkView: NSView {
     /// Four sheets around the selection, dimmed as one.
     private let shade = CALayer()
     private let veils = (0..<4).map { _ in CALayer() }
-    private let casing = CAShapeLayer(), frameLine = CAShapeLayer()
+    private let tint = CALayer(), marks = CAShapeLayer()
     private let hint = HintLayer()
 
     /// One level, from the shortcut to the release.
@@ -253,21 +259,19 @@ final class InkView: NSView {
             shade.addSublayer(veil)
         }
         veils[0].frame = bounds
-        for (line, color, width) in [(casing, Ink.casing, 2.5), (frameLine, Ink.pencil, 1.5)] {
-            line.fillColor = nil
-            line.strokeColor = color.cgColor
-            line.lineWidth = width
-            line.actions = Self.still
-            line.contentsScale = scale
-            stage.addSublayer(line)
-        }
+        tint.actions = Self.still
+        stage.addSublayer(tint)
+        marks.fillColor = nil
+        marks.actions = Self.still
+        marks.contentsScale = scale
+        stage.addSublayer(marks)
         hint.scale(to: scale)
         stage.addSublayer(hint)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private static let still: [String: CAAction] = ["bounds": NSNull(), "position": NSNull(), "path": NSNull(), "opacity": NSNull(), "sublayers": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull()]
+    private static let still: [String: CAAction] = ["bounds": NSNull(), "position": NSNull(), "path": NSNull(), "opacity": NSNull(), "sublayers": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull(), "backgroundColor": NSNull(), "strokeColor": NSNull(), "lineWidth": NSNull()]
 
     func showHint(_ text: String?, at pointer: CGPoint) {
         guard let text else { return hint.isHidden = true }
@@ -280,26 +284,26 @@ final class InkView: NSView {
         }
     }
 
-    func show(_ s: CGRect) {
+    /// Over the first 14 points of the drag the pointer's marks, large and blue, become those of a selection, medium and white.
+    /// It follows the hand: whoever goes back sees it go back.
+    func show(_ s: CGRect, isWhole: Bool = false) {
         veils[0].frame = CGRect(x: 0, y: 0, width: bounds.width, height: s.minY)
         veils[1].frame = CGRect(x: 0, y: s.maxY, width: bounds.width, height: bounds.height - s.maxY)
         veils[2].frame = CGRect(x: 0, y: s.minY, width: s.minX, height: s.height)
         veils[3].frame = CGRect(x: s.maxX, y: s.minY, width: bounds.width - s.maxX, height: s.height)
-        let path = CGMutablePath()
-        // Just outside the selection, and the marks in line with it.
-        let edge = s.insetBy(dx: -0.75, dy: -0.75)
-        path.addRect(edge)
-        path.addPath(Ink.cropMarks(around: edge, gap: 5, length: 9))
-        casing.path = path
-        frameLine.path = path
-        frameLine.isHidden = false
-        casing.isHidden = false
+        let k = isWhole ? 1 : min(1, hypot(s.width, s.height) / 14), done = k * k * (3 - 2 * k)
+        let from = CropMarks.Size.large, to = CropMarks.Size.medium, line = from.line + (to.line - from.line) * done
+        marks.path = CropMarks.path(around: s, line: line, squares: from.squares + (to.squares - from.squares) * done)
+        marks.lineWidth = line
+        marks.strokeColor = (Ink.pointer.blended(withFraction: done, of: .white) ?? .white).cgColor
+        tint.frame = s
+        tint.backgroundColor = Ink.pencil.withAlphaComponent(0.18 * done).cgColor
+        for l in [tint, marks] { l.isHidden = false }
     }
 
     func clear() {
         for (i, veil) in veils.enumerated() { veil.frame = i == 0 ? bounds : .zero }
-        frameLine.isHidden = true
-        casing.isHidden = true
+        for l in [tint, marks] { l.isHidden = true }
     }
 
     /// Beside the pointer, on whichever side has room.
@@ -316,9 +320,9 @@ final class InkView: NSView {
 
     func dim() { fade(shade, to: Self.dimness, over: 0.24) }
 
-    /// The frame goes at once, the shade right behind it.
+    /// The marks go at once, the shade right behind them.
     func lift(then done: @escaping () -> Void) {
-        for l in [frameLine, casing, hint] { l.isHidden = true }
+        for l in [tint, marks, hint] { l.isHidden = true }
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
         fade(stage, to: 0, over: 0.2)
@@ -333,14 +337,14 @@ final class InkView: NSView {
 
     /// Shows an area that was not drawn by hand.
     func outline(_ rect: CGRect) {
-        show(rect)
+        show(rect, isWhole: true)
     }
 
     /// A glance at where the last area was, then gone.
     func fadeAway(then done: @escaping () -> Void) {
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
-        for line in [frameLine, casing] { fade(line, to: 0, over: 0.35) }
+        for l in [tint, marks] { fade(l, to: 0, over: 0.35) }
         CATransaction.commit()
     }
 

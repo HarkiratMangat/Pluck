@@ -65,6 +65,7 @@ enum Rehearsal {
             case "showsResult": p.showsResult = on
             case "usesExactText": p.usesExactText = on
             case "keepLineBreaks": p.keepLineBreaks = on
+            case "clicksToCapture": p.clicksToCapture = on
             case "historyLimit": p.historyLimit = Int(words[2])!; History.shared.trim()
             case "model": p.model = Model(rawValue: words[2])!
             default: Place.defaults.set(on, forKey: words[1])
@@ -72,10 +73,11 @@ enum Rehearsal {
         case "icon":
             let image = NSImage(size: NSSize(width: 36, height: 22), flipped: false) { r in
                 NSColor(white: 0.1, alpha: 1).setFill(); r.fill()
-                Ink.menuIcon.tinted(.white).draw(at: NSPoint(x: 9, y: 2), from: .zero, operation: .sourceOver, fraction: 1)
+                Ink.menuIcon.tinted(.white).draw(at: NSPoint(x: 7, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
                 return true
             }
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
+        case "clickis": print("click: \((NSApp.delegate as? AppDelegate)?.clickOpensMenu == true ? "menu" : "capture")")
         case "types": print("clipboard types:", Place.clipboard.types?.map(\.rawValue) ?? [])
         case "polish": for x in Polish.switches where words.contains(x.key) { Preferences.shared.polish[keyPath: x.path] = true }
         case "tables": Preferences.shared.tables = TableStyle(rawValue: words[1])!
@@ -118,7 +120,16 @@ enum Rehearsal {
                 try? await Task.sleep(for: .milliseconds(50))
                 if case .failed(let why) = Updater.shared.state { return print("refused: \(why)") }
             }
-        case "language": Preferences.shared.language = Language(stored: words[1])
+        case "language": Preferences.shared.language = Language(stored: words[1]); Preferences.shared.tongue = nil
+        case "tongues": // tongues file [dark] [typed]: the list of languages as a picture
+            let view = NSHostingView(rootView: LanguageList(isOpen: .constant(true)).background(Color(nsColor: .windowBackgroundColor)))
+            view.appearance = NSAppearance(named: words.contains("dark") ? .darkAqua : .aqua)
+            view.frame = NSRect(x: 0, y: 0, width: 290, height: 372)
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.contentView = view
+            try? await Task.sleep(for: .milliseconds(300))
+            if let map = view.bitmapImageRepForCachingDisplay(in: view.bounds) { view.cacheDisplay(in: view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+            print("languages \(Tongue.all.count), on this Mac \(Tongue.onThisMac.map(\.name))")
         case "phone": // phone file: what happens when a phone sends this picture or scan
             let board = NSPasteboard.withUniqueName(), url = URL(fileURLWithPath: words[1])
             board.declareTypes([url.pathExtension == "pdf" ? .pdf : .init("public.\(url.pathExtension)")], owner: nil)
@@ -145,7 +156,7 @@ enum Rehearsal {
             let link = URL(string: "https://www.example.com/help")!, entry = Entry(text: link.absoluteString)
             print("added link says", Copied.added.title, Copied.added.detail(entry.text))
         case "pill": // when the Quit pill takes the keys
-            guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
+            guard let app = NSApp.delegate as? AppDelegate, case let menu = app.statusMenu else { return print("no menu") }
             app.menuNeedsUpdate(menu)
             guard let last = menu.items.last, let pill = last.view as? MenuFooter else { return print("no pill") }
             var said = ["opened \(pill.acceptsFirstResponder)"]
@@ -188,7 +199,7 @@ enum Rehearsal {
             }
             try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "menuprobe": // menuprobe seconds [up|down|right|return ...]: opens the menu in sight, presses the keys after a second, inside this app only, and says what is chosen
-            guard let app = NSApp.delegate as? AppDelegate, let menu = app.statusMenu else { return print("no menu") }
+            guard let app = NSApp.delegate as? AppDelegate, case let menu = app.statusMenu else { return print("no menu") }
             var keys = Array(words.dropFirst(2)), ticks = 0
             let end = Int(Double(words[1])! / 0.08)
             func later(_ seconds: Double, repeats: Bool, _ work: @escaping @MainActor () -> Void) -> Timer {
@@ -260,16 +271,16 @@ enum Rehearsal {
             let view: NSView, size: NSSize
             switch words[1] {
             case "history":
-                let selection = HistorySelection()
-                selection.ids = Set(History.shared.entries.prefix(1).map(\.id))
-                (view, size) = (NSHostingView(rootView: HistoryView(selection: selection)), NSSize(width: 760, height: 460))
+                let desk = HistoryDesk()
+                desk.only(desk.order.first)
+                (view, size) = (HistoryStage(desk: desk), HistoryStage.usual)
             case "cleanup": view = NSHostingView(rootView: CleanUpPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case "kept": view = NSHostingView(rootView: HistoryPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case "welcome": view = NSHostingView(rootView: WelcomeView(close: {})); size = view.fittingSize
             default:
                 let state = ResultCard.State()
                 state.isShown = true
-                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first", symbol: "photo")
+                state.message = words[1] == "failure" ? .failure("No image on the clipboard", "Copy a picture first")
                     : words[1] == "nothing" ? .nothing : words[1] == "link" ? .copied(Entry(text: "https://example.com/help"), .link(URL(string: "https://example.com/help")!), isKept: true)
                     : .copied(Entry(text: "The ferry leaves at nine, so be at the pier by half past eight.\nBring a coat."), .text, isKept: words[1] != "unsaved", isPrivate: words[1] == "unsaved")
                 view = NSHostingView(rootView: CardView(state: state, isSolid: true, hover: { _ in }, open: { _ in }, follow: { _ in })); size = view.fittingSize
@@ -318,8 +329,8 @@ enum Rehearsal {
             let link = URL(string: "https://www.example.com/help?id=42")!, mail = URL(string: "mailto:ferry@example.com")!, prosaic = Entry(text: "One line\nand another\nand a third")
             let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
                 .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbour"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
-                .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
-                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", symbol: "checkmark", Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red)]
+                .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
+                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
             for message in messages {
                 let state = ResultCard.State(); state.isShown = true; state.message = message
                 let panel = NSPanel(contentRect: NSRect(x: stage.minX + x, y: y, width: CardView.room.width, height: CardView.room.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -350,22 +361,67 @@ enum Rehearsal {
         case "copied": NotificationCenter.default.post(name: .textDelivered, object: nil)
         case "sound": Preferences.shared.sound = Sound(rawValue: words[1])!
         case "stay": Preferences.shared.stay = Stay(rawValue: words[1])!
+        case "hist": // hist what …: History without its window in sight: state, pick 0,2, select from length, use tool, link address, pin, delete, undo, copy, as md|plain|para, motion, hits
+            Windows.shared.showHistory()
+            let desk = Windows.shared.desk, stage = desk.stage!, rest = words.dropFirst(2).joined(separator: " ")
+            stage.layoutSubtreeIfNeeded()
+            switch words[1] {
+            case "state":
+                print("groups", desk.groups.map { "\($0.title) \($0.entries.count)" }, "chosen \(desk.ids.count)", "said \(desk.note?.says ?? "nothing")")
+                print("text [\(stage.text.string.replacingOccurrences(of: "\n", with: "⏎").replacingOccurrences(of: "\t", with: "⇥"))] looks \((stage.text.looks ?? []).map { "\($0.kind.rawValue)\($0.at)+\($0.count)\($0.to.map { " " + $0 } ?? "")" }) \(stage.text.measure)")
+            case "pick": desk.ids = Set(rest.split(separator: ",").compactMap { Int($0) }.map { desk.order[$0] })
+            case "select": stage.text.setSelectedRange(NSRange(location: Int(words[2])!, length: Int(words[3])!))
+            case "use":
+                let tools: [String: HistoryDesk.Tool] = ["bold": .look(.bold), "italic": .look(.italic), "underline": .look(.underline), "strike": .look(.strike), "highlight": .look(.highlight), "plain": .plain, "sentence": .sentence, "title": .title, "upper": .upper, "lower": .lower,
+                                                         "bullets": .bullets, "numbers": .numbers, "indent": .indent, "outdent": .outdent, "join": .join, "blank": .blank, "spaces": .spaces, "quotes": .quotes, "clean": .cleanUp]
+                if let t = tools[words[2]] { desk.use(t) } else { print("no tool \(words[2])") }
+            case "link": let to = stage.text.place; stage.text.link(to.range, to: Tidy.address(rest), typed: rest)
+            case "type": stage.text.insertText(rest == "⏎" ? "\n" : rest, replacementRange: stage.text.selectedRange())
+            case "return": stage.text.insertNewline(nil)
+            case "pin": desk.pin(desk.ids)
+            case "delete": desk.delete(desk.ids)
+            case "undo": desk.undoDelete()
+            case "undotext": stage.text.undoManager?.undo()
+            case "copy": desk.copy(desk.ids)
+            case "as": desk.copyAs({ rest == "md" ? Setting.markdown($0.text, $0.looks ?? []) : rest == "para" ? Tidy.oneParagraph($0.text) : $0.text }, "Copied")
+            case "search": desk.search = rest
+            case "menus": for m in [HistoryDesk.Menu.more, .lists, .tidy, .copy] { print("menu", desk.menu(m).items.map { $0.isSeparatorItem ? "---" : $0.title + ($0.image == nil ? " (no icon)" : "") }.joined(separator: " | ")) }; if let id = desk.order.first { print("menu", desk.rowMenu(id).items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ")) }
+            case "motion": // hidden, looked at, out, back, and in its place again
+                print(stage.rehearse(0)); stage.toggleSidebar(); print("half way", stage.rehearse(0.1)); print("hidden", stage.rehearse(3))
+                stage.pointer(at: NSPoint(x: 30, y: 200)); print("near", stage.rehearse(1)); stage.pointer(at: NSPoint(x: 44, y: 200)); print("at the text", stage.rehearse(1))
+                stage.pointer(at: NSPoint(x: 8, y: 200)); try? await Task.sleep(for: .milliseconds(200)); print("out", stage.rehearse(2))
+                stage.pointer(at: NSPoint(x: 500, y: 200)); try? await Task.sleep(for: .milliseconds(300)); print("back", stage.rehearse(2)); stage.toggleSidebar(); print("shown", stage.rehearse(2))
+            default: print("no such thing")
+            }
+        case "hits": // hits settings|history: which view would get a click at the places of the buttons at the top
+            words[1] == "history" ? Windows.shared.showHistory() : Windows.shared.showSettings(.general)
+            guard let w = words[1] == "history" ? Windows.shared.desk.stage?.window : NSApp.windows.first(where: { $0.title == "Settings" }), let frame = w.contentView?.superview else { return print("no window") }
+            w.contentView?.layoutSubtreeIfNeeded()
+            print("buttons", [NSWindow.ButtonType.closeButton, .zoomButton].map { w.standardWindowButton($0).map { b in let r = b.convert(b.bounds, to: nil); return "\(Int(r.minX)),\(Int(w.frame.height - r.maxY)) \(Int(r.width))" } ?? "none" })
+            for x in words[1] == "history" ? [218.0, 270, 420, 700, 800, 560] : [142, 300, 600] {
+                let hit = frame.hitTest(frame.convert(NSPoint(x: x, y: w.frame.height - 26), from: nil))
+                print("at \(Int(x)),26:", hit.map { "\(type(of: $0))" } ?? "nothing", hit?.isDescendant(of: w.contentView!) == true ? "ours" : "macOS's")
+            }
         case "stayis":
             let p = Preferences.shared.stay, link = Entry(text: "https://example.com"), short = Entry(text: "Hello there")
             print("stay is \(p.rawValue):", [.copied(short, .text, isKept: true), .copied(link, .link(link.link!), isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))
         case "soundis": print("sound is \(Preferences.shared.sound.rawValue)")
-        case "marks": // marks file: the icon's answer, frame by frame, enlarged
-            let n = 24, side: CGFloat = 72
-            let sheet = NSImage(size: NSSize(width: side * CGFloat(n), height: side), flipped: false) { r in
-                NSColor.white.setFill(); r.fill()
+        case "marks": // marks file [dark] [icon]: the menu bar icon's answer, frame by frame, enlarged
+            let n = 26, side: CGFloat = 88, isDark = words.contains("dark"), icon = Icon(rawValue: words.last!) ?? .text
+            NSAppearance(named: isDark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                let map = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(side) * n / 2 * 2, pixelsHigh: Int(side) * 4, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                map.size = NSSize(width: side * CGFloat(n / 2), height: side * 2)
+                NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: map)
+                (isDark ? NSColor(white: 0.12, alpha: 1) : .white).setFill(); NSRect(origin: .zero, size: map.size).fill()
                 for i in 0..<n {
-                    // The moving parts closely, the still middle once.
-                    let t = i < 14 ? Double(i) * 0.026 : 0.82 + Double(i - 14) * 0.026, p = MenuMark.pose(at: t) ?? .init()
-                    Ink.menuIcon(grip: p.grip, tick: p.tick, letter: p.letter).draw(in: NSRect(x: side * CGFloat(i) + 9, y: 9, width: 54, height: 54))
+                    // The way there above, the way back below.
+                    let t = i < n / 2 ? Double(i) * MenuMark.there / Double(n / 2 - 1) : 1.6 + Double(i - n / 2) * MenuMark.back / Double(n / 2 - 1)
+                    let p = MenuMark.pose(at: t) ?? .init(), image = Ink.menuIcon(p, icon, Ink.cyan)
+                    (image.isTemplate && isDark ? image.tinted(.white) : image).draw(in: NSRect(x: side * CGFloat(i % (n / 2)) + 11, y: i < n / 2 ? side + 11 : 11, width: 66, height: 66))
                 }
-                return true
+                NSGraphicsContext.restoreGraphicsState()
+                try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
             }
-            if let t = sheet.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
         case "fades": // the shade's way in and out, measured far outside the screen
             let ink = InkPanel(screen: NSScreen.screens[0], frozen: nil)
             ink.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
@@ -388,6 +444,8 @@ enum Rehearsal {
         case "render": // render pane file [dark|light] [width height]: Settings as a picture, without a window on screen
             let place = SettingsPlace(), size = words.count > 5 ? NSSize(width: Double(words[4])!, height: Double(words[5])!) : SettingsView.usual
             place.pane = SettingsPane(rawValue: Int(words[1])!)!
+            if words.contains("collapsed") != place.isCollapsed { place.isCollapsed.toggle() }
+            defer { place.isCollapsed = false }
             let host = NSHostingController(rootView: SettingsView(place: place))
             host.sizingOptions = []
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -457,7 +515,7 @@ enum Rehearsal {
                     case .cleanUp: CleanUpPane()
                     default: HistoryPane()
                 } })
-                host.frame = NSRect(x: 0, y: 0, width: Double(words[1])! - SettingsView.sidebar, height: 400)
+                host.frame = NSRect(x: 0, y: 0, width: Double(words[1])! - SettingsView.sidebar(false), height: 400)
                 let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.contentView = host
