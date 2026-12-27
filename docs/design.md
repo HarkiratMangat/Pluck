@@ -8,13 +8,11 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 ## Where it stands
 
-This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, magenta, and above OCR an Image), the header of History, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
+This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the light inks, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, magenta, and above OCR an Image), the header of History, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
 Still open:
 
-- **The icons are being refined again.** Their sizes, lines and meanings below hold until then.
-- **How many Writing Tools icons** History's header has. Suggested: four, being all tools, Proofread, Rewrite and Summarize. The other choice is one that opens all tools.
-- **Lighter inks for light mode.** Suggested: magenta `#E55088`, violet `#8972F6`, green `#329950`, red `#E75643`, cyan `#1C8FC9`, yellow `#BB7903`, all 3.6 to 1 on white. The ones below are 3.4 to 5.7 to 1, so some look much heavier than others.
+- **Basic text tools in History's header**, asked for on 2026-12-26: Bold, Italic, bulleted and numbered lists, as a group of their own in front of Writing Tools. Suggested, with one Writing Tools icon that opens them all: four beside them don't fit the smallest window.
 
 ## The idea
 
@@ -76,23 +74,40 @@ In the code there is one way to draw them, and it takes a size: small, medium or
 
 ## Icons
 
-Apple's symbols, in line style, and a few of Pluck's own where Apple has none. **Every icon is drawn once.** A place chooses a size, never a shape or a weight:
+Apple's symbols, in line style, and a few of Pluck's own where Apple has none. **Every icon is one drawing in two versions.** A place chooses a version, never a shape or a weight:
 
-| Size | Ink | Lines | Bars, as in text and plus | For |
+| Version | Ink | Lines | Bars, as in text and plus | For |
 |---|---|---|---|---|
-| Small | about 9 | 1.25 | 1.5 | between small crop marks: the menu bar, Capture Text in the menu |
-| Regular | about 14.5 | 1.5 | 2 | the menu, the sidebar, the notification |
+| **Regular** | about 14.5 | 1.5 | 2 | nearly everywhere: the menu, Settings, the notification, History |
+| **Condensed** | about 9 | 1.25 | 1.5 | where there is little room: the menu bar, and Capture Text in the menu |
 
-**An icon's lines are as thick as the crop marks of its size.** So lines don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point, too faint beside the marks. Should a larger size ever be needed, it goes on the same way: 5.5 points larger, ¼ point thicker.
+Every icon has both, whether condensed is used yet or not. **An icon's lines are as thick as the crop marks beside it**, so they don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point.
+
+**Condensed is the same icon.** It only leaves out what nobody would see at its size:
+
+| Icon | Condensed |
+|---|---|
+| Last area | two dashes, not three |
+| Not saved | the ring ends at the badge. What would be left beyond it is only a dot |
+| Picture | one mountain, and a larger sun |
+| QR code | one block for the pattern |
+| Clean Up | a wand of one line, and two stars |
+| Sidebar | no lines in the sidebar |
+| Copy | no folded corners |
+| Delete | no lines inside |
+| Summarize | two lines, not three |
+| all others | the same parts |
+
+**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands.
 
 A new icon:
 
-1. Draw it in outline at Regular. The same parts in the same proportions make Small. Nothing is left out or added.
-2. One of Apple's: take whichever of its weights comes closest to the lines of that size, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
+1. Draw it in outline as Regular. Then make Condensed from it: the same parts and proportions, without what is lost at 9 points.
+2. One of Apple's: take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
 3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
 4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
-5. Look at both sizes side by side, at the same height. They should look like one drawing.
-6. Where a line is broken, such as between the arrow and its tail in History, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
+5. Look at both side by side, at the same height, and then at their real size.
+6. Where a line is broken, such as between a tip and its tail, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
 
 The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
 
@@ -103,7 +118,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Meaning | Icon | Where |
 |---|---|---|
 | Text | three lines, the last one short *(own)* | Capture Text, "Text copied", Text in Settings |
-| The last area | a round arrow whose way back is broken up *(own)* | Capture Last Area, "Last area copied" |
+| The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
 | A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
@@ -112,7 +127,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
 | Nothing found | `magnifyingglass` | the notification |
 | A problem | `exclamationmark.triangle` | the notification |
-| An update | `arrow.triangle.2.circlepath`; once done, `checkmark` | Check for Updates, the notification |
+| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the notification |
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
@@ -138,19 +153,19 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | Token | Light | Dark | For |
 |---|---|---|---|
 | `pencil` | `#8CD9F5` | the same | the frame round the area being captured, and the ruling of the welcome picture. Never on a control |
-| `cyan` | `#0085BF` | `#5CCCF7` | capturing, General |
-| `magenta` | `#CC216E` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
-| `yellow` | `#C27D00` | `#FFCC47` | pictures, Text |
-| `green` | `#1C8A42` | `#70DB8C` | a finished update, Clean Up |
-| `violet` | `#6B4FD1` | `#BAA3FF` | History, in the menu and in Settings |
-| `red` | `#CC3B2B` | `#FF8C80` | something went wrong |
+| `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
+| `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
+| `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
+| `green` | `#329950` | `#70DB8C` | a finished update, Clean Up |
+| `violet` | `#8972F6` | `#BAA3FF` | History, in the menu and in Settings |
+| `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
 | `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 
-- They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`.
+- They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`. **On light ground every ink has a contrast of about 3.6 to 1 on white**, no more: enough to see a thin icon, and as fresh as it gets. Yellow has to turn brown for that. Grey is deeper, since it has no colour to be seen by.
 - Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`.
 - Switches, sliders, default buttons and chosen menu rows keep the system's accent colour.
 - The pointer has a blue of its own, `#0A86C8`, that shows on white and on black. It is used for nothing else.
@@ -220,7 +235,7 @@ Settings and the notification lie on the same sheet, `Glass`. macOS blurs what i
 
 It covers part of the two marks at the top right and touches no other. The blue square below and the lines of text are left out: at this size they are only noise.
 
-**After a capture** it says what happened: the notification's own symbol, at the small size, between the marks and in the same ink. The colours follow the menu bar, not the windows: it can be dark while they are light.
+**After a capture** it says what happened: the notification's own symbol, condensed, between the marks and in the same ink. The colours follow the menu bar, not the windows: it can be dark while they are light.
 
 | Moment | What moves | Time |
 |---|---|---|
@@ -248,7 +263,7 @@ One big row for the everyday action. Below it the other captures, then History, 
 | History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | |
 
-- A row wears the ink that its subject has everywhere else. All icons are regular size. Capture Text has the small one between small crop marks, exactly as in the menu bar.
+- A row wears the ink that its subject has everywhere else. All icons are regular. Capture Text has the condensed one between small crop marks, exactly as in the menu bar.
 - It opens with **nothing chosen**. Up to macOS 15 the icon of the chosen row turns white, or its colour would be lost on the blue.
 - A row that can't work right now stays, and says what is missing.
 
@@ -271,7 +286,7 @@ What is read is what was meant, not what the frame happens to cut (`Sources/Pluc
 Nothing beyond the edge is read otherwise, and a selection that cuts nothing is read exactly as it is.
 
 ### Notification
-`ResultCard`. Top centre, under the menu bar or notch, on the display the text came from. An icon of the regular size between medium crop marks round a box of 18.5, a title, and a description of at most three lines.
+`ResultCard`. Top centre, under the menu bar or notch, on the display the text came from. A regular icon between medium crop marks round a box of 18.5, a title, and a description of at most three lines.
 
 | What happened | Icon ink | It says |
 |---|---|---|
@@ -365,7 +380,7 @@ A macOS split window with a list, a search field and the text. The toolbar never
 | | |
 |---|---|
 | Group | corners 9, white at 8% (black at 5% in light mode), 2 of room inside, 10 between groups |
-| Button | 32 by 26, corners 7, an icon of the regular size |
+| Button | 32 by 26, corners 7, a regular icon |
 | Icon | the text colour at full strength. Never macOS's own shade for toolbars, which is 25% here and looks switched off (2.1 to 1) |
 | Pointer on it, pressed | white at 12%, 20% (black at 8%, 14%) |
 | Just copied | the icon is a tick for 1.6 s |
@@ -452,6 +467,8 @@ So that nobody has to try them again without a reason.
 | A small slip between the marks in the menu bar | It didn't look like the app icon, where the slip is large and lies on the marks |
 | A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
 | Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
+| Deeper light inks, up to 5.7 to 1 | Dark and heavy, and uneven beside each other |
+| An open tip on Last area, and a sharp one on History | Three kinds of tip in one set of icons |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
 | History between Capture Last Area and OCR an Image | It is not a capture, and split them |
 | A tick after copying from History | The tick means an update is done. The clock says where the text came from |
