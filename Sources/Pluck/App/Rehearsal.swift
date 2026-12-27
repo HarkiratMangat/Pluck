@@ -6,12 +6,14 @@ import SwiftUI
 /// Where Pluck keeps things. Debug builds started with PLUCK_REHEARSAL use a private set.
 enum Place {
     #if DEBUG
-    static let isRehearsal = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil || Bundle.main.bundleIdentifier == "app.pluck.rehearsal"
+    static let isDriven = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil
+    static let isRehearsal = isDriven || Bundle.main.bundleIdentifier == "app.pluck.rehearsal"
     #else
-    static let isRehearsal = false
+    static let isDriven = false, isRehearsal = false
     #endif
     static let defaults = isRehearsal ? UserDefaults(suiteName: "app.pluck.rehearsal.data")! : .standard
-    static let clipboard = isRehearsal ? NSPasteboard(name: .init("app.pluck.rehearsal")) : .general
+    /// Someone who opens the test build by hand wants to paste what it copies.
+    static let clipboard = isDriven ? NSPasteboard(name: .init("app.pluck.rehearsal")) : .general
     static let folder = isRehearsal ? "Pluck Rehearsal" : "Pluck"
 }
 
