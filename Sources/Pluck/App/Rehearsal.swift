@@ -280,23 +280,26 @@ enum Rehearsal {
             result.join(seen)
             print("macOS: \(MacReader.shared.last?.rawValue ?? "none") \(seen.count) lines \(String(format: "%.2f", took)) s")
             print("together: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))")
-        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as OCR an Image. The middle one of nine
+        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as OCR an Image. The middle one of fifteen
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
-            func middle(_ body: () async -> Void) async -> Int {
-                var all: [Double] = []
-                for _ in 0..<9 { let t = CFAbsoluteTimeGetCurrent(); await body(); all.append(CFAbsoluteTimeGetCurrent() - t) }
-                return Int(all.sorted()[4] * 1000)
-            }
             let model = Preferences.shared.model, whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
             for _ in 0..<2 { _ = await MacReader.shared.look(at: image) }
-            let alone = await middle { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true) }
-            let capture = await middle { _ = await CaptureController.shared.rehearse(image, whole, scale: 1) }
-            let picture = await middle {
-                async let seen = MacReader.shared.look(at: image)
-                var result = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true)
-                result?.join(await seen)
+            // In turns, so that whatever else the Mac does falls on all three alike.
+            var times: [[Double]] = [[], [], []]
+            for turn in 0..<45 {
+                let t = CFAbsoluteTimeGetCurrent()
+                switch turn % 3 {
+                case 0: _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true)
+                case 1: _ = await CaptureController.shared.rehearse(image, whole, scale: 1)
+                default:
+                    async let seen = MacReader.shared.look(at: image)
+                    var result = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true)
+                    result?.join(await seen)
+                }
+                times[turn % 3].append(CFAbsoluteTimeGetCurrent() - t)
             }
-            print("speed: alone \(alone), capture \(capture), picture \(picture) ms")
+            let middle = times.map { Int($0.sorted()[$0.count / 2] * 1000) }, least = times.map { Int($0.min()! * 1000) }
+            print("speed: alone \(middle[0]), capture \(middle[1]), picture \(middle[2]) ms; at best \(least[0]), \(least[1]), \(least[2])")
         case "alone": // alone file.pdf: what Pluck's own model reads on each page, without macOS
             let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
