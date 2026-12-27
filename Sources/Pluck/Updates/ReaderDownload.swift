@@ -47,6 +47,14 @@ final class ReaderDownload: ObservableObject {
 
     /// Whether the files are still the ones that were downloaded. Anyone's app could have changed them since.
     nonisolated static func areIntact() -> Bool { zip(source.files, paths).allSatisfy { digest($1) == $0.sha256 } }
+    /// Changes whenever one of the files does. Nobody can set the time of the last change back, unlike the date in the Finder.
+    nonisolated static var marks: [[Int]] {
+        paths.map { path in
+            var s = stat()
+            guard stat(path.path, &s) == 0 else { return [] }
+            return [Int(s.st_ino), Int(s.st_size), s.st_mtimespec.tv_sec, s.st_mtimespec.tv_nsec, s.st_ctimespec.tv_sec, s.st_ctimespec.tv_nsec]
+        }
+    }
     nonisolated private static func digest(_ url: URL) -> String? {
         guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? file.close() }
@@ -65,7 +73,15 @@ final class ReaderDownload: ObservableObject {
         work = Task {
             do {
                 try Self.makeRoom()
-                for (file, path) in zip(Self.source.files, Self.paths) where Self.length(path) != file.size {
+                for (file, path) in zip(Self.source.files, Self.paths) {
+                    if Self.length(path) == file.size {
+                        // Here already, but the right size alone proves nothing.
+                        state = .checking
+                        if await Task.detached(priority: .userInitiated, operation: { Self.digest(path) == file.sha256 }).value { continue }
+                        try Task.checkCancellation()
+                        try FileManager.default.removeItem(at: path)
+                    }
+                    state = .loading(Self.soFar)
                     try await fetch(file)
                     try Task.checkCancellation()
                     state = .checking
@@ -98,6 +114,9 @@ final class ReaderDownload: ObservableObject {
         try? FileManager.default.removeItem(at: Self.folder)
         state = .absent
     }
+
+    /// The files aren't what was downloaded any more. They are of no use to anyone, and the row offers the download again.
+    func spoiled() { if state == .ready { remove() } }
 
     private static func makeRoom() throws {
         var home = folder

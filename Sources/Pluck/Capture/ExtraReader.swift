@@ -11,7 +11,8 @@ enum ExtraReader {
     static var limit: Float { Preferences.shared.model == .fast ? 0.88 : 0.95 }
 
     private static let lock = NSLock()
-    private static var isIntact: Bool?
+    /// The files as they were when they were last found to be the right ones.
+    private static var checked: [[Int]]?
     #if DEBUG
     static var last: Double?
     #endif
@@ -52,19 +53,24 @@ enum ExtraReader {
         return text
     }
 
-    /// Looked at once each time Pluck runs, before the files are first used.
+    /// Looked at before the files are first used, and again whenever one of them has changed since.
     private static func intact() -> Bool {
         lock.withLock {
-            if let isIntact { return isIntact }
-            let good = ReaderDownload.areIntact()
-            isIntact = good
-            return good
+            let marks = ReaderDownload.marks
+            if marks == checked { return true }
+            // A change while they were being read counts as one too.
+            guard ReaderDownload.areIntact(), ReaderDownload.marks == marks else {
+                checked = nil
+                Task { @MainActor in ReaderDownload.shared.spoiled() }
+                return false
+            }
+            checked = marks
+            return true
         }
     }
     /// Called when the files have just come and been checked. The first time ever, macOS prepares the program for this Mac's
     /// graphics chip, which takes some ten seconds. Better now than with the first capture.
     static func prepare() async {
-        lock.withLock { isIntact = true }
         guard let c = CGContext(data: nil, width: 200, height: 60, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
         c.setFillColor(.white)
         c.fill(CGRect(x: 0, y: 0, width: 200, height: 60))
