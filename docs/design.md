@@ -12,7 +12,7 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 
 Still open:
 
-- **Basic text tools in History's header**, asked for on 2026-12-26: Bold, Italic, bulleted and numbered lists, as a group of their own in front of Writing Tools. Suggested, with one Writing Tools icon that opens them all: four beside them don't fit the smallest window.
+- **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the line at the foot.
 
 ## The idea
 
@@ -95,7 +95,6 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 | Sidebar | no lines in the sidebar |
 | Copy | no folded corners |
 | Delete | no lines inside |
-| Summarize | two lines, not three |
 | all others | the same parts |
 
 **Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands.
@@ -130,6 +129,8 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the notification |
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
+| Tidy, in History | the Clean Up wand | History |
+| Pinned | `pin`, `pin.fill` | History |
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
 | Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
 
@@ -375,19 +376,41 @@ Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu 
 ### History
 A macOS split window with a list, a search field and the text. The toolbar never changes shape: what can't be used is dimmed, not removed.
 
-**The header** has the title at the left and three groups at the right, each on a ground of its own: **Writing Tools, Copy, Delete**.
+**The header** has the title at the left and four groups at the right, each on a ground of its own:
 
-| | |
+| Group | Holds |
+|---|---|
+| **Text** | Bold ⌘B, Italic ⌘I, Underline ⌘U, then three menus: More, Lists, Tidy |
+| **Writing Tools** | one icon, which opens Apple's own panel. Four beside the others don't fit the smallest window |
+| **Copy** ⇧⌘C | with a menu for other ways to copy |
+| **Delete** | |
+
+| Menu | Holds |
+|---|---|
+| More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
+| Lists *(`list.bullet`)* | Bulleted ⇧⌘7, Numbered ⇧⌘9 · Indent ⌘], Outdent ⌘[ |
+| Tidy *(the Clean Up wand)* | Join Lines, Remove Blank Lines, Remove Extra Spaces, Use Plain Quotes and Dashes · Apply My Clean Up Settings |
+| Copy as | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
+
+Tidy is what makes this Pluck and not a notes app: it mends what text off a screen usually needs, with the code that Clean Up already has. A tool works on what is selected, or else on all of the text, and Undo takes it back. Tables and code keep their lines.
+
+| Part | Looks like |
 |---|---|
 | Group | corners 9, white at 8% (black at 5% in light mode), 2 of room inside, 10 between groups |
-| Button | 32 by 26, corners 7, a regular icon |
+| Button | 32 by 26, corners 7, a regular icon. With a menu 40 wide, with the small double arrow |
 | Icon | the text colour at full strength. Never macOS's own shade for toolbars, which is 25% here and looks switched off (2.1 to 1) |
-| Pointer on it, pressed | white at 12%, 20% (black at 8%, 14%) |
+| Pointer on it; pressed, menu open, or on where the cursor is | white at 12%; 20% (black at 8%; 14%) |
 | Just copied | the icon is a tick for 1.6 s |
 | Nothing selected | 35%. The only time they are dimmed |
 
-- **Writing Tools are Apple's own**, never something like them. They work on the text in the window, and Undo brings the old text back. The group is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
+- **Writing Tools are Apple's own**, never something like them. The group is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
 - Open Link, for a capture that is a link, stands beside Copy in its group.
+- **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
+- The window is at least 680 wide, so that the header always fits.
+
+**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. The pointer on one shows a pin at its right; a pinned one keeps it. Pinned captures are never removed by the limits under History in Settings.
+
+**The foot** says how many words and characters there are, or are selected, and when it was captured. 11, `detail`.
 
 ### Welcome
 A paper sheet, white in both looks, ruled in `pencil`, with a line of type between crop marks to try Pluck on. Below it one title, one or two sentences, and one button.
