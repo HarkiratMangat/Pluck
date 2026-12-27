@@ -21,7 +21,11 @@ struct Glass: View {
         ZStack {
             if isSolid || reduceTransparency { shape.fill(Color(nsColor: .windowBackgroundColor)) } else {
                 if isWindow { WallpaperGround() } else { Frost(radius: radius) }
+                #if DEBUG
+                if !(isWindow && WallpaperGround.Pane.isFlat) { shape.fill(scheme == .dark ? Self.dark : Self.light) }
+                #else
                 shape.fill(scheme == .dark ? Self.dark : Self.light)
+                #endif
             }
             if scheme != .dark { shape.fill(RadialGradient(colors: [ink.opacity(0.18), ink.opacity(0)], center: from, startRadius: 0, endRadius: reach)) }
         }

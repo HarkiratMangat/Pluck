@@ -134,7 +134,14 @@ struct WallpaperGround: NSViewRepresentable {
         override func setFrameSize(_ new: NSSize) { super.setFrameSize(new); place() }
         override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); place() }
 
+        #if DEBUG
+        /// To compare with what macOS does by itself.
+        static var isFlat = false
+        #endif
         private func look() {
+            #if DEBUG
+            if Self.isFlat { return }
+            #endif
             guard let screen = window?.screen ?? NSScreen.main else { return }
             Wallpaper.find(for: screen) { [weak self] image in
                 guard let self, image !== shown else { return }

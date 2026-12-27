@@ -408,6 +408,7 @@ enum Rehearsal {
                 let image = await withCheckedContinuation { done in Wallpaper.find(for: NSScreen.main!) { done.resume(returning: $0) } }
                 print("wallpaper \(image.map { "\($0.width)x\($0.height)" } ?? "none") in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms")
             }
+        case "flat": WallpaperGround.Pane.isFlat = words[1] == "true"
         case "pace": SettingsPlace.pace = Double(words[1])!
         case "explain": PermissionPills.shows = words.count > 1 ? words[1...].joined(separator: " ") : nil
         case "access": PermissionTile.pretend = words[1] == "true"
