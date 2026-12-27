@@ -10,8 +10,9 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, and magenta), and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
-Two things are still open:
+Still open:
 
+- **The icons are being refined again.** Their sizes, lines and meanings below hold until then.
 - What the menu bar icon shows after something is copied from History. Suggested: the small History clock in violet. The app shows a tick today.
 - Whether History stands after OCR an Image in the menu instead of before it, so that the captures stay together. Suggested: after.
 
