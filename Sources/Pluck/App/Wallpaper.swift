@@ -237,15 +237,10 @@ struct WallpaperGround: NSViewRepresentable {
         override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); place(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.look() } }
 
         #if DEBUG
-        /// To compare with what macOS does by itself.
-        static var isFlat = false, isSeeThrough = false
         /// Every picture of a drag: when, where the ground should lie, and where it does.
         static var trace: [(time: Double, goal: Double, lies: Double)] = [], told = 0
         #endif
         private func look() {
-            #if DEBUG
-            if Self.isFlat { return }
-            #endif
             guard let screen = window?.screen ?? NSScreen.main else { return }
             Wallpaper.find(for: screen) { [weak self] image in
                 guard let self, image !== shown else { return }
@@ -265,32 +260,50 @@ struct WallpaperGround: NSViewRepresentable {
         }
 
         private func follow() {
-            quiet = 0
             #if DEBUG
             Self.told += 1
             #endif
-            guard beat == nil, shown != nil, window?.isVisible == true, window?.inLiveResize == false else { return place() }
+            guard Self.isHeld, beat == nil, shown != nil, window?.isVisible == true, window?.inLiveResize == false else {
+                // Let go, or moved by something else than a hand: now the app knows best.
+                if beat != nil, !Self.isHeld, let now = known() { goal = now }
+                return place()
+            }
+            quiet = 0
             beat = displayLink(target: self, selector: #selector(moves))
             beat?.add(to: .main, forMode: .common)
         }
+        private static var isHeld: Bool { NSEvent.pressedMouseButtons & 1 != 0 }
+
+        /// Where the picture belongs, going by what the app knows about its window.
+        private func known() -> CGPoint? {
+            guard let window, let screen = window.screen ?? NSScreen.main else { return nil }
+            let me = window.convertToScreen(convert(bounds, to: nil))
+            return CGPoint(x: screen.frame.minX - me.minX, y: screen.frame.minY - me.minY)
+        }
+
+        /// Going by the window server, which knows it at every moment of a drag. In Mission Control it tells where the small picture
+        /// of the window is instead, so it is only asked while the button is down, and only believed about a window of full size.
+        private func seen() -> CGPoint? {
+            guard Self.isHeld, let window, let screen = window.screen ?? NSScreen.main, let top = NSScreen.screens.first?.frame.maxY,
+                  let about = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber)) as? [[CFString: Any]])?.first,
+                  let place = about[kCGWindowBounds].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }),
+                  abs(place.width - window.frame.width) < 2, abs(place.height - window.frame.height) < 2 else { return nil }
+            let inside = convert(bounds, to: nil).origin
+            return CGPoint(x: screen.frame.minX - place.minX - inside.x, y: screen.frame.minY - (top - place.maxY) - inside.y)
+        }
 
         @objc private func moves(_ link: CADisplayLink) {
-            // The window server knows where the window is, and the app not yet.
-            guard let window, let screen = window.screen ?? NSScreen.main, let top = NSScreen.screens.first?.frame.maxY,
-                  let about = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber)) as? [[CFString: Any]])?.first,
-                  let place = about[kCGWindowBounds].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }) else { return stay() }
-            let inside = convert(bounds, to: nil).origin, next = CGPoint(x: screen.frame.minX - place.minX - inside.x, y: screen.frame.minY - (top - place.maxY) - inside.y)
-            let step = link.targetTimestamp - link.timestamp
-            quiet = next == goal ? quiet + step : 0
-            goal = next
-            let from = lies ?? goal, part = 1 - exp(-step / Self.softness), now = CGPoint(x: from.x + (goal.x - from.x) * part, y: from.y + (goal.y - from.y) * part)
+            guard window != nil, let size = (window?.screen ?? NSScreen.main)?.frame.size else { return stay() }
+            goal = seen() ?? goal
+            let step = link.targetTimestamp - link.timestamp, from = lies ?? goal, part = 1 - exp(-step / Self.softness)
+            let now = CGPoint(x: from.x + (goal.x - from.x) * part, y: from.y + (goal.y - from.y) * part)
             lies = now
-            picture.frame = CGRect(origin: now, size: screen.frame.size)
+            picture.frame = CGRect(origin: now, size: size)
             #if DEBUG
             Self.trace.append((link.timestamp, goal.x, now.x))
             #endif
-            // Someone may hold it still for a moment and go on.
-            if quiet > 0.4, NSEvent.pressedMouseButtons == 0 { stay() }
+            quiet = Self.isHeld ? 0 : quiet + step
+            if quiet > 0.25 { stay() }
         }
 
         private func stay() {
@@ -300,10 +313,9 @@ struct WallpaperGround: NSViewRepresentable {
         }
 
         private func place() {
-            guard let window, let screen = window.screen ?? NSScreen.main else { return }
+            guard let screen = window?.screen ?? NSScreen.main, window != nil else { return }
             if beat == nil {
-                let me = window.convertToScreen(convert(bounds, to: nil))
-                goal = CGPoint(x: screen.frame.minX - me.minX, y: screen.frame.minY - me.minY)
+                goal = known() ?? goal
                 lies = goal
                 picture.frame = CGRect(origin: goal, size: screen.frame.size)
             }

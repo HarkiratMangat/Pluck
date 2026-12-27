@@ -59,6 +59,7 @@ struct GeneralPane: View {
                 }
                 .disabled(!preferences.showsMenuIcon)
             }
+            Card("Appearance") { BackdropPicker(backdrop: $preferences.backdrop) }
             Card("Capturing") {
                 Toggle("Freeze the screen while selecting", isOn: $preferences.freezesScreen)
             }

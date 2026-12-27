@@ -3,7 +3,8 @@ import PluckCore
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Where Pluck keeps things. Debug builds started with PLUCK_REHEARSAL use a private set.
+/// Where Pluck keeps things. Debug builds have their own set, and those started with PLUCK_REHEARSAL yet another, so that tests
+/// leave alone what someone who tries the test build by hand has in it.
 enum Place {
     #if DEBUG
     static let isDriven = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil
@@ -11,10 +12,10 @@ enum Place {
     #else
     static let isDriven = false, isRehearsal = false
     #endif
-    static let defaults = isRehearsal ? UserDefaults(suiteName: "app.pluck.rehearsal.data")! : .standard
+    static let defaults = isRehearsal ? UserDefaults(suiteName: isDriven ? "app.pluck.rehearsal.data" : "app.pluck.nightly.data")! : .standard
     /// Someone who opens the test build by hand wants to paste what it copies.
     static let clipboard = isDriven ? NSPasteboard(name: .init("app.pluck.rehearsal")) : .general
-    static let folder = isRehearsal ? "Pluck Rehearsal" : "Pluck"
+    static let folder = isDriven ? "Pluck Rehearsal" : isRehearsal ? "Pluck Nightly" : "Pluck"
 }
 
 /// Prints how long after the mouse button came up each step finished. Compiled out of release builds.
@@ -278,7 +279,7 @@ enum Rehearsal {
                 (view, size) = (HistoryStage(desk: desk), HistoryStage.usual)
             case "cleanup": view = NSHostingView(rootView: CleanUpPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case "kept": view = NSHostingView(rootView: HistoryPane().environment(\.controlActiveState, .key)); size = view.fittingSize
-            case "welcome": view = NSHostingView(rootView: WelcomeView(close: {})); size = view.fittingSize
+            case _ where words[1].hasPrefix("welcome"): view = NSHostingView(rootView: WelcomeView(from: Int(words[1].dropFirst(7)).flatMap(WelcomeView.Step.init), close: {})); size = view.fittingSize
             case "tip": view = NSHostingView(rootView: KeysTipView(joins: true).padding(CardView.margin)); size = view.fittingSize
             default:
                 let state = ResultCard.State()
@@ -433,7 +434,8 @@ enum Rehearsal {
             print("ground \(t.count) pictures, \(WallpaperGround.Pane.told) times told, largest step \(Int(steps.max() ?? 0)), furthest behind \(Int(far.max() ?? 0)), window \(Int(zip(t, t.dropFirst()).map { abs($1.goal - $0.goal) }.max() ?? 0)) a step, \(Int((t.last?.time ?? 0) - (t.first?.time ?? 0))) s")
             for x in t.dropFirst(max(0, t.count / 2 - 12)).prefix(24) { print("  \(String(format: "%.3f", x.time - t[0].time)) window \(Int(-x.goal)) ground \(String(format: "%.1f", x.lies))") }
             WallpaperGround.Pane.trace = []; WallpaperGround.Pane.told = 0
-        case "flat": (WallpaperGround.Pane.isFlat, WallpaperGround.Pane.isSeeThrough) = (words[1] == "true", words[1] == "glass")
+        case "ground?": print("backdrop", Preferences.shared.backdrop, "exact", Preferences.shared.usesExactText)
+        case "windows": Preferences.shared.backdrop = Backdrop(rawValue: words[1])!
         case "pace": SettingsPlace.pace = Double(words[1])!
         case "explain": PermissionPills.shows = words.count > 1 ? words[1...].joined(separator: " ") : nil
         case "access": PermissionTile.pretend = words[1] == "true"
@@ -596,6 +598,7 @@ enum Rehearsal {
             try? await Task.sleep(for: .seconds(3))
             print("closed \(left.count), still there \(left.filter { $0() != nil }.count)")
         case "welcome": Windows.shared.showWelcome()
+        case "welcomes": print("welcome begins at \(WelcomeView.next), done \(Preferences.shared.hasWelcomed), exact \(Preferences.shared.usesExactText)")
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)
             if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }

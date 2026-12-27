@@ -1,68 +1,141 @@
 import SwiftUI
 
+/// Five short steps on one sheet: two permissions, a first capture, two keys, and where everything is. It remembers how far it
+/// came, since macOS has Pluck restart for the first permission.
 struct WelcomeView: View {
+    enum Step: Int, CaseIterable { case screen, exact, first, keys, places }
+
     var close: () -> Void
     @ObservedObject private var preferences = Preferences.shared
     @StateObject private var permission = Permission()
+    @State private var step: Step
     @State private var startsAtLogin = LoginItem.isOn
     @State private var hasCaptured = false
+    @State private var canShare = SharedWords.isAllowed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    /// A picture can be read without the permission, and the window still has to ask for it.
-    private var isDone: Bool { hasCaptured && permission.isGranted }
+    init(from step: Step? = nil, close: @escaping () -> Void) {
+        self.close = close
+        _step = State(initialValue: step ?? Self.next)
+    }
+
+    /// Where to begin, or to go on.
+    static var next: Step {
+        guard ScreenGrabber.isAllowed else { return .screen }
+        let p = Preferences.shared, asks = p.usesExactText && !SharedWords.isAllowed
+        if !p.hasWelcomed, let left = Step(rawValue: p.welcomeStep), left.rawValue > Step.exact.rawValue { return left }
+        return asks ? .exact : .first
+    }
+
     private var shortcut: Shortcut? { preferences.shortcuts[.capture] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Specimen(isRead: isDone)
-                .frame(height: 216)
-            VStack(alignment: .leading, spacing: 18) {
+            Sheet { picture.id(step).transition(.opacity) }.frame(height: 216)
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.system(size: 20, weight: .semibold))
                     Text(detail).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
-                if isDone { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
+                extra
+                Spacer(minLength: 0)
                 HStack(spacing: 10) {
-                    if permission.isGranted, !isDone, let shortcut {
-                        HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(shortcut.symbols.joined(separator: " "))
-                        Button("Change…") { Windows.shared.showSettings(.shortcuts) }.buttonStyle(.link)
-                    }
+                    dots
                     Spacer()
                     buttons
                 }
                 .frame(minHeight: 28)
             }
             .padding(28)
+            .frame(height: 226, alignment: .top)
         }
         .frame(width: 500)
         .onAppear { permission.watch() }
         .onDisappear { permission.stop() }
-        .onReceive(NotificationCenter.default.publisher(for: .textDelivered)) { _ in hasCaptured = true }
+        .onChange(of: step) { _, now in preferences.welcomeStep = now.rawValue }
+        .onChange(of: permission.isGranted) { _, on in if on, step == .screen { go(to: Self.next) } }
+        .onReceive(tick) { _ in if step == .exact { canShare = SharedWords.isAllowed } }
+        .onReceive(NotificationCenter.default.publisher(for: .textDelivered)) { _ in if step == .first { hasCaptured = true } }
     }
 
+    private func go(to new: Step) { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { step = new } }
+    private func goOn() { if let new = Step(rawValue: step.rawValue + 1) { go(to: new) } }
+
+    // MARK: Words
+
     private var title: String {
-        if isDone { return "It’s on your clipboard" }
-        if permission.isGranted { return "Try it on the text above" }
-        return permission.needsRestart ? "One quick restart" : "Let Pluck see the screen"
+        switch step {
+        case .screen: permission.needsRestart ? "One quick restart" : "Let Pluck see the screen"
+        case .exact: canShare ? "Exact text is on" : "Get every letter right"
+        case .first: hasCaptured ? "It’s on your clipboard" : "Try it on the text above"
+        case .keys: "Two keys worth knowing"
+        case .places: "Pluck waits in the menu bar"
+        }
     }
 
     private var detail: String {
-        if isDone { return "Paste it anywhere. Pluck waits in the menu bar until you need it again." }
-        if permission.isGranted { return (shortcut == nil ? "Press Capture Text" : "Press the shortcut") + ", drag across the text and let go. It works on anything you can see: images, videos, menus, error messages." }
-        if permission.needsRestart { return "Screen recording is allowed now. Pluck has to restart before macOS lets it through." }
-        return "macOS asks this of every app that reads the screen. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
+        switch step {
+        case .screen: permission.needsRestart ? "Screen recording is allowed now. Pluck has to restart before macOS lets it through, and then goes on from here."
+            : "macOS asks this of every app that reads the screen. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
+        case .exact: canShare ? "When an app shares its text, Pluck uses it to correct what it read. You can turn this off under Text in Settings."
+            : "Many apps can tell Pluck the text they show, which settles mix-ups like O and 0. macOS calls this Accessibility. Pluck asks only while you capture, and skips password fields."
+        case .first: hasCaptured ? "Paste it anywhere with ⌘V."
+            : (shortcut == nil ? "Press Capture Text" : "Press the shortcut") + ", drag across the text and let go. It works on anything you can see: images, videos, menus, error messages."
+        case .keys: "Hold one while you select. ⇧ adds to what you copied before. ⌥ copies without line breaks."
+        case .places: "Click its icon for your history, to read a picture, or to capture the same area again. Everything else is in Settings."
+        }
+    }
+
+    @ViewBuilder private var extra: some View {
+        if step == .first, !hasCaptured, let shortcut {
+            HStack(spacing: 10) {
+                HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(shortcut.symbols.joined(separator: " "))
+                Button("Change…") { Windows.shared.showSettings(.shortcuts) }.buttonStyle(.link)
+            }
+        }
+        if step == .places { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
+    }
+
+    private var dots: some View {
+        HStack(spacing: 6) {
+            ForEach(Step.allCases, id: \.self) { s in Circle().fill(s == step ? Color(nsColor: Ink.cyan) : .primary.opacity(0.18)).frame(width: 6, height: 6) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
     }
 
     @ViewBuilder private var buttons: some View {
-        if isDone {
-            Button("Done") { close() }.keyboardShortcut(.defaultAction)
-        } else if permission.isGranted {
-            Button("Capture Text") { CaptureController.shared.begin() }.keyboardShortcut(.defaultAction)
-        } else if permission.needsRestart {
-            Button("Restart Pluck") { Permission.restart() }.keyboardShortcut(.defaultAction)
-        } else {
-            Button("Allow Screen Recording…") { Permission.ask() }.keyboardShortcut(.defaultAction)
+        switch step {
+        case .screen:
+            if permission.needsRestart { main("Restart Pluck") { Permission.restart() } } else { main("Allow Screen Recording…") { Permission.ask() } }
+        case .exact:
+            if canShare { main("Continue", goOn) } else {
+                Button("Not Now") { preferences.usesExactText = false; goOn() }
+                main("Allow Accessibility…") { preferences.usesExactText = true; SharedWords.request() }
+            }
+        case .first:
+            if hasCaptured { main("Continue", goOn) } else {
+                Button("Skip", action: goOn)
+                main("Capture Text") { CaptureController.shared.begin() }
+            }
+        case .keys: main("Continue", goOn)
+        case .places: main("Done", close)
+        }
+    }
+    private func main(_ title: String, _ action: @escaping () -> Void) -> some View { Button(title, action: action).keyboardShortcut(.defaultAction) }
+
+    // MARK: Pictures
+
+    @ViewBuilder private var picture: some View {
+        switch step {
+        case .screen: Specimen(isRead: false)
+        case .exact: ExactPicture(isOn: canShare)
+        case .first: Specimen(isRead: hasCaptured)
+        case .keys: KeysPicture(joins: preferences.keepLineBreaks)
+        case .places: PlacesPicture()
         }
     }
 }
@@ -80,35 +153,139 @@ struct KeyCap: View {
     }
 }
 
-/// A line of type on a paste-up sheet, held between crop marks: something real to capture.
-private struct Specimen: View {
-    var isRead: Bool
-    private let paper = Color(nsColor: NSColor(srgbRed: 0.985, green: 0.99, blue: 0.995, alpha: 1))
-    private let pencil = Color(nsColor: Ink.pencil)
+/// A paste-up sheet: white in both looks, with a faint ruling.
+private struct Sheet<Content: View>: View {
+    static var paper: Color { Color(nsColor: NSColor(srgbRed: 0.985, green: 0.99, blue: 0.995, alpha: 1)) }
+    @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
-            paper
+            Self.paper
             Canvas { context, size in
-                // The board's ruling, faint enough that the type stays the only thing to read.
+                // Faint enough that the type stays the only thing to read.
                 var grid = Path()
                 for x in stride(from: 10, to: size.width, by: 20) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
                 for y in stride(from: 15, to: size.height, by: 20) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
-                context.stroke(grid, with: .color(pencil.opacity(0.22)), lineWidth: 1)
+                context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(0.22)), lineWidth: 1)
             }
-            Text("If you can see it,\nyou can copy it.")
-                .font(.system(size: 30, weight: .medium, design: .serif))
-                .tracking(-0.4)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.black)
-                .padding(.horizontal, 26).padding(.vertical, 14)
-                .background(isRead ? pencil.opacity(0.4) : paper)
-                .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
-                .padding(.top, 14)
-                .animation(.easeOut(duration: 0.2), value: isRead)
+            content.padding(.top, 14)
         }
+        .foregroundStyle(.black)
         .clipped()
         .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5) }
         .environment(\.colorScheme, .light)
+    }
+}
+
+/// A line of type between crop marks: something real to capture.
+private struct Specimen: View {
+    var isRead: Bool
+    var body: some View {
+        Text("If you can see it,\nyou can copy it.")
+            .font(.system(size: 30, weight: .medium, design: .serif))
+            .tracking(-0.4)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 26).padding(.vertical, 14)
+            .background(isRead ? Color(nsColor: Ink.pencil).opacity(0.4) : Sheet<EmptyView>.paper)
+            .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
+            .animation(.easeOut(duration: 0.2), value: isRead)
+    }
+}
+
+/// A slip of paper with what ends up on the clipboard.
+private struct Slip<Content: View>: View {
+    var isLit = false
+    @ViewBuilder var content: Content
+    var body: some View {
+        content.font(.system(size: 13)).lineSpacing(3)
+            .padding(.horizontal, 11).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 2).fill(.white).shadow(color: .black.opacity(0.22), radius: 2, y: 1))
+            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isLit ? Color(nsColor: Ink.cyan) : .black.opacity(0.12), lineWidth: isLit ? 1 : 0.5))
+    }
+}
+
+/// The same small print, read from the picture alone and with the app's own text.
+private struct ExactPicture: View {
+    var isOn: Bool
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("Key: 5O8B-l1I7").font(.system(size: 15)).padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Sheet<EmptyView>.paper).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+            HStack(alignment: .top, spacing: 26) {
+                result("From the picture alone", "508B-1117", wrong: [1, 5, 7], ink: Ink.red, isLit: false)
+                result("With exact text", "5O8B-l1I7", wrong: [1, 5, 7], ink: Ink.green, isLit: isOn)
+            }
+        }
+    }
+    private func result(_ title: String, _ key: String, wrong: Set<Int>, ink: NSColor, isLit: Bool) -> some View {
+        VStack(spacing: 7) {
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.6))
+            Slip(isLit: isLit) {
+                Array(key).enumerated().reduce(Text("Key: ").font(.system(size: 13))) { all, c in
+                    all + (wrong.contains(c.offset) ? Text(String(c.element)).foregroundColor(Color(nsColor: ink)).bold() : Text(String(c.element)))
+                }
+                // Letters that look alike elsewhere differ here.
+                .font(.system(size: 13, design: .monospaced))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What each key does to what is copied.
+private struct KeysPicture: View {
+    var joins: Bool
+    var body: some View {
+        let cyan = Color(nsColor: Ink.cyan)
+        HStack(alignment: .top, spacing: 34) {
+            VStack(spacing: 10) {
+                KeyCap("⇧")
+                HStack(spacing: 10) {
+                    Slip { Text("Bread") }
+                    ControlIcon(.becomes).foregroundStyle(.black.opacity(0.5))
+                    Slip(isLit: true) { Text("Milk and eggs\n") + Text("Bread").foregroundColor(cyan) }
+                }
+            }
+            VStack(spacing: 10) {
+                KeyCap("⌥")
+                HStack(spacing: 10) {
+                    Slip { Text(joins ? "Open\ndaily" : "Open daily") }
+                    ControlIcon(.becomes).foregroundStyle(.black.opacity(0.5))
+                    Slip(isLit: true) { Text(joins ? "Open daily" : "Open\ndaily") }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The end of the menu bar, with Pluck between crop marks, and what its menu begins with.
+private struct PlacesPicture: View {
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 9) {
+            HStack(spacing: 15) {
+                Image(nsImage: Ink.menuIcon).renderingMode(.template).padding(3).overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }.padding(.trailing, 5)
+                Image(systemName: "wifi")
+                Image(systemName: "switch.2")
+                Text("Sun 9:41 AM")
+            }
+            .font(.system(size: 13)).padding(.horizontal, 16).frame(width: 330, height: 34, alignment: .trailing)
+            .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.93)))
+            VStack(alignment: .leading, spacing: 0) {
+                row(.text, Ink.cyan, "Capture Text", isBig: true)
+                Divider().padding(.horizontal, 10)
+                row(.picture, Ink.yellow, "OCR an Image")
+                row(.history, Ink.violet, "History")
+            }
+            .padding(.vertical, 5).frame(width: 196)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).shadow(color: .black.opacity(0.24), radius: 5, y: 2))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.black.opacity(0.12), lineWidth: 0.5))
+            .padding(.trailing, 62)
+        }
+        .accessibilityHidden(true)
+    }
+    private func row(_ icon: Icon, _ ink: NSColor, _ title: String, isBig: Bool = false) -> some View {
+        HStack(spacing: 7) { IconView(icon).foregroundStyle(Color(nsColor: ink)); Text(title).font(.system(size: 13, weight: isBig ? .semibold : .regular)) }
+            .padding(.horizontal, 9).frame(height: isBig ? 34 : 25)
     }
 }

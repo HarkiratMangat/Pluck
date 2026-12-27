@@ -31,6 +31,8 @@ final class Windows: NSObject, NSWindowDelegate {
     private var history: NSWindow?
     private var welcome: NSWindow?
     private(set) lazy var desk = HistoryDesk()
+    var isQuitting = false
+    var isWelcoming: Bool { welcome?.isVisible == true }
     /// Settings opens again on the pane it was closed on.
     let place = SettingsPlace()
 
@@ -103,11 +105,19 @@ final class Windows: NSObject, NSWindowDelegate {
             welcome = window
         }
         front(welcome)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
+        #endif
+        // After a restart System Settings is still in front, and macOS may not let Pluck go before it.
+        welcome?.orderFrontRegardless()
+        // Return already means the blue button. A ring round the other one would say something else.
+        DispatchQueue.main.async { self.welcome?.makeFirstResponder(nil) }
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
-        if window === welcome { Preferences.shared.hasWelcomed = true }
+        // Closed by hand, after the permission. macOS closing it to restart Pluck doesn't count: the welcome goes on after that.
+        if window === welcome, ScreenGrabber.isAllowed, !isQuitting { Preferences.shared.hasWelcomed = true; Preferences.shared.welcomeStep = 0 }
         if window === history { desk.stage?.close() }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {

@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// Four small desktops, each with a window that shows what it would do, on the wallpaper that is there now.
+struct BackdropPicker: View {
+    @Binding var backdrop: Backdrop
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var wallpaper: CGImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Labelled("Window background", reduceTransparency ? "Plain while Reduce Transparency is on in System Settings." : backdrop.says)
+            HStack(spacing: 12) {
+                ForEach(Backdrop.allCases) { b in
+                    Button { backdrop = b } label: { tile(b) }.buttonStyle(.plain)
+                        .accessibilityLabel(b.title).accessibilityHint(b.says).accessibilityAddTraits(b == backdrop ? .isSelected : [])
+                }
+            }
+            .disabled(reduceTransparency).opacity(reduceTransparency ? 0.5 : 1)
+        }
+        .padding(.vertical, 2)
+        .onAppear { if let screen = NSScreen.main { Wallpaper.find(for: screen) { wallpaper = $0 } } }
+    }
+
+    private func tile(_ b: Backdrop) -> some View {
+        let isOn = b == backdrop, shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        return VStack(spacing: 5) {
+            MiniDesk(backdrop: b, wallpaper: wallpaper)
+                .frame(height: 66)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
+                .overlay(shape.inset(by: -2.5).stroke(Color.accentColor, lineWidth: 2).opacity(isOn ? 1 : 0))
+            Text(b.title).font(.system(size: 11, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? .primary : Ink.detail)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct MiniDesk: View {
+    var backdrop: Backdrop
+    var wallpaper: CGImage?
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height, window = CGRect(x: w * 0.30, y: h * 0.26, width: w * 0.58, height: h * 0.60), shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+            ZStack(alignment: .topLeading) {
+                desk(w, h, other: true)
+                ground(w, h)
+                    .mask(alignment: .topLeading) { shape.frame(width: window.width, height: window.height).offset(x: window.minX, y: window.minY) }
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
+                shape.strokeBorder(.white.opacity(scheme == .dark ? 0.22 : 0.6), lineWidth: 0.5).frame(width: window.width, height: window.height).offset(x: window.minX, y: window.minY)
+                HStack(spacing: 2) { ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.79, blue: 0.25)], id: \.self) { Circle().fill($0).frame(width: 3, height: 3) } }
+                    .offset(x: window.minX + 4.5, y: window.minY + 4.5)
+            }
+        }
+    }
+
+    /// The wallpaper, and on it a window of another app.
+    @ViewBuilder private func desk(_ w: CGFloat, _ h: CGFloat, other: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let wallpaper { Image(decorative: wallpaper, scale: 1).resizable().scaledToFill().frame(width: w, height: h).clipped() }
+            else { LinearGradient(colors: [Color(nsColor: Ink.pencil), Color(nsColor: Ink.pointer)], startPoint: .top, endPoint: .bottom) }
+            if other { RoundedRectangle(cornerRadius: 4).fill(Color(red: 1, green: 0.62, blue: 0.26)).frame(width: w * 0.46, height: h * 0.50).offset(x: w * 0.08, y: h * 0.14) }
+        }
+    }
+
+    @ViewBuilder private func ground(_ w: CGFloat, _ h: CGFloat) -> some View {
+        let tint = scheme == .dark ? Color(white: 0.11).opacity(0.62) : Color.white.opacity(0.62)
+        switch backdrop {
+        case .wallpaper: desk(w, h, other: false).overlay(tint)
+        case .seeThrough: desk(w, h, other: true).blur(radius: 6, opaque: true).overlay(tint)
+        case .tinted:
+            let mean = wallpaper.flatMap(Self.mean) ?? Color(nsColor: Ink.pointer)
+            Color(nsColor: .windowBackgroundColor).overlay(mean.opacity(0.16))
+        case .plain: Color(nsColor: .windowBackgroundColor)
+        }
+    }
+
+    private static func mean(_ image: CGImage) -> Color? {
+        guard let c = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.interpolationQuality = .medium
+        c.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let b = c.data!.assumingMemoryBound(to: UInt8.self)
+        return Color(red: Double(b[0]) / 255, green: Double(b[1]) / 255, blue: Double(b[2]) / 255)
+    }
+}

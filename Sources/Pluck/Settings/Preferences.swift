@@ -101,6 +101,7 @@ final class Preferences: ObservableObject {
     @Published var stay: Stay { didSet { store.set(stay.rawValue, forKey: "stay") } }
     /// Up to 1.0.1 this was only on or off, and still is after a step back.
     @Published var sound: Sound { didSet { store.set(sound.rawValue, forKey: "sound"); store.set(sound != .none, forKey: "playsSound") } }
+    @Published var backdrop: Backdrop { didSet { store.set(backdrop.rawValue, forKey: "backdrop") } }
     @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
     @Published var showsMenuIcon: Bool { didSet { store.set(showsMenuIcon, forKey: "showsMenuIcon") } }
     /// Off by default, or people would not find the menu.
@@ -124,6 +125,12 @@ final class Preferences: ObservableObject {
     var hasWelcomed: Bool {
         get { store.bool(forKey: "hasWelcomed") }
         set { store.set(newValue, forKey: "hasWelcomed") }
+    }
+
+    /// How far the welcome came, so that it goes on there after macOS made Pluck restart.
+    var welcomeStep: Int {
+        get { store.integer(forKey: "welcomeStep") }
+        set { store.set(newValue, forKey: "welcomeStep") }
     }
 
     /// The last captured area, in points from the top left of its display.
@@ -165,6 +172,8 @@ final class Preferences: ObservableObject {
         tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
         replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
         readsCodes = store.bool(forKey: "readsCodes")
+        // On from the start, and the welcome asks for its permission. Whoever had Pluck before was never asked, so for them it stays off.
+        if store.object(forKey: "usesExactText") == nil { store.set(!store.bool(forKey: "hasWelcomed"), forKey: "usesExactText") }
         usesExactText = store.bool(forKey: "usesExactText")
         joiner = Joiner(rawValue: store.string(forKey: "joiner") ?? "") ?? .newLine
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
@@ -173,6 +182,7 @@ final class Preferences: ObservableObject {
         showsResult = store.bool(forKey: "showsResult")
         stay = Stay(rawValue: store.string(forKey: "stay") ?? "") ?? .normal
         sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .standard : .none)
+        backdrop = Backdrop(rawValue: store.string(forKey: "backdrop") ?? "") ?? .wallpaper
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")
         clicksToCapture = store.bool(forKey: "clicksToCapture")

@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// During the first captures: which keys can be held, where notifications appear and looking like one. It never stands in the way:
-/// the mouse goes through it, it leaves when the drag begins, and it makes room for the pointer.
+/// the mouse goes through it, it leaves when the drag begins, and it makes room for the pointer. The welcome says the same, so it
+/// waits until that is closed.
 @MainActor
 final class KeysTip {
     static let shared = KeysTip()
@@ -16,7 +17,7 @@ final class KeysTip {
 
     /// Whoever is quicker than this doesn't need it, and it doesn't count as shown.
     func offer(on screen: NSScreen, after delay: Double = 0.4) {
-        guard Self.shown < Self.times, Preferences.shared.showsResult else { return }
+        guard Self.shown < Self.times, Preferences.shared.showsResult, !Windows.shared.isWelcoming else { return }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.show(on: screen) } }
         waiting = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)

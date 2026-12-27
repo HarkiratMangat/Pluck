@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { Windows.shared.isQuitting = true; return .terminateNow }
     func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Sharing.shared.stop() }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 

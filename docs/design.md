@@ -212,7 +212,18 @@ Things that are cut from paper have nearly square corners. Things that macOS wou
 
 Settings, History and the notification lie on the same sheet, `Glass`: what is behind it is blurred, so that colours come through and shapes do not, and a tint goes on top.
 
-**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so Pluck asks with every picture the display shows, and lets the ground follow 0.05 s behind. It stops asking 0.4 s after the window has come to rest. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
+**What windows lie on is chosen under General, Appearance.** `Backdrop` in `Glass.swift`; it holds for Settings and History.
+
+| Window background | What it is | Costs |
+|---|---|---|
+| **Wallpaper**, the default | the wallpaper alone, blurred by Pluck, as below | 35 ms once, 1 MB |
+| See-Through | whatever is behind the window, blurred by macOS (`popover`), under the same tint | nothing |
+| Tinted | macOS's flat colour of the wallpaper (`windowBackground`), no tint of ours | nothing |
+| Plain | the solid window colour | nothing |
+
+It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so.
+
+**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so for as long as the button is down Pluck asks the window server with every picture the display shows, and lets the ground follow 0.05 s behind. It is not asked at any other time: in Mission Control it tells where the small picture of the window is, and the ground jumped there. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
 
 | Wallpaper | What the windows take |
 |---|---|
@@ -377,7 +388,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
 
-**About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only for people who turned on exact text.
+**About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
 **While everything is allowed: pills**, 26 high and 10 apart, one for each permission, with a small shield and the name, in green at 12%, 22% under the pointer. After 0.15 s under the pointer a note of 236 comes up below the pill and says what the permission is for. A click opens it in System Settings.
 
@@ -403,7 +414,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds a capture. Best in every language." Fastest: "About 0.05 seconds a capture. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
-| Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. |
+| Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
@@ -482,7 +493,20 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 **The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
 
 ### Welcome
-A paper sheet, white in both looks, ruled in `pencil`, with a line of type between crop marks to try Pluck on. Below it one title, one or two sentences, and one button.
+Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way, and at most two buttons. The blue one always goes on.
+
+| Step | On the sheet | Buttons |
+|---|---|---|
+| Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck |
+| Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
+| Try it on the text above | the line again. After a capture it lies in `pencil` | Skip, Capture Text, then Continue |
+| Two keys worth knowing | what ⇧ and ⌥ do to a slip of text | Continue |
+| Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu. Start Pluck at login below | Done |
+
+- **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
+- Not Now turns exact text off, so that nothing asks for it again.
+- The tip for the keys waits until the welcome is closed.
+- From one step to the next the picture and the words fade over in 0.18 s.
 
 ## Motion
 
