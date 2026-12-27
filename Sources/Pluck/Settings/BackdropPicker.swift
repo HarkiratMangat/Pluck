@@ -5,10 +5,12 @@ struct BackdropPicker: View {
     @Binding var backdrop: Backdrop
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var wallpaper: CGImage?
+    /// Nil until the wallpaper has been looked for, which takes a moment the first time.
+    @State private var isFound: Bool?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Labelled("Window background", reduceTransparency ? "Plain while Reduce Transparency is on in System Settings." : backdrop.says)
+            Labelled("Window background", says)
             HStack(spacing: 12) {
                 ForEach(Backdrop.allCases) { b in
                     Button { backdrop = b } label: { tile(b) }.buttonStyle(.plain)
@@ -18,7 +20,13 @@ struct BackdropPicker: View {
             .disabled(reduceTransparency).opacity(reduceTransparency ? 0.5 : 1)
         }
         .padding(.vertical, 2)
-        .onAppear { if let screen = NSScreen.main { Wallpaper.find(for: screen) { wallpaper = $0 } } }
+        .onAppear { if let screen = NSScreen.main { Wallpaper.find(for: screen) { image in withAnimation(.easeOut(duration: 0.2)) { wallpaper = image; isFound = image != nil } } } }
+    }
+
+    private var says: String {
+        if reduceTransparency { return "Plain while Reduce Transparency is on in System Settings." }
+        if backdrop == .wallpaper, isFound == false { return "macOS doesn’t let Pluck read this wallpaper without asking, so it looks like Tinted for now." }
+        return backdrop.says
     }
 
     private func tile(_ b: Backdrop) -> some View {
@@ -59,7 +67,7 @@ private struct MiniDesk: View {
     @ViewBuilder private func desk(_ w: CGFloat, _ h: CGFloat, other: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             if let wallpaper { Image(decorative: wallpaper, scale: 1).resizable().scaledToFill().frame(width: w, height: h).clipped() }
-            else { LinearGradient(colors: [Color(nsColor: Ink.pencil), Color(nsColor: Ink.pointer)], startPoint: .top, endPoint: .bottom) }
+            else { Color(white: scheme == .dark ? 0.30 : 0.74) }
             if other { RoundedRectangle(cornerRadius: 4).fill(Color(red: 1, green: 0.62, blue: 0.26)).frame(width: w * 0.46, height: h * 0.50).offset(x: w * 0.08, y: h * 0.14) }
         }
     }
@@ -70,7 +78,7 @@ private struct MiniDesk: View {
         case .wallpaper: desk(w, h, other: false).overlay(tint)
         case .seeThrough: desk(w, h, other: true).blur(radius: 6, opaque: true).overlay(tint)
         case .tinted:
-            let mean = wallpaper.flatMap(Self.mean) ?? Color(nsColor: Ink.pointer)
+            let mean = wallpaper.flatMap(Self.mean) ?? .gray
             Color(nsColor: .windowBackgroundColor).overlay(mean.opacity(0.16))
         case .plain: Color(nsColor: .windowBackgroundColor)
         }

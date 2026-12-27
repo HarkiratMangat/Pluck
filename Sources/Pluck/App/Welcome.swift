@@ -82,7 +82,7 @@ struct WelcomeView: View {
             : "Many apps can tell Pluck the text they show, which settles mix-ups like O and 0. macOS calls this Accessibility. Pluck asks only while you capture, and skips password fields."
         case .first: hasCaptured ? "Paste it anywhere with ⌘V."
             : (shortcut == nil ? "Press Capture Text" : "Press the shortcut") + ", drag across the text and let go. It works on anything you can see: images, videos, menus, error messages."
-        case .keys: "Hold one while you select. ⇧ adds to what you copied before. ⌥ copies without line breaks."
+        case .keys: "Hold one while you select. ⇧ adds the text to what you copied before. ⌥ copies \(preferences.keepLineBreaks ? "without" : "with the") line breaks."
         case .places: "Click its icon for your history, to read a picture, or to capture the same area again. Everything else is in Settings."
         }
     }
@@ -232,30 +232,43 @@ private struct ExactPicture: View {
     }
 }
 
-/// What each key does to what is copied.
+/// The whole way for each key: what was there, what is selected while it is held, and what can be pasted then.
 private struct KeysPicture: View {
     var joins: Bool
+    private static let columns: [CGFloat] = [118, 142, 118], gap: CGFloat = 26
+
     var body: some View {
-        let cyan = Color(nsColor: Ink.cyan)
-        HStack(alignment: .top, spacing: 34) {
-            VStack(spacing: 10) {
-                KeyCap("⇧")
-                HStack(spacing: 10) {
-                    Slip { Text("Bread") }
-                    ControlIcon(.becomes).foregroundStyle(.black.opacity(0.5))
-                    Slip(isLit: true) { Text("Milk and eggs\n") + Text("Bread").foregroundColor(cyan) }
-                }
-            }
-            VStack(spacing: 10) {
-                KeyCap("⌥")
-                HStack(spacing: 10) {
-                    Slip { Text(joins ? "Open\ndaily" : "Open daily") }
-                    ControlIcon(.becomes).foregroundStyle(.black.opacity(0.5))
-                    Slip(isLit: true) { Text(joins ? "Open daily" : "Open\ndaily") }
-                }
-            }
+        VStack(alignment: .leading, spacing: 9) {
+            line { word("You copied before") } _: { word("Now you select") } _: { word("On your clipboard") }
+            line(isOn: true) { Slip { Text("Milk and eggs") } } _: { held("⇧", "Bread") } _: { Slip(isLit: true) { Text("Milk and eggs\n") + Text("Bread").foregroundColor(Color(nsColor: Ink.cyan)) } }
+            // What was copied before plays no part here, and goes, as always.
+            line(isOn: true, adds: false) { Color.clear } _: { held("⌥", "Open\ndaily") } _: { Slip(isLit: true) { Text(joins ? "Open daily" : "Open\ndaily") } }
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("You copied Milk and eggs. Holding Shift you select Bread, and both are on your clipboard. Holding Option you select two lines, and they are copied \(joins ? "as one" : "as they are").")
+    }
+
+    private func line(isOn: Bool = false, adds: Bool = true, @ViewBuilder _ a: () -> some View, @ViewBuilder _ b: () -> some View, @ViewBuilder _ c: () -> some View) -> some View {
+        HStack(spacing: 0) {
+            a().frame(width: Self.columns[0])
+            mark("plus", isOn: isOn && adds)
+            b().frame(width: Self.columns[1])
+            mark("arrow.right", isOn: isOn)
+            c().frame(width: Self.columns[2])
+        }
+        .frame(height: isOn ? 62 : nil)
+    }
+    private func mark(_ name: String, isOn: Bool) -> some View {
+        Image(systemName: name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.black.opacity(isOn ? 0.45 : 0)).frame(width: Self.gap)
+    }
+    private func word(_ s: String) -> some View { Text(s).font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.6)).lineLimit(1).fixedSize() }
+    /// The key, and beside it what lies on the screen, selected.
+    private func held(_ key: String, _ text: String) -> some View {
+        HStack(spacing: 13) {
+            KeyCap(key)
+            Text(text).font(.system(size: 13)).lineSpacing(2).padding(.horizontal, 7).padding(.vertical, 5)
+                .background(Color(nsColor: Ink.pencil).opacity(0.4)).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+        }
     }
 }
 
@@ -272,10 +285,10 @@ private struct PlacesPicture: View {
             .font(.system(size: 13)).padding(.horizontal, 16).frame(width: 330, height: 34, alignment: .trailing)
             .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.93)))
             VStack(alignment: .leading, spacing: 0) {
-                row(.text, Ink.cyan, "Capture Text", isBig: true)
+                row(Icon.text.image(.condensed, Ink.cyan, marks: .small), "Capture Text", isBig: true)
                 Divider().padding(.horizontal, 10)
-                row(.picture, Ink.yellow, "OCR an Image")
-                row(.history, Ink.violet, "History")
+                row(Icon.picture.image(.regular, Ink.yellow, canvas: NSSize(width: 26, height: 18)), "OCR an Image")
+                row(Icon.history.image(.regular, Ink.violet, canvas: NSSize(width: 26, height: 18)), "History")
             }
             .padding(.vertical, 5).frame(width: 196)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).shadow(color: .black.opacity(0.24), radius: 5, y: 2))
@@ -284,8 +297,9 @@ private struct PlacesPicture: View {
         }
         .accessibilityHidden(true)
     }
-    private func row(_ icon: Icon, _ ink: NSColor, _ title: String, isBig: Bool = false) -> some View {
-        HStack(spacing: 7) { IconView(icon).foregroundStyle(Color(nsColor: ink)); Text(title).font(.system(size: 13, weight: isBig ? .semibold : .regular)) }
+    /// With the very pictures of the menu.
+    private func row(_ icon: NSImage, _ title: String, isBig: Bool = false) -> some View {
+        HStack(spacing: 7) { Image(nsImage: icon).frame(width: 26); Text(title).font(.system(size: 13, weight: isBig ? .semibold : .regular)) }
             .padding(.horizontal, 9).frame(height: isBig ? 34 : 25)
     }
 }

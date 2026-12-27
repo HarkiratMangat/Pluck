@@ -221,7 +221,7 @@ Settings, History and the notification lie on the same sheet, `Glass`: what is b
 | Tinted | macOS's flat colour of the wallpaper (`windowBackground`), no tint of ours | nothing |
 | Plain | the solid window colour | nothing |
 
-It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so.
+It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
 
 **Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so for as long as the button is down Pluck asks the window server with every picture the display shows, and lets the ground follow 0.05 s behind. It is not asked at any other time: in Mission Control it tells where the small picture of the window is, and the ground jumped there. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
 
@@ -500,8 +500,8 @@ Five short steps in one window of 500, always the same height, so that the butto
 | Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck |
 | Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
 | Try it on the text above | the line again. After a capture it lies in `pencil` | Skip, Capture Text, then Continue |
-| Two keys worth knowing | what ⇧ and ⌥ do to a slip of text | Continue |
-| Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu. Start Pluck at login below | Done |
+| Two keys worth knowing | the whole way for each key, in three columns: You copied before, Now you select, On your clipboard. ⌥ has nothing in the first, since nothing is added to | Continue |
+| Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu with the very icons of the menu. Start Pluck at login below | Done |
 
 - **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
 - Not Now turns exact text off, so that nothing asks for it again.
