@@ -26,7 +26,7 @@ fi
 if [ ! -f $icon ] || [ scripts/icon.swift -nt $icon ]; then
   set_dir=$(mktemp -d)/AppIcon.iconset
   swift scripts/icon.swift "$set_dir" $look
-  iconutil -c icns "$set_dir" -o $icon
+  if command -v pngquant >/dev/null; then scripts/pack-icon.py "$set_dir" $icon; else iconutil -c icns "$set_dir" -o $icon; fi
   rm -rf "$(dirname "$set_dir")"
 fi
 

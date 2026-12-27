@@ -108,6 +108,7 @@ final class Windows: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         if window === welcome { Preferences.shared.hasWelcomed = true }
+        if window === history { desk.stage?.close() }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {
             if window === self.welcome { self.welcome = nil }

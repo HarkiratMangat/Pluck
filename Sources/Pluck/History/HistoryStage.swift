@@ -89,6 +89,16 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .rightMouseDown, .leftMouseDown]) { [weak self] e in MainActor.assumeIsolated { self?.watch(e) ?? e } }
     }
 
+    /// The window is closing. What still runs or listens would keep all of it.
+    func close() {
+        stop()
+        late?.cancel()
+        asking?.close()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        desk.settle(nil)
+    }
+
     // MARK: Where everything stands
 
     override func setFrameSize(_ new: NSSize) { super.setFrameSize(new); arrange() }
