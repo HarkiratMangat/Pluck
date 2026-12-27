@@ -219,7 +219,7 @@ Settings, History and the notification lie on the same sheet, `Glass`: what is b
 | A picture, or one plain colour | that picture |
 | One that changes with light and dark, with the clock or with the sun | the picture that macOS shows at that moment. Where the sun stands is worked out from the city of the time zone, so nobody is asked where they are |
 | "Light (Still)" or "Dark (Still)" in System Settings | that one |
-| A moving one | the still that macOS keeps of it, which can be another moment than the one on the desktop |
+| A moving one | the still that macOS keeps of it, which can be another moment than the one on the desktop. Of 78 compared at four moments each, in dark mode, 38 always look the same, 30 are at most a shade off, and 10 can be clearly off, such as Mac Blue and Tahiti Waves |
 | One that macOS draws itself, such as Tahoe, Sequoia and Macintosh | macOS's flat colour: there is no file |
 | A picture on the desktop, in Documents, Downloads or iCloud, or on another disk | macOS's flat colour: reading it would make macOS ask for permission |
 
