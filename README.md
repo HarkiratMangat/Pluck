@@ -52,7 +52,7 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
 | Copy something from earlier | menu bar, **History** |
-| Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
+| Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
 | Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
 

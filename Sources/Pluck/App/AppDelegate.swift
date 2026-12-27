@@ -149,19 +149,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if ScreenGrabber.isAllowed {
             add("Capture Text", #selector(capture), .capture)
             enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
-            if preferences.historyLimit > 0 {
-                // Takes the place of the first row while Option is held. With Option in the shortcut already it can't, and gets a row.
-                let first = menu.items.last!, canSwap = !first.keyEquivalentModifierMask.contains(.option)
-                let unsaved = NSMenuItem(title: "Capture Without Saving", action: #selector(captureUnsaved), keyEquivalent: canSwap ? first.keyEquivalent : "")
-                if canSwap { unsaved.keyEquivalentModifierMask = first.keyEquivalentModifierMask.union(.option) }
-                unsaved.isAlternate = canSwap
-                unsaved.target = self
-                if canSwap { enlarge(unsaved, Icon.unsaved.image(.regular, Ink.magenta)) } else { unsaved.image = row(.unsaved, Ink.magenta) }
-                menu.addItem(unsaved)
-            }
             menu.addItem(.separator())
             // Without a last area the row is off, and so is its colour.
             add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: row(.again, preferences.lastArea == nil ? nil : Ink.cyan))
+            // With history off nothing is ever saved.
+            if preferences.historyLimit > 0 { add("Capture Without Saving", #selector(captureUnsaved), .captureUnsaved, icon: row(.unsaved, Ink.magenta)) }
         } else {
             add("Allow Screen Recording…", #selector(allow))
             enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))

@@ -16,13 +16,14 @@ Nothing in the design is open.
 
 **A paste-up desk.** Before computers, pages were put together by hand: strips of type on a sheet, held between printer's crop marks, ruled in a pale blue that cameras could not see. Pluck does the same with a screen. It marks an area, lifts out the text and gets out of the way.
 
-Everything follows from five rules:
+Everything follows from six rules:
 
 1. **Out of the way first.** Pluck is on screen only while it is needed. Nothing waits for an animation, and nothing takes the keyboard without being asked.
 2. **One signature.** The crop marks are the only ornament. Each surface has one thing between crop marks: the thing that matters there.
 3. **A Mac app.** Standard switches, menus, buttons and keys, in the accent colour people chose. Pluck adds its own drawing only where macOS has nothing that fits.
 4. **Colour means something.** A colour says which part of Pluck this is, or that something went wrong. It never decorates.
-5. **Light on its feet.** An effect that costs time, memory or processor use while Pluck rests is not worth having, however good it looks.
+5. **Found without being told.** Everything Pluck can do has a place where someone who just installed it would come across it. A held key, a swipe or a right-click may be a faster way there, never the only one.
+6. **Light on its feet.** An effect that costs time, memory or processor use while Pluck rests is not worth having, however good it looks.
 
 ## Crop marks
 
@@ -260,8 +261,8 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Row | Icon ink | |
 |---|---|---|
 | Capture Text | cyan | the big row |
-| Capture Without Saving | magenta | takes the place of Capture Text while Option is held |
 | Capture Last Area | cyan | |
+| Capture Without Saving | magenta | not there while history is off |
 | OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
 | History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | |
@@ -534,6 +535,7 @@ So that nobody has to try them again without a reason.
 | One block for the pattern of a small QR code, one mountain, a plain wand with thin stars | Condensed should look like the same icon. They left out too much |
 | An open tip on Last area, and a sharp one on History | Three kinds of tip in one set of icons |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
+| Capture Without Saving in place of Capture Text while ⌥ is held | Nobody finds it, not even those who know the app well |
 | History between Capture Last Area and OCR an Image | It is not a capture, and split them |
 | A tick after copying from History | The tick means an update is done. The clock says where the text came from |
 | Copy Recent, as the name of the menu's History | Two names and two colours for one thing |
@@ -548,7 +550,7 @@ So that nobody has to try them again without a reason.
 
 ## Before it ships
 
-1. Does it follow the five rules? Has the surface still only one thing between crop marks?
+1. Does it follow the six rules? Could a new user find it without being told? Has the surface still only one thing between crop marks?
 2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
 4. Settings: at 684 by 512, collapsed at 608 by 512, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
