@@ -380,15 +380,15 @@ The same sheet of glass as Settings, with the same tint, blur and darker pane, a
 
 **The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
 
-**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 11 wide with corners of 12, lying on the left side of the text. The text starts 34 from the window.
+**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 11 wide with corners of 12, lying on the left side of the text. The text starts 44 from the window, and **the sidebar reacts only to the left of it**. The start of a line can be reached, and missed by a little, without anything moving.
 
 **One number moves the panel:** how much of it is in sight. A spring without bounce takes it from where it is, at the speed it has, to where it belongs, so it starts softly, never jumps, and never stops between two movements. Its ground, its shadow and its words come in with the same number.
 
 | | In sight | Spring |
 |---|---|---|
 | At rest | 11 | |
-| The pointer comes near, from 130 to 22 away | 11 to 25, following the hand | 16 |
-| Out: the pointer is within 24 of the edge for 0.05 s, someone clicks there, or ⌘F | 248, all of it: 8 from the left, 10 from the foot | 10.5, `smooth(duration: 0.6)` in SwiftUI |
+| The pointer comes near, from 36 to 12 away | 11 to 25, following the hand | 16 |
+| Out: the pointer is within 12 of the edge, on the panel itself, for 0.13 s, someone clicks there, or ⌘F. Never while a button is down, since that is selecting text | 248, all of it: 8 from the left, 10 from the foot | 10.5, `smooth(duration: 0.6)` in SwiftUI |
 | Back: 0.22 s after the pointer has left it, a click on the text, or Escape | 11 | 11.5, `smooth(duration: 0.55)` |
 
 It never goes back while its search field is in use or one of its menus is open. Out, it is solid with a soft shadow.
