@@ -8,9 +8,12 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 ## Where it stands
 
-This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
+This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, and magenta), and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
-One thing is still open: whether Copy Recent becomes violet and Capture Without Saving magenta.
+Two things are still open:
+
+- What the menu bar icon shows after something is copied from History. Suggested: the small History clock in violet. The app shows a tick today.
+- Whether History stands after OCR an Image in the menu instead of before it, so that the captures stay together. Suggested: after.
 
 ## The idea
 
@@ -88,6 +91,7 @@ A new icon:
 3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
 4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
 5. Look at both sizes side by side, at the same height. They should look like one drawing.
+6. Where a line is broken, such as between the arrow and its tail in History, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
 
 The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
 
@@ -104,7 +108,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
 | Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
 | Link, email address | `link`, `at` | what was found |
-| History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | Copy Recent, History in Settings |
+| History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
 | Nothing found | `magnifyingglass` | the notification |
 | A problem | `exclamationmark.triangle` | the notification |
 | An update | `arrow.triangle.2.circlepath`; once done, `checkmark` | Check for Updates, the notification |
@@ -134,10 +138,10 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 |---|---|---|---|
 | `pencil` | `#8CD9F5` | the same | the frame round the area being captured, and the ruling of the welcome picture. Never on a control |
 | `cyan` | `#0085BF` | `#5CCCF7` | capturing, General |
-| `magenta` | `#CC216E` | `#FF7AB2` | what stays out of history, copying again, Shortcuts |
+| `magenta` | `#CC216E` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
 | `yellow` | `#C27D00` | `#FFCC47` | pictures, Text |
 | `green` | `#1C8A42` | `#70DB8C` | a finished update, Clean Up |
-| `violet` | `#6B4FD1` | `#BAA3FF` | History in Settings |
+| `violet` | `#6B4FD1` | `#BAA3FF` | History, in the menu and in Settings |
 | `red` | `#CC3B2B` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
@@ -231,9 +235,18 @@ It covers part of the two marks at the top right and touches no other. The blue 
 **A click opens the menu.** Under General, "Click the icon to capture text" turns that round: a click captures, and a right-click or a Control-click opens the menu. It is off by default, because the menu would be hard to find otherwise. VoiceOver always gets a way to the menu.
 
 ### Menu
-One big row for the everyday action. Below it the other captures, then the app itself, then the version and the way out.
+One big row for the everyday action. Below it the other captures and History, then the app itself, then the version and the way out.
 
-- Capture rows have icons in ink: cyan, magenta, yellow. The app's own rows are grey. All are regular size. Capture Text has the small one between small crop marks, exactly as in the menu bar.
+| Row | Icon ink | |
+|---|---|---|
+| Capture Text | cyan | the big row |
+| Capture Without Saving | magenta | takes the place of Capture Text while Option is held |
+| Capture Last Area | cyan | |
+| History | violet | the last eight captures, a click copies one; then Show History |
+| OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
+| About Pluck, Check for Updates…, Settings… | grey | |
+
+- A row wears the ink that its subject has everywhere else. All icons are regular size. Capture Text has the small one between small crop marks, exactly as in the menu bar.
 - It opens with **nothing chosen**. Up to macOS 15 the icon of the chosen row turns white, or its colour would be lost on the blue.
 - A row that can't work right now stays, and says what is missing.
 
@@ -424,6 +437,7 @@ So that nobody has to try them again without a reason.
 | A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
 | Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
+| Copy Recent, as the name of the menu's History | Two names and two colours for one thing |
 | Icons filled, in two tones, or on tiles | Line icons go with crop marks |
 | Crop marks round Capture Last Area and Capture Without Saving | Capture Text no longer stands out, and the clock is hard to read that small |
 | A letter as the app icon: P, or a small p | Lines of text say what Pluck does. A letter doesn't |
