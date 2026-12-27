@@ -12,7 +12,6 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 
 Still open:
 
-- **The cells of the regular table.** Nine today. Suggested: six, two across and three down, as in Apple's own `tablecells`.
 - **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the lines at the foot. Asked for and settled: the glass, the sidebar that tucks away, icons in the menus, the title in the sidebar, Clear History, swiping, and selecting several.
 
 ## The idea
@@ -91,7 +90,7 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 | Last area | two dashes, not three |
 | Not saved | a shorter tail beyond the badge |
 | Picture | a little squarer, 10 by 9 instead of 16 by 13. Both mountains stay |
-| Table | two by two cells, not three by three. In both the cells are equally large, and the header is hardly taller than one |
+| Table | four cells, not six. Regular has two across and three down, as in Apple's `tablecells`, with a header. In both the cells are equally large |
 | Clean Up | nothing: a hollow handle, a solid tip and three stars, drawn anew with a wider handle |
 | Shortcuts, Something went wrong | drawn anew, since Apple's heavy weights fill up or get squat |
 | Sidebar | no lines in the sidebar |
@@ -99,7 +98,7 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 | Delete | no lines inside |
 | all others | the same parts |
 
-**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.5° for the long arm and 51.5° for the short one. Apple's differ by less than a degree.
+**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.3° for the long arm and 50.8° for the short one: those of Apple's heavier tick, which feel the most natural.
 
 A new icon:
 
@@ -381,15 +380,18 @@ The same sheet of glass as Settings, with the same tint, blur and darker pane, a
 
 **The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
 
-**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 5 wide with corners of 12, lying on the left side of the text. The text starts 26 from the window.
+**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 11 wide with corners of 12, lying on the left side of the text. The text starts 34 from the window.
 
-| | |
-|---|---|
-| The pointer comes near | from 96 away the edge looks out further, up to 14, and gets a little lighter. It follows the hand |
-| Comes out | the pointer is within 22 of the window's edge for 0.04 s, someone clicks there, or ⌘F |
-| Looks like | a floating panel over the text: 8 from the left, 10 from the foot, corners 12, menu glass, a soft shadow |
-| Goes back | 0.18 s after the pointer has left it, when someone clicks the text, or with Escape. Never while its search field is in use or one of its menus is open |
-| Moves | 0.42 s, curve 0.32, 0.72, 0, 1: quick at first, then settling. Hiding the sidebar moves panel, text and header together, as one. With Reduce Motion it is simply there |
+**One number moves the panel:** how much of it is in sight. A spring without bounce takes it from where it is, at the speed it has, to where it belongs, so it starts softly, never jumps, and never stops between two movements. Its ground, its shadow and its words come in with the same number.
+
+| | In sight | Spring |
+|---|---|---|
+| At rest | 11 | |
+| The pointer comes near, from 130 to 22 away | 11 to 25, following the hand | 13 |
+| Out: the pointer is within 24 of the edge for 0.07 s, someone clicks there, or ⌘F | 248, all of it: 8 from the left, 10 from the foot | 8.5, which is about 0.75 s, `smooth(duration: 0.74)` in SwiftUI |
+| Back: 0.26 s after the pointer has left it, a click on the text, or Escape | 11 | 9.5, about 0.65 s |
+
+It never goes back while its search field is in use or one of its menus is open. Out, it is solid with a soft shadow. Hiding or showing the sidebar in its place moves panel, text and header together in 0.72 s, on the same kind of spring. With Reduce Motion everything is simply there.
 
 **The header** has four groups, each on a ground of its own: Text at the left, then Copy, Pin and Delete at the right:
 
@@ -424,7 +426,10 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 - **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
 - **Every row of a menu has an icon**, regular, at 85% of the text colour.
 
-**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. A pinned one has a small pin at its right. Nothing appears just because the pointer is on a row.
+**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. A pinned one has a small pin at its right. A click on that pin unpins it, and under the pointer it turns into a pin with a stroke through it. The others show nothing there.
+
+- **The icon copies.** Under the pointer it turns into the Copy icon on a small ground of 24 by 22, and after a click into a green tick for 1.6 s. It doesn't select the capture. While several are being selected its place is taken by the round box.
+- **Icon and text are lined up by eye, not by box:** the middle of the icon stands 9 below the top of the first line, halfway between the middle of the capitals (8.4) and of the small letters (9.6). Rows with one line are 30 high, with two 46.
 
 - **Right-click a capture** for Select, Copy, Pin and Delete. With several selected the rows say how many: "Copy 3 Captures". A capture that isn't selected becomes the selected one first.
 - **Select** is a pill like Quit, 24 high, on the ground of the header's groups, with a tick in a ring. It turns into **Done**, in the accent colour, since that is then the way out.
