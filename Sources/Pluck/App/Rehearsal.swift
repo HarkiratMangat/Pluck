@@ -280,6 +280,28 @@ enum Rehearsal {
             result.join(seen)
             print("macOS: \(MacReader.shared.last?.rawValue ?? "none") \(seen.count) lines \(String(format: "%.2f", took)) s")
             print("together: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))")
+        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as OCR an Image. The middle one of nine
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
+            func middle(_ body: () async -> Void) async -> Int {
+                var all: [Double] = []
+                for _ in 0..<9 { let t = CFAbsoluteTimeGetCurrent(); await body(); all.append(CFAbsoluteTimeGetCurrent() - t) }
+                return Int(all.sorted()[4] * 1000)
+            }
+            let model = Preferences.shared.model, whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            for _ in 0..<2 { _ = await MacReader.shared.look(at: image) }
+            let alone = await middle { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true) }
+            let capture = await middle { _ = await CaptureController.shared.rehearse(image, whole, scale: 1) }
+            let picture = await middle {
+                async let seen = MacReader.shared.look(at: image)
+                var result = try? await Reader.shared.read(image, model: model, language: .automatic, codes: true)
+                result?.join(await seen)
+            }
+            print("speed: alone \(alone), capture \(capture), picture \(picture) ms")
+        case "alone": // alone file.pdf: what Pluck's own model reads on each page, without macOS
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            board.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1...].joined(separator: " "))), forType: .pdf)
+            for page in ImageFile.pages(on: board) { if let image = page() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
         case "looks": // looks file: the picture as a screen, read by drawing an area. Who was asked, and how long it took
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
             MacReader.shared.last = nil
@@ -585,8 +607,8 @@ enum Rehearsal {
             guard let root = NSApp.windows.first(where: { $0.title == words[1] })?.contentView, let v = all(root).max(by: { $0.frame.height < $1.frame.height }),
                   let turn = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -Int32(words[2])!, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)) else { return print("nothing scrolls") }
             let before = v.contentView.bounds.minY
-            v.scrollWheel(with: turn)
-            try? await Task.sleep(for: .milliseconds(500))
+            // On a busy Mac the first turn can come before the pane has its height.
+            for _ in 0..<4 where v.contentView.bounds.minY == before { v.scrollWheel(with: turn); try? await Task.sleep(for: .milliseconds(500)) }
             print("scrolled \(Int(v.contentView.bounds.minY - before)) of \(Int((v.documentView?.frame.height ?? 0) - v.contentView.bounds.height)), \(v.scrollerStyle == .overlay ? "thin" : "wide") bar")
         case "backdrop": // flat bands of known colours behind everything, to measure what shows through
             let screen = NSScreen.screens[0].frame, back = NSWindow(contentRect: screen, styleMask: [.borderless], backing: .buffered, defer: false)

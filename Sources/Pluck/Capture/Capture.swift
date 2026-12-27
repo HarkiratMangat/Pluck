@@ -325,7 +325,7 @@ final class CaptureController: NSObject, OverlayDelegate {
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
-                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page))), intent: Intent(source: .image), near: nil, owners: nil)
+                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page)), asRead: Page(joining: results.map { $0.asRead ?? $0.page })), intent: Intent(source: .image), near: nil, owners: nil)
             }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
@@ -392,7 +392,7 @@ enum Delivery {
         // Judged as it stood on the screen too: a replacement or a table's bars could hide what makes it private.
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
-        // And as it was read, before an app had its say.
+        // And as Pluck read it, before an app or macOS had its say.
         var plain = result
         plain.page = result.asRead ?? result.page
         let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched), result.asRead == nil ? text : plain.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
