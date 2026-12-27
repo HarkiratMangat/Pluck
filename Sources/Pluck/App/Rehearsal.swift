@@ -402,10 +402,18 @@ enum Rehearsal {
                 let hit = frame.hitTest(frame.convert(NSPoint(x: x, y: w.frame.height - 26), from: nil))
                 print("at \(Int(x)),26:", hit.map { "\(type(of: $0))" } ?? "nothing", hit?.isDescendant(of: w.contentView!) == true ? "ours" : "macOS's")
             }
+        case "daylight": // daylight file: which picture of a dynamic wallpaper is shown when, at four hours of a December day in Toronto, light and dark
+            guard let file = CGImageSourceCreateWithURL(URL(fileURLWithPath: words[1]) as CFURL, nil) else { return print("no file") }
+            let zone = TimeZone(identifier: "America/Toronto")!
+            print("daylight", [3, 8, 12, 17, 22].map { h in
+                let now = Date(timeIntervalSince1970: 1_798_347_600 + h * 3600), sun = Daylight.sun(at: now, in: zone)
+                return "\(Int(h)): \(Daylight.picture(of: file, isDark: false, at: now, in: zone))/\(Daylight.picture(of: file, isDark: true, at: now, in: zone)) sun \(Int((sun.height * 180 / .pi).rounded()))° \(Int((sun.compass * 180 / .pi + 360).truncatingRemainder(dividingBy: 360).rounded()))°"
+            }.joined(separator: ", "))
         case "wallpaper": // where the ground of the windows comes from, and how long that takes, first and again
             for _ in 0..<2 {
                 let t = CFAbsoluteTimeGetCurrent()
                 let image = await withCheckedContinuation { done in Wallpaper.find(for: NSScreen.main!) { done.resume(returning: $0) } }
+                if let i = image, words.count > 1 { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
                 print("wallpaper \(image.map { "\($0.width)x\($0.height)" } ?? "none") in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms")
             }
         case "flat": WallpaperGround.Pane.isFlat = words[1] == "true"

@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Nothing in the design is open.
+Open: whether the first three captures show which keys can be held.
 
 ## The idea
 
@@ -212,7 +212,18 @@ Things that are cut from paper have nearly square corners. Things that macOS wou
 
 Settings, History and the notification lie on the same sheet, `Glass`: what is behind it is blurred, so that colours come through and shapes do not, and a tint goes on top.
 
-**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. The screen is never looked at for this. For a moving wallpaper it is the still that macOS keeps of it. Where the file can't be read without a question from macOS, the flat colour takes its place. **Behind the notification** it is whatever is there, since it only lies on top for a moment.
+**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
+
+| Wallpaper | What the windows take |
+|---|---|
+| A picture, or one plain colour | that picture |
+| One that changes with light and dark, with the clock or with the sun | the picture that macOS shows at that moment. Where the sun stands is worked out from the city of the time zone, so nobody is asked where they are |
+| "Light (Still)" or "Dark (Still)" in System Settings | that one |
+| A moving one | the still that macOS keeps of it, which can be another moment than the one on the desktop |
+| One that macOS draws itself, such as Tahoe, Sequoia and Macintosh | macOS's flat colour: there is no file |
+| A picture on the desktop, in Documents, Downloads or iCloud, or on another disk | macOS's flat colour: reading it would make macOS ask for permission |
+
+**The screen is never looked at for this**, though it would be exact for every kind: macOS shows its sign for a recorded screen each time, and a window with settings must not do that. **Behind the notification** it is whatever is there, since it only lies on top for a moment.
 
 | | Dark | Light |
 |---|---|---|
@@ -558,6 +569,7 @@ So that nobody has to try them again without a reason.
 | Whatever window lies behind as the ground of Settings and History | They looked different every time, and muddy over some apps |
 | A click on the menu bar icon that captures, for everyone | People would lose the menu. It is a setting |
 | A sidebar that narrows with the window | A button does what was asked, and only then |
+| Colours from a picture of the desktop, taken as a window opens | macOS shows its sign for a recorded screen. It also took 90 to 490 ms |
 | A tint under the pointer in the sidebar | Crop marks alone say it, and the tint is left for the chosen tab |
 | A pointer that turns white only at the end | The frame is gone by then, so it would only flash |
 
