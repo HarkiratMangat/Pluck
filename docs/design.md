@@ -12,6 +12,7 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 
 Still open:
 
+- **The icon that opens a list.** Suggested: one chevron. Today it is two, up and down. Also drawn: a triangle, two triangles, a chevron in a ring.
 - **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the line at the foot.
 
 ## The idea
@@ -88,16 +89,17 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 | Icon | Condensed |
 |---|---|
 | Last area | two dashes, not three |
-| Not saved | the ring ends at the badge. What would be left beyond it is only a dot |
-| Picture | one mountain, and a larger sun |
-| QR code | one block for the pattern |
-| Clean Up | a wand of one line, and two stars |
+| Not saved | a shorter tail beyond the badge |
+| Picture | a little squarer, 10 by 9 instead of 16 by 13. Both mountains stay |
+| Table | two by two cells, not three by three. In both the cells are equally large, and the header is hardly taller than one |
+| Clean Up | a solid wand, divided where its tip ends. The three stars stay |
+| Shortcuts, Something went wrong | drawn anew, since Apple's heavy weights fill up or get squat |
 | Sidebar | no lines in the sidebar |
 | Copy | no folded corners |
 | Delete | no lines inside |
 | all others | the same parts |
 
-**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands.
+**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.5° for the long arm and 51.5° for the short one; Apple's change with the weight.
 
 A new icon:
 
@@ -491,6 +493,7 @@ So that nobody has to try them again without a reason.
 | A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
 | Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
 | Deeper light inks, up to 5.7 to 1 | Dark and heavy, and uneven beside each other |
+| One block for the pattern of a small QR code, one mountain, a plain wand with thin stars | Condensed should look like the same icon. They left out too much |
 | An open tip on Last area, and a sharp one on History | Three kinds of tip in one set of icons |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
 | History between Capture Last Area and OCR an Image | It is not a capture, and split them |
