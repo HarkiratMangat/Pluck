@@ -402,6 +402,15 @@ enum Rehearsal {
                 let hit = frame.hitTest(frame.convert(NSPoint(x: x, y: w.frame.height - 26), from: nil))
                 print("at \(Int(x)),26:", hit.map { "\(type(of: $0))" } ?? "nothing", hit?.isDescendant(of: w.contentView!) == true ? "ours" : "macOS's")
             }
+        case "wallpaper": // where the ground of the windows comes from, and how long that takes, first and again
+            for _ in 0..<2 {
+                let t = CFAbsoluteTimeGetCurrent()
+                let image = await withCheckedContinuation { done in Wallpaper.find(for: NSScreen.main!) { done.resume(returning: $0) } }
+                print("wallpaper \(image.map { "\($0.width)x\($0.height)" } ?? "none") in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms")
+            }
+        case "pace": SettingsPlace.pace = Double(words[1])!
+        case "explain": PermissionPills.shows = words.count > 1 ? words[1...].joined(separator: " ") : nil
+        case "access": PermissionTile.pretend = words[1] == "true"
         case "paper": if let i = NSImage(contentsOfFile: words[1]) { NSApp.applicationIconImage = i }  // the icon of the real Pluck, for pictures
         case "where": // where Settings: its place on the screen in pixels, from the top left
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.title == words[1] }), let s = w.screen { print("where \(Int(w.frame.width * 2))x\(Int(w.frame.height * 2))+\(Int(w.frame.minX * 2))+\(Int((s.frame.maxY - w.frame.maxY) * 2))") }

@@ -581,33 +581,25 @@ private struct SamplePreview: View {
 struct AboutPane: View {
     @ObservedObject private var preferences = Preferences.shared
     @StateObject private var permission = Permission()
-    @State private var sharesText = SharedWords.isAllowed
+    @State private var sharesText = AboutPane.canShare
+    private static var canShare: Bool {
+        #if DEBUG
+        if let p = PermissionTile.pretend { return p }
+        #endif
+        return SharedWords.isAllowed
+    }
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ScrollView {
+        // In the middle of the pane, and scrolled only when a small window has no room for it.
+        GeometryReader { g in ScrollView {
             VStack(spacing: 0) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
                 Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
                 Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
                 UpdateRow().padding(.top, 12)
-                VStack(spacing: 8) {
-                    let recording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-                    if permission.isGranted {
-                        PermissionTile(name: "Screen recording", says: preferences.usesExactText ? "Allowed. Pluck can read the screen." : "Allowed. It’s the only permission Pluck needs.", isAllowed: true, ink: Ink.green, end: nil) { open(recording) }
-                    } else if permission.needsRestart {
-                        PermissionTile(name: "Screen recording", says: "Allowed. Restart Pluck to finish.", isAllowed: true, ink: Ink.yellow, end: "Restart Pluck") { Permission.restart() }
-                    } else {
-                        PermissionTile(name: "Screen recording", says: "Pluck can’t read the screen without it.", isAllowed: false, ink: Ink.red, end: "Open System Settings") { Permission.ask() }
-                    }
-                    // Only for those who turned on exact text.
-                    if preferences.usesExactText {
-                        PermissionTile(name: "Accessibility", says: sharesText ? "Allowed. Pluck can use exact text from apps." : "Not allowed yet, so exact text is off.", isAllowed: sharesText, ink: sharesText ? Ink.green : Ink.yellow, end: sharesText ? nil : "Open System Settings") {
-                            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-                        }
-                    }
-                }
-                .frame(maxWidth: 408).padding(.top, 6)
+                // Quiet while all is well. When something is missing it takes the room to say what.
+                Group { if permissions.allSatisfy({ $0.end == nil }) { PermissionPills(permissions: permissions) } else { PermissionTile(permissions: permissions) } }.padding(.top, 2).zIndex(1)
                 Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
                     .multilineTextAlignment(.center).padding(.top, 22)
                 HStack(spacing: 12) {
@@ -622,52 +614,138 @@ struct AboutPane: View {
                     .font(.caption).foregroundStyle(Ink.detail).padding(.top, 16)
             }
             .padding(.vertical, 16).padding(.horizontal, 24)
-            .frame(maxWidth: .infinity)
-        }
+            .frame(maxWidth: .infinity, minHeight: g.size.height)
+        } }
         .scrollBounceBehavior(.basedOnSize)
         .onAppear { permission.watch() }
         .onDisappear { permission.stop() }
-        .onReceive(tick) { _ in if preferences.usesExactText { sharesText = SharedWords.isAllowed } }
+        .onReceive(tick) { _ in if preferences.usesExactText { sharesText = Self.canShare } }
+    }
+
+    private var permissions: [PermissionTile.One] {
+        let recording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture", access = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        var all: [PermissionTile.One] = []
+        if permission.isGranted { all.append(.init(name: "Screen recording", state: "Allowed", says: "Lets Pluck read the text in the area you select. It looks only when you capture." + (preferences.usesExactText ? "" : " It’s the only permission Pluck needs."), ink: Ink.green) { open(recording) }) }
+        else if permission.needsRestart { all.append(.init(name: "Screen recording", state: "Allowed after a restart", says: "Allowed. Restart Pluck to finish.", ink: Ink.yellow, end: "Restart Pluck") { Permission.restart() }) }
+        else { all.append(.init(name: "Screen recording", state: "Not allowed yet", says: "Pluck can’t read the screen without it.", ink: Ink.red, isAllowed: false, end: "Open System Settings") { Permission.ask() }) }
+        // Only for those who turned on exact text.
+        if preferences.usesExactText {
+            all.append(sharesText ? .init(name: "Accessibility", state: "Allowed", says: "Lets Pluck ask apps for their exact text, which corrects reading mistakes. Password fields are skipped.", ink: Ink.green) { open(access) }
+                : .init(name: "Accessibility", state: "Not allowed yet", says: "Not allowed yet, so exact text is off.", ink: Ink.yellow, isAllowed: false, end: "Open System Settings") { open(access) })
+        }
+        return all
     }
 
     private func open(_ place: String) { if let url = URL(string: place) { NSWorkspace.shared.open(url) } }
 }
 
-/// One permission, how it stands, and the way to change it. The whole tile can be clicked.
-private struct PermissionTile: View {
-    var name: String, says: String
-    var isAllowed: Bool, ink: NSColor
-    /// What the button does, when something is left to do.
-    var end: String?
-    var act: () -> Void
-    @State private var isOver = false
+/// Every permission is there: one pill for each, and what it is for when the pointer rests on it.
+@MainActor struct PermissionPills: View {
+    var permissions: [PermissionTile.One]
+    @State private var over: String?
+    #if DEBUG
+    static var shows: String?
+    #endif
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(permissions) { p in
+                Button(action: p.act) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.shield").font(.system(size: 12, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: p.ink))
+                        Text(p.name).font(.system(size: 12, weight: .medium))
+                    }
+                }
+                .buttonStyle(Look(ink: Color(nsColor: p.ink), isOver: over == p.id))
+                .onHover { inside in if inside { over = p.id } else if over == p.id { over = nil } }
+                // Below the pill, over the words there. In the middle of it, so that it is clear whose it is.
+                .overlay(alignment: .top) { if isShown(p) { Explained(one: p).offset(y: 34).transition(.opacity) } }
+                .animation(.easeOut(duration: 0.12).delay(over == p.id ? 0.15 : 0), value: over)
+                .zIndex(over == p.id ? 1 : 0)
+                .accessibilityLabel("\(p.name). \(p.state). \(p.says)").accessibilityHint("Opens System Settings")
+            }
+        }
+    }
+    private func isShown(_ p: PermissionTile.One) -> Bool {
+        #if DEBUG
+        if Self.shows == p.id { return true }
+        #endif
+        return over == p.id
+    }
+
+    private struct Look: ButtonStyle {
+        var ink: Color, isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.padding(.leading, 9).padding(.trailing, 12).frame(height: 26)
+                .background(Capsule().fill(ink.opacity(configuration.isPressed ? 0.30 : isOver ? 0.22 : 0.12))).contentShape(Capsule())
+        }
+    }
+
+    private struct Explained: View {
+        var one: PermissionTile.One
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) { Text(one.name).fontWeight(.semibold); Text(one.state).foregroundStyle(Color(nsColor: one.ink)) }.font(.system(size: 12))
+                Text(one.says).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+                Text("Click to open System Settings.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+            }
+            .multilineTextAlignment(.leading).padding(12).frame(width: 236, alignment: .leading)
+            .background(shape.fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(0.28), radius: 10, y: 5))
+            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The permissions and how they stand, in one box, while one of them is missing. A second one shares the box with the first instead of adding another.
+@MainActor struct PermissionTile: View {
+    struct One: Identifiable {
+        var name: String, state: String, says: String, ink: NSColor, isAllowed = true
+        /// What a click does, when something is left to do.
+        var end: String?
+        var act: () -> Void
+        var id: String { name }
+    }
+    var permissions: [One]
+    #if DEBUG
+    static var pretend: Bool?
+    #endif
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), isDark = scheme == .dark
-        Button(action: act) {
-            HStack(spacing: 12) {
-                // The shield pale and the sign strong.
-                Image(systemName: isAllowed ? "checkmark.shield" : "xmark.shield").font(.system(size: 17, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: ink)).frame(width: 24, height: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(.system(size: 13, weight: .semibold))
-                    Text(says).font(.system(size: 11)).foregroundStyle(Ink.detail)
-                }
-                Spacer(minLength: 0)
-                if let end {
-                    Text(end).font(.system(size: 13)).padding(.horizontal, 8).frame(height: 20)
-                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(isDark ? .white.opacity(0.25) : .white).shadow(color: .black.opacity(0.25), radius: 0.75, y: 0.5))
-                } else { ControlIcon(.elsewhere).foregroundStyle(Ink.detail) }
+        HStack(spacing: 0) {
+            ForEach(permissions) { p in
+                if p.id != permissions.first?.id { Rectangle().fill(.primary.opacity(0.10)).frame(width: 1) }
+                Half(one: p, isAlone: permissions.count == 1)
             }
-            .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 10)
-            .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5)))
-            .background(shape.fill(.primary.opacity(isOver ? 0.07 : 0)))
-            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
-            .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .onHover { isOver = $0 }
-        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(name). \(says)").accessibilityHint(end ?? "Opens System Settings")
+        .fixedSize(horizontal: false, vertical: true).frame(width: 408)
+        .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5))).clipShape(shape)
+        .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+    }
+
+    /// In the middle, like everything else on the page. All of it can be clicked.
+    private struct Half: View {
+        var one: One, isAlone: Bool
+        @State private var isOver = false
+        var body: some View {
+            Button(action: one.act) {
+                VStack(spacing: 3) {
+                    // The shield pale and the sign strong.
+                    Image(systemName: one.isAllowed ? "checkmark.shield" : "xmark.shield").font(.system(size: 21, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: one.ink)).frame(height: 26).padding(.bottom, 2)
+                    Text(one.name).font(.system(size: 13, weight: .semibold))
+                    Text(isAlone ? one.says : one.state).font(.system(size: 11)).foregroundStyle(Ink.detail)
+                    // Only when something is left to do.
+                    if let end = one.end { Text(end).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(nsColor: Ink.link)).underline(isOver).padding(.top, 3) }
+                }
+                .padding(.vertical, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .overlay(alignment: .topTrailing) { ControlIcon(.elsewhere).foregroundStyle(Ink.detail).padding(8).opacity(isOver ? 1 : 0) }
+                .background(Color.primary.opacity(isOver ? 0.05 : 0)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).onHover { isOver = $0 }.animation(.easeOut(duration: 0.12), value: isOver).help(one.end ?? "Open System Settings")
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("\(one.name). \(one.says)").accessibilityHint(one.end ?? "Opens System Settings")
+        }
     }
 }

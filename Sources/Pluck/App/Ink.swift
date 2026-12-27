@@ -19,6 +19,8 @@ enum Ink {
     /// Small coloured words need more contrast than icons do.
     static let link = tone((0, 0.35, 0.55), (0.48, 0.86, 1))
 
+    /// The ground of something that lies on top of a window, such as History's sidebar when it floats: solid, or words below would show.
+    static let bubble = tone((0.957, 0.961, 0.965), (0.169, 0.169, 0.184))
     /// A highlighter over the text of a capture.
     static let marker = NSColor(srgbRed: 1, green: 0.8, blue: 0.28, alpha: 0.35)
     /// Behind a capture that is swiped aside, under white icons.

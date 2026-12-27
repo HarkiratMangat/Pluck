@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The see-through sheet under Settings and the notification: what lies behind is blurred by macOS and then tinted, deep in
-/// dark mode, lighter in light mode, where a deep tint would be plain white.
+/// The see-through sheet under Settings, History and the notification: what lies behind is blurred and then tinted, deep in dark
+/// mode, lighter in light mode, where a deep tint would be plain white. Behind a window that is always the wallpaper, whatever
+/// other window lies in between. Behind the notification it is whatever is there.
 struct Glass: View {
     /// Soaks in a little, in light mode only.
     var ink: Color
@@ -9,6 +10,7 @@ struct Glass: View {
     var reach: CGFloat = 170
     var radius: CGFloat = 0
     var isSolid = false
+    var isWindow = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
 
@@ -18,7 +20,7 @@ struct Glass: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             if isSolid || reduceTransparency { shape.fill(Color(nsColor: .windowBackgroundColor)) } else {
-                Frost(radius: radius)
+                if isWindow { WallpaperGround() } else { Frost(radius: radius) }
                 shape.fill(scheme == .dark ? Self.dark : Self.light)
             }
             if scheme != .dark { shape.fill(RadialGradient(colors: [ink.opacity(0.18), ink.opacity(0)], center: from, startRadius: 0, endRadius: reach)) }

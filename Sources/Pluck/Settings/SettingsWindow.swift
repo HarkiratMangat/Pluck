@@ -14,7 +14,15 @@ final class SettingsPlace: ObservableObject {
     /// Only icons in the sidebar. Kept after quitting too.
     @Published var isCollapsed = Place.defaults.bool(forKey: "settingsCollapsed") { didSet { Place.defaults.set(isCollapsed, forKey: "settingsCollapsed") } }
 
-    func move(_ by: Int) { if let next = SettingsPane(rawValue: pane.rawValue + by) { pane = next } }
+    /// Slower in tests, to see what happens on the way.
+    static var pace = 1.0
+
+    /// Someone went to another tab. The highlight travels there, and the pane is there at once and comes up softly.
+    func choose(_ next: SettingsPane) {
+        guard next != pane else { return }
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .smooth(duration: 0.26 * Self.pace)) { pane = next }
+    }
+    func move(_ by: Int) { if let next = SettingsPane(rawValue: pane.rawValue + by) { choose(next) } }
 }
 
 struct SettingsView: View {
@@ -29,6 +37,8 @@ struct SettingsView: View {
     /// Beyond this, a switch would stand too far from its words.
     private static let widest: CGFloat = 700
     static let turn = Animation.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.24)
+    /// The old one goes at once. Two panes of words fading through each other can't be read, and take longer.
+    private static let arrival = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16)), removal: .identity)
 
     var body: some View {
         GeometryReader { g in
@@ -38,12 +48,13 @@ struct SettingsView: View {
                     SettingsSidebar(place: place).frame(width: side, alignment: .leading).clipped()
                     VStack(alignment: .leading, spacing: 0) {
                         // About has its name in the middle, and needs no title.
-                        if place.pane == .about { Color.clear.frame(height: 20) } else {
+                        if place.pane != .about {
                             // Clear of the button that opens the sidebar again.
                             Text(place.pane.title).font(.system(size: 19, weight: .semibold)).padding(.leading, place.isCollapsed ? max(22, 54 - spare) : 22).frame(height: Self.bar)
                                 .accessibilityAddTraits(.isHeader)
+                                .id(place.pane).transition(Self.arrival)
                         }
-                        pane.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ZStack { pane.id(place.pane).transition(Self.arrival) }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             // Scrolled rows fade out below the title. Left alone, they would run up over it.
                             .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8); Color.black } }
                     }
@@ -56,7 +67,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: Self.smallest(place.isCollapsed).width, maxWidth: .infinity, minHeight: Self.lowest, maxHeight: .infinity)
-        .background { Glass(ink: place.pane.ink, from: .topLeading, reach: 330) }
+        .background { Glass(ink: place.pane.ink, from: .topLeading, reach: 330, isWindow: true) }
         .ignoresSafeArea()
     }
 
@@ -113,14 +124,15 @@ private struct SettingsSidebar: View {
             .frame(height: 38).padding(.leading, 17.5).padding(.top, 48).padding(.bottom, 10)
             VStack(spacing: 6) {
                 ForEach(SettingsPane.allCases) { pane in
-                    Button { place.pane = pane } label: { Text(pane.title) }
-                        .buttonStyle(SidebarRow(icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys && pane == place.pane))
+                    Button { place.choose(pane) } label: { Text(pane.title) }
+                        .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall))
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
                         .help(isSmall ? pane.title : "")
                         .accessibilityLabel(pane.title)
                         .accessibilityAddTraits(pane == place.pane ? .isSelected : [])
                 }
             }
+            .background(alignment: .top) { Highlight(ink: place.pane.ink, isSmall: isSmall, hasKeys: hasKeys).offset(y: CGFloat(place.pane.rawValue) * ((isSmall ? 54 : 32) + 6)) }
             .padding(.horizontal, 10).padding(.top, 4)
             // The arrow keys go through the list, as in any sidebar.
             .focusable().focused($hasKeys).focusEffectDisabled()
@@ -142,28 +154,48 @@ private struct SettingsSidebar: View {
     }
 }
 
-/// A slip of paper cut to size. The one that is chosen, or under the pointer, lies between crop marks.
-private struct SidebarRow: ButtonStyle {
-    var icon: Icon, ink: Color
-    var isChosen: Bool, isSmall: Bool
+/// A slip of paper cut to size, between crop marks. There is only one: it goes from tab to tab and takes on the ink of each.
+private struct Highlight: View {
+    var ink: Color, isSmall: Bool
     /// The arrow keys are here.
     var hasKeys: Bool
-    @State private var isOver = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        let trim = isSmall ? CGSize(width: 14, height: 5) : CGSize(width: 6, height: 5)
-        HStack(spacing: 10) {
-            IconView(icon).scaleEffect(isSmall ? 1.45 : 1).foregroundStyle(ink).frame(width: 20).offset(x: isSmall ? 15 : 0)
-            configuration.label.font(.system(size: 14, weight: isChosen ? .semibold : .regular)).lineLimit(1).fixedSize().opacity(isSmall ? 0 : 1)
-        }
-        .padding(.leading, 11).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: isSmall ? 54 : 32)
-        .background { RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(isChosen ? 0.10 : configuration.isPressed ? 0.06 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height) }
-        .overlay { if isChosen || isOver || configuration.isPressed { CropMarks(.medium, inset: trim).foregroundStyle(ink.opacity(hasKeys && isByKeys ? 1 : 0.65)) } }
-        .contentShape(Rectangle())
-        .onHover { isOver = $0 }
+    var body: some View {
+        let trim = SidebarRow.trim(isSmall)
+        RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(0.10)).padding(.horizontal, trim.width).padding(.vertical, trim.height)
+            .overlay { CropMarks(.medium, inset: trim).foregroundStyle(ink.opacity(hasKeys && isByKeys ? 1 : 0.65)) }
+            .frame(height: isSmall ? 54 : 32)
     }
     /// A click puts the keys here too, and then the marks need not shout.
     private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }
+}
+
+/// The marks alone say that the pointer is on a tab. They give way as the highlight arrives.
+private struct SidebarRow: ButtonStyle {
+    var title: String, icon: Icon, ink: Color
+    var isChosen: Bool, isSmall: Bool
+    @State private var isOver = false
+
+    static func trim(_ isSmall: Bool) -> CGSize { isSmall ? CGSize(width: 14, height: 5) : CGSize(width: 6, height: 5) }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let trim = Self.trim(isSmall), isMarked = !isChosen && (isOver || configuration.isPressed)
+        HStack(spacing: 10) {
+            IconView(icon).scaleEffect(isSmall ? 1.45 : 1).foregroundStyle(ink).frame(width: 20).offset(x: isSmall ? 15 : 0)
+            // The two weights lie on each other and change places, or the letters would jump.
+            ZStack(alignment: .leading) {
+                Text(title).opacity(isChosen ? 0 : 1)
+                Text(title).fontWeight(.semibold).opacity(isChosen ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.16), value: isChosen)
+            .font(.system(size: 14)).lineLimit(1).fixedSize().opacity(isSmall ? 0 : 1)
+        }
+        .padding(.leading, 11).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: isSmall ? 54 : 32)
+        .background { RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(configuration.isPressed && !isChosen ? 0.06 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height) }
+        .overlay { CropMarks(.medium, inset: trim).foregroundStyle(ink.opacity(0.65)).opacity(isMarked ? 1 : 0).animation(.easeOut(duration: isMarked ? 0.08 : 0.16), value: isMarked) }
+        .contentShape(Rectangle())
+        .onHover { isOver = $0 }
+    }
 }
 
 /// The same red pill as at the foot of the menu.

@@ -43,7 +43,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
     init(desk: HistoryDesk) {
         self.desk = desk
         func host(_ view: some View) -> NSView { let h = NSHostingView(rootView: view); h.safeAreaRegions = []; h.sizingOptions = []; return h }
-        glass = host(Glass(ink: Color(nsColor: Ink.violet), from: .topLeading, reach: 330))
+        glass = host(Glass(ink: Color(nsColor: Ink.violet), from: .topLeading, reach: 330, isWindow: true))
         tools = host(HistoryTools(desk: desk))
         actions = host(HistoryActions(desk: desk).frame(maxWidth: .infinity, alignment: .trailing))
         list = host(HistorySidebar(desk: desk))

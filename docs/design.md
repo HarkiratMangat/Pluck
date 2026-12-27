@@ -210,11 +210,14 @@ Things that are cut from paper have nearly square corners. Things that macOS wou
 
 ## Glass
 
-Settings and the notification lie on the same sheet, `Glass`. macOS blurs what is behind it, so that colours come through and shapes do not, and a tint goes on top.
+Settings, History and the notification lie on the same sheet, `Glass`: what is behind it is blurred, so that colours come through and shapes do not, and a tint goes on top.
+
+**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. The screen is never looked at for this. For a moving wallpaper it is the still that macOS keeps of it. Where the file can't be read without a question from macOS, the flat colour takes its place. **Behind the notification** it is whatever is there, since it only lies on top for a moment.
 
 | | Dark | Light |
 |---|---|---|
-| Blur | macOS's `popover` material, behind the window | the same |
+| Blur, under a window | the wallpaper, under `#1A1A1A` at 42% | the wallpaper, under white at 52% |
+| Blur, under the notification | macOS's `popover` material | the same |
 | Tint | `#1F1F21` at 66% | white at 36% |
 | Ink that soaks in | none | the ink of the pane or icon, 18% at the corner or side, gone after 330 pt or 170 pt |
 | Settings side of the divider | black at 18% | white at 32% |
@@ -321,6 +324,8 @@ A sidebar and a pane, with a line between them. The window opens at 760 by 640, 
 | Chosen | the marks, the slip in its ink at 10%, and the name semibold |
 | Reached with the keyboard | the marks at full strength |
 
+**There is only one highlight.** On the way to another tab the slip and its crop marks glide there together, on a spring without bounce (`smooth(duration: 0.26)`), and take on the new ink as they go. Turned round halfway, they keep their speed. The name changes its weight in 0.16 s, both weights lying on each other so that no letter jumps, and the marks under the pointer give way in the same time. The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
+
 The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **Collapsed**, the sidebar is 92 wide and shows icons only, on square slips of 44, one every 60. Icons are 1.45 times as large, and Pluck's own 1.28 times. Names, version and the word "Pluck" are gone; an icon says its name when the pointer rests on it, and to VoiceOver. The button moves to the left of the pane's title. It says Collapse Sidebar or Expand Sidebar and answers to ⌃⌘S, as in other Mac apps. The window keeps its width, unless the pane would get narrower than 516. The width never depends on the window's: the sidebar changes only when someone asks. Pluck remembers it, after quitting too.
@@ -349,15 +354,19 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
 
-**About** has no title above it. Icon, name and version, then one tile with the shield for the screen recording permission:
+**About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only for people who turned on exact text.
 
-| State | Shield | It says | Button |
+**While everything is allowed: pills**, 26 high and 10 apart, one for each permission, with a small shield and the name, in green at 12%, 22% under the pointer. After 0.15 s under the pointer a note of 236 comes up below the pill and says what the permission is for. A click opens it in System Settings.
+
+**While one is missing: a box** of 408 with the shield, the name and the state in the middle, and below them in `link` what to do. Two permissions share the box, with a line between them:
+
+| State | Shield | It says | To do |
 |---|---|---|---|
-| Allowed | green | "Allowed. It's the only permission Pluck needs." | none; a click opens System Settings |
-| Missing | red | "Pluck can't read the screen without it." | Open System Settings |
-| Allowed, but not in force yet | yellow | "Allowed. Restart Pluck to finish." | Restart Pluck |
+| Allowed | green | "Allowed" | none |
+| Missing | red; yellow for Accessibility | "Not allowed yet", or alone "Pluck can't read the screen without it." | Open System Settings |
+| Allowed, but not in force yet | yellow | "Allowed after a restart", or alone "Allowed. Restart Pluck to finish." | Restart Pluck |
 
-A second tile, for Accessibility, is there only for people who turned on exact text. While screen recording is missing, or not in force yet, General says so too, in the same words, at its top: nothing works without it.
+While screen recording is missing, or not in force yet, General says so too, in the same words, at its top: nothing works without it.
 
 #### Words that are settled
 
@@ -467,10 +476,11 @@ Under a quarter of a second. It shows where something came from or that somethin
 | The pointer becomes the selection | no time: the first 14 pt of the drag |
 | The menu bar icon says what happened | 0.28 s there, 0.3 s back; it stays 1.6 or 3 s |
 | The sidebar opens or collapses | 0.24 s |
+| The highlight goes to another tab | about 0.26 s, a spring; the pane comes up in 0.16 s |
 | A preview shows what changed | 0.7 s, fading, the one exception |
 
 - Nothing moves while an area is being drawn, except the frame itself.
-- Panes in Settings change at once.
+- Nothing in a pane moves when the tab changes. Only the highlight travels.
 - With Reduce Motion the notification only fades, and everything else changes at once.
 - Nothing runs while Pluck rests.
 
@@ -543,6 +553,9 @@ So that nobody has to try them again without a reason.
 | Crop marks round Capture Last Area and Capture Without Saving | Capture Text no longer stands out, and the clock is hard to read that small |
 | A letter as the app icon: P, or a small p | Lines of text say what Pluck does. A letter doesn't |
 | Flat colours for the app icon | It looked foreign among the Mac's own |
+| Two boxes beside each other for the permissions, or two halves with the words at the left | They looked slapped on. The page is centred, so its parts have to be |
+| A box for the permissions while everything is allowed | It says a lot about something that is fine |
+| Whatever window lies behind as the ground of Settings and History | They looked different every time, and muddy over some apps |
 | A click on the menu bar icon that captures, for everyone | People would lose the menu. It is a setting |
 | A sidebar that narrows with the window | A button does what was asked, and only then |
 | A tint under the pointer in the sidebar | Crop marks alone say it, and the tint is left for the chosen tab |
