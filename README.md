@@ -70,6 +70,8 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 <br clear="right">
 
+<img src="docs/images/history.png" alt="The History window: captures by day at the left, one of them pinned, and the text of one at the right with tools above it" width="100%">
+
 There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
 
 ## What it reads

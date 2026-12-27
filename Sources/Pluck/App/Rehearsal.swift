@@ -402,6 +402,9 @@ enum Rehearsal {
                 let hit = frame.hitTest(frame.convert(NSPoint(x: x, y: w.frame.height - 26), from: nil))
                 print("at \(Int(x)),26:", hit.map { "\(type(of: $0))" } ?? "nothing", hit?.isDescendant(of: w.contentView!) == true ? "ours" : "macOS's")
             }
+        case "paper": if let i = NSImage(contentsOfFile: words[1]) { NSApp.applicationIconImage = i }  // the icon of the real Pluck, for pictures
+        case "where": // where Settings: its place on the screen in pixels, from the top left
+            if let w = NSApp.windows.first(where: { $0.isVisible && $0.title == words[1] }), let s = w.screen { print("where \(Int(w.frame.width * 2))x\(Int(w.frame.height * 2))+\(Int(w.frame.minX * 2))+\(Int((s.frame.maxY - w.frame.maxY) * 2))") }
         case "stayis":
             let p = Preferences.shared.stay, link = Entry(text: "https://example.com"), short = Entry(text: "Hello there")
             print("stay is \(p.rawValue):", [.copied(short, .text, isKept: true), .copied(link, .link(link.link!), isKept: true), .nothing, .failure("", "")].map { String(format: "%.1f", ResultCard.seconds(for: $0, p)) }.joined(separator: " "))

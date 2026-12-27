@@ -44,15 +44,25 @@ struct HistorySidebar: View {
     }
     private enum Field { static let ground = Color(nsColor: Ink.tone(.init(white: 1, alpha: 1), .init(white: 1, alpha: 0.08))) }
 
+    private enum Line: Identifiable {
+        case heading(String, isFirst: Bool), capture(Entry)
+        var id: AnyHashable { switch self { case .heading(let title, _): title; case .capture(let entry): entry.id } }
+    }
+    private var lines: [Line] { desk.groups.flatMap { g in [.heading(g.title, isFirst: g.id == desk.groups.first?.id)] + g.entries.map(Line.capture) } }
+
     private var list: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(desk.groups) { group in
-                        Text(group.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.detail).accessibilityAddTraits(.isHeader)
-                            .padding(.leading, 6).padding(.top, group.id == desk.groups.first?.id ? 4 : 12).padding(.bottom, 3)
-                        ForEach(group.entries) { entry in
-                            CaptureRow(desk: desk, entry: entry, isChosen: desk.ids.contains(entry.id), isMany: desk.isMany, isAside: desk.aside == entry.id, isTaken: desk.taken == entry.id).equatable().id(entry.id)
+                    // One run of rows, headings and all. In a list of its own for each group, a capture that is pinned would move
+                    // from one list to another, and SwiftUI then goes on showing it as it was.
+                    ForEach(lines) { line in
+                        switch line {
+                        case .heading(let title, let isFirst):
+                            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.detail).accessibilityAddTraits(.isHeader)
+                                .padding(.leading, 6).padding(.top, isFirst ? 4 : 12).padding(.bottom, 3)
+                        case .capture(let entry):
+                            CaptureRow(desk: desk, entry: entry, isChosen: desk.ids.contains(entry.id), isMany: desk.isMany, isAside: desk.aside == entry.id, isTaken: desk.taken == entry.id)
                         }
                     }
                 }
@@ -62,17 +72,18 @@ struct HistorySidebar: View {
             .focusable(!history.entries.isEmpty).focused($focus, equals: .list).focusEffectDisabled()
             .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { key in
                 desk.step(key.key == .downArrow ? 1 : -1, grows: key.modifiers.contains(.shift))
-                if let at = desk.cursor { scroll.scrollTo(at) }
+                if let at = desk.cursor { scroll.scrollTo(AnyHashable(at)) }
                 return .handled
             }
-            .onKeyPress(keys: [.delete, .deleteForward]) { _ in desk.delete(desk.ids); return .handled }
+            // The key of a Mac sends 7F, which SwiftUI doesn't take for its own .delete.
+            .onKeyPress(keys: [.delete, .deleteForward, KeyEquivalent("\u{7F}")]) { _ in desk.delete(desk.ids); return .handled }
             .onKeyPress(.return) { desk.copy(desk.ids, saysSo: true); return .handled }
             .onKeyPress(.space) { guard desk.isPicking, let at = desk.cursor else { return .ignored }; desk.click(at, []); return .handled }
             .onKeyPress(.escape) { if desk.isPicking { desk.togglePicking() } else { desk.stage?.tuckAway() }; return .handled }
             .onCommand(#selector(NSText.selectAll(_:))) { desk.pickAll() }
             .onCommand(#selector(NSText.copy(_:))) { desk.copy(desk.ids, saysSo: true) }
             .accessibilityLabel("Captures")
-            .onAppear { focus = .list; if let first = desk.ids.first { scroll.scrollTo(first, anchor: .center) } }
+            .onAppear { DispatchQueue.main.async { focus = .list }; if let first = desk.ids.first { scroll.scrollTo(AnyHashable(first), anchor: .center) } }
         }
     }
 
@@ -155,12 +166,11 @@ private struct FootButton<Words: View>: View {
 }
 
 /// One capture. Dragged to the left it uncovers what can be done with it.
-private struct CaptureRow: View, Equatable {
+private struct CaptureRow: View {
     let desk: HistoryDesk
     let entry: Entry
     var isChosen: Bool, isMany: Bool, isAside: Bool, isTaken: Bool
     @State private var isOver = false
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.entry == b.entry && a.isChosen == b.isChosen && a.isMany == b.isMany && a.isAside == b.isAside && a.isTaken == b.isTaken }
 
     private var icon: Icon { entry.link.map { $0.scheme == "mailto" ? .email : .link } ?? (Tidy.isTable(entry.text) ? .table : .text) }
 

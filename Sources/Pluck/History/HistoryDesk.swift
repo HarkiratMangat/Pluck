@@ -39,11 +39,13 @@ final class HistoryDesk: ObservableObject {
 
     private func refresh(_ all: [Entry]? = nil) {
         let all = all ?? history.entries, found = search.isEmpty ? all : all.filter { $0.text.localizedCaseInsensitiveContains(search) }
-        let new = Self.grouped(found, now: Date())
+        let new = Self.grouped(found, now: Date()), wasEmpty = groups.isEmpty
         if new != groups { groups = new }
         let known = Set(found.map(\.id)), left = ids.intersection(known)
         if left != ids { ids = left }
         if all.isEmpty { isPicking = false }
+        // Opened before the history was: the newest is chosen once it is there.
+        if wasEmpty, search.isEmpty, ids.isEmpty, let first = new.first?.entries.first { DispatchQueue.main.async { if self.ids.isEmpty, !self.isPicking { self.only(first.id) } } }
     }
 
     static func grouped(_ all: [Entry], now: Date) -> [Group] {

@@ -84,8 +84,8 @@ struct LanguageRow: View {
 
     var body: some View {
         LabeledContent {
-            Button(preferences.language == .automatic ? "Automatic" : preferences.tongue ?? preferences.language.title) { isOpen = true }
-                .buttonStyle(ListLook()).lineLimit(1)
+            Button { isOpen = true } label: { ListWords(preferences.language == .automatic ? "Automatic" : preferences.tongue ?? preferences.language.title) }
+                .buttonStyle(.plain)
                 .popover(isPresented: $isOpen, arrowEdge: .bottom) { LanguageList(isOpen: $isOpen) }
         } label: {
             Labelled("Language", preferences.language == .automatic ? "Recommended. Works just as well as picking one." : "Automatic works just as well.")
@@ -137,7 +137,9 @@ struct LanguageList: View {
         }
         .font(.system(size: 13))
         .frame(width: 290, height: 372)
-        .onAppear { isTyping = true }
+        .defaultFocus($isTyping, true)
+        // Once more when the window of the list has the keyboard, or its first row would take it.
+        .onAppear { DispatchQueue.main.async { isTyping = true } }
         .onChange(of: typed) { _, _ in chosen = nil }
         .onKeyPress(.downArrow) { step(1) }
         .onKeyPress(.upArrow) { step(-1) }
@@ -174,7 +176,7 @@ struct LanguageList: View {
                 Spacer(minLength: 0)
             }
         }
-        .buttonStyle(ListRow(height: 42, isLit: chosen == "Automatic")).id("Automatic")
+        .buttonStyle(ListRow(height: 42, isLit: chosen == "Automatic")).focusable(false).id("Automatic")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -189,7 +191,7 @@ struct LanguageList: View {
             }
             .lineLimit(1)
         }
-        .buttonStyle(ListRow(height: 26, isLit: chosen == t.name)).id(t.name)
+        .buttonStyle(ListRow(height: 26, isLit: chosen == t.name)).focusable(false).id(t.name)
         .disabled(isOff(t)).opacity(isOff(t) ? 0.5 : 1)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -168,10 +168,11 @@ struct Choice<Value: Hashable, Options: View, Words: View>: View {
     var body: some View {
         Row { label } thing: {
             Menu {
-                Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline)
-            } label: { Text(now) }
-            .menuStyle(ListButton())
-            .accessibilityLabel(Text(now))
+                // macOS makes the rows of a menu from switches, and ours are not for menus.
+                Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
+            } label: { ListWords(now) }
+            // A button style of its own would reach the rows of the menu too.
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         }
     }
 }
@@ -179,15 +180,12 @@ extension Choice where Words == Text {
     init(_ title: String, _ now: String, selection: Binding<Value>, @ViewBuilder options: () -> Options) { self.init(selection: selection, now: now, options: options) { Text(title) } }
 }
 /// The words that are chosen, and the chevron.
-private struct ListButton: MenuStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Menu(configuration).menuStyle(.button).buttonStyle(ListLook()).menuIndicator(.hidden).fixedSize()
-    }
-}
-struct ListLook: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) { configuration.label.fontWeight(.medium).foregroundStyle(Color.primary); ControlIcon(.opensList).foregroundStyle(Ink.detail) }
-            .font(.system(size: 13)).opacity(configuration.isPressed ? 0.6 : 1).frame(minHeight: 20).contentShape(Rectangle())
+struct ListWords: View {
+    var words: String
+    init(_ words: String) { self.words = words }
+    var body: some View {
+        HStack(spacing: 5) { Text(words).fontWeight(.medium).foregroundStyle(Color.primary); ControlIcon(.opensList).foregroundStyle(Ink.detail) }
+            .font(.system(size: 13)).lineLimit(1).frame(minHeight: 20).contentShape(Rectangle())
     }
 }
 

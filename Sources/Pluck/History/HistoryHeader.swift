@@ -113,7 +113,7 @@ struct LinkSheet: View {
 
     init(words: String, old: String?, done: @escaping (String?) -> Void, close: @escaping () -> Void) {
         (self.words, self.old, self.done, self.close) = (words, old, done, close)
-        let isAddress = words.contains(where: { ".@".contains($0) }) && Tidy.address(words) != nil
+        let isAddress = words.range(of: #"[.@][^\s.]"#, options: .regularExpression) != nil && Tidy.address(words) != nil
         _typed = State(initialValue: old?.replacingOccurrences(of: "mailto:", with: "") ?? (isAddress ? words : ""))
     }
 

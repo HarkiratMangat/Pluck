@@ -183,7 +183,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
     private func stop() { clock?.invalidate(); clock = nil }
 
     @objc private func frame(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime(), dt = min(0.05, max(0, now - last))
+        let now = CACurrentMediaTime(), dt = min(0.2, max(0, now - last))
         last = now
         docked.step(dt, still: 0.001)
         seen.step(dt, still: 0.2)

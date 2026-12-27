@@ -137,6 +137,8 @@ private struct SettingsSidebar: View {
             }
             .padding(.bottom, 12)
         }
+        // The list has the keys from the start. Later than the window, which would give them to the first button.
+        .onAppear { DispatchQueue.main.async { hasKeys = true } }
     }
 }
 

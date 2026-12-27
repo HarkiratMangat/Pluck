@@ -157,6 +157,8 @@ final class Writing: NSTextView, NSTextViewDelegate {
             var a = r.location, b = r.location
             while a > 0, isWord(a - 1) { a -= 1 }
             while b < text.length, isWord(b) { b += 1 }
+            // The full stop belongs to the sentence.
+            while b > a, let last = UnicodeScalar(text.character(at: b - 1)), ".,;:!?)”\"".unicodeScalars.contains(last) { b -= 1 }
             r = NSRange(location: a, length: b - a)
         }
         return (r, text.substring(with: r), nil)
