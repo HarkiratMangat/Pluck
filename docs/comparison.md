@@ -56,14 +56,14 @@ Measured on 27 December 2026 with 225 pictures from public collections. Pluck is
 | GLM-OCR | **2** | 89 | **97** | **85** | 3.6 s |
 | PaddleOCR-VL | 2 | 82 | 94 | 69 | 6.1 s |
 | Apple's Vision, in macOS | 13 | 78 | 89 | 58 | 0.1 s |
-| Apple's Live Text, in macOS | 10 | 91 | 90 | 57 | 0.2 s |
+| Apple's Live Text, in macOS | 11 | 91 | 90 | 57 | 0.2 s |
 | docTR, PARSeq | 28 | **90** | 94 | 42 | 1.1 s |
 | docTR, small | 38 | 88 | 92 | 27 | 0.3 s |
 | OpenOCR mobile | 39 | 52 | 86 | 52 | 0.2 s |
 | Tesseract, English | 52 | 59 | 41 | 3 | 0.3 s |
 | EasyOCR | 60 | 52 | 64 | 35 | 3.9 s |
 
-Handwriting counts wrong letters in 100, so less is better. The other three count how many of 100 words were found, so more is better. Granite-Docling: 15, 50, 16 and 30, in 1.6 s. EasyOCR ran out of time after 137 pictures.
+Handwriting counts wrong letters in 100, so less is better. The other three count how many of 100 words were found, so more is better. Granite-Docling: 16, 50, 16 and 29, in 1.6 s. EasyOCR ran out of time after 137 pictures.
 
 **The large models read handwriting and photos far better than anything small.** These collections have been public for years, and the large models have probably learned from some of them, so their lead may look bigger than it is.
 
