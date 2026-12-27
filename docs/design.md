@@ -387,11 +387,15 @@ The same sheet of glass as Settings, with the same tint, blur and darker pane, a
 | | In sight | Spring |
 |---|---|---|
 | At rest | 11 | |
-| The pointer comes near, from 130 to 22 away | 11 to 25, following the hand | 13 |
-| Out: the pointer is within 24 of the edge for 0.07 s, someone clicks there, or ⌘F | 248, all of it: 8 from the left, 10 from the foot | 8.5, which is about 0.75 s, `smooth(duration: 0.74)` in SwiftUI |
-| Back: 0.26 s after the pointer has left it, a click on the text, or Escape | 11 | 9.5, about 0.65 s |
+| The pointer comes near, from 130 to 22 away | 11 to 25, following the hand | 16 |
+| Out: the pointer is within 24 of the edge for 0.05 s, someone clicks there, or ⌘F | 248, all of it: 8 from the left, 10 from the foot | 10.5, `smooth(duration: 0.6)` in SwiftUI |
+| Back: 0.22 s after the pointer has left it, a click on the text, or Escape | 11 | 11.5, `smooth(duration: 0.55)` |
 
-It never goes back while its search field is in use or one of its menus is open. Out, it is solid with a soft shadow. Hiding or showing the sidebar in its place moves panel, text and header together in 0.72 s, on the same kind of spring. With Reduce Motion everything is simply there.
+It never goes back while its search field is in use or one of its menus is open. Out, it is solid with a soft shadow.
+
+**The button is an answer to a click, so it is quick:** a spring of 19, `smooth(duration: 0.33)`; most of the way in a quarter of a second. Sidebar, line, ground, text and tools slide as one piece, and the sidebar keeps its shape. Only when it is gone does the edge of the panel look out. Pressed again halfway, it turns round without a stop. The text is laid out once, at the press, and only moved after that; laying it out anew in every frame is what makes it stutter.
+
+With Reduce Motion everything is simply there.
 
 **The header** has four groups, each on a ground of its own: Text at the left, then Copy, Pin and Delete at the right:
 
