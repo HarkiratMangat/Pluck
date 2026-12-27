@@ -35,6 +35,7 @@ mkdir -p "$app/Contents/"{MacOS,Resources/Models}
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp $icon "$app/Contents/Resources/AppIcon.icns"
+cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
 {
   echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
   echo "Source code: https://github.com/HarkiratMangat/Pluck"
@@ -44,6 +45,7 @@ cp $icon "$app/Contents/Resources/AppIcon.icns"
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
+  echo; echo "The sound for a problem is made from \"UI click - bubble pop\" by Brukowskij."
 } > "$app/Contents/Resources/Licenses.txt"
 
 cat > "$app/Contents/Info.plist" <<PLIST
