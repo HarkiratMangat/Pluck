@@ -10,9 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the light inks, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, magenta, and above OCR an Image), the header of History, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
-Still open:
-
-- **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the lines at the foot. Asked for and settled: the glass, the sidebar that tucks away, icons in the menus, the title in the sidebar, Clear History, swiping, and selecting several.
+Nothing in the design is open.
 
 ## The idea
 
