@@ -552,7 +552,7 @@ So that nobody has to try them again without a reason.
 2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
 4. Settings: at 684 by 512, collapsed at 608 by 512, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
-5. macOS 14 and the newest one. They draw differently.
+5. The newest macOS by hand, everything. Then every window and every menu once on macOS 14, open and in sight: it lacks some of Apple's symbols and draws others differently.
 6. Reduce Transparency, Reduce Motion, the keyboard alone.
 7. What does it cost in time, memory and processor use, before and after?
 8. Is this page still right? Every new decision, number and turned-down idea is in it, and "Where it stands" is up to date.
