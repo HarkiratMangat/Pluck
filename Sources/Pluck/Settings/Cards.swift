@@ -43,22 +43,61 @@ struct Card<Rows: View, Foot: View>: View {
     }
 }
 
-/// What an option does to some text: a caption, and the text on a lighter piece of the same glass.
-struct Example<Text: View>: View {
-    var title: String
-    var text: Text
-    init(_ title: String, @ViewBuilder text: () -> Text) { (self.title, self.text) = (title, text()) }
+/// What the settings beside it do to an example: what is on the screen, held in crop marks, and the slip that comes out.
+/// A recess, and not one more box of rows.
+struct Preview<Before: View, After: View, Side: View>: View {
+    /// Lights the slip up when it changes.
+    var result: String
+    @ViewBuilder var before: Before
+    @ViewBuilder var after: After
+    @ViewBuilder var side: Side
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var light = 0.0
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous), more = contrast == .increased ? 3.0 : 1
-        VStack(alignment: .leading, spacing: 6) {
-            SwiftUI.Text(title).font(.caption).foregroundStyle(Ink.detail)
-            text.padding(10)
-                .background(shape.fill(Color(nsColor: .textBackgroundColor).opacity(0.5)))
-                .overlay(shape.strokeBorder(scheme == .dark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
+        let isDark = scheme == .dark, more = contrast == .increased ? 3.0 : 1, well = RoundedRectangle(cornerRadius: 10, style: .continuous), slip = RoundedRectangle(cornerRadius: 2)
+        let edge: Color = isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), cyan = Color(nsColor: Ink.cyan)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .bottom, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Preview").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.heading)).accessibilityAddTraits(.isHeader)
+                    Text("What these settings do to an example.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                }
+                Spacer(minLength: 0)
+                side
+            }
+            .padding(.leading, 12)
+            HStack(spacing: 16) {
+                column("On screen") { before.background(cyan.opacity(0.13)).overlay { CropMarks(.medium).foregroundStyle(cyan) } }
+                ControlIcon(.becomes).foregroundStyle(Ink.detail).frame(width: 14).offset(y: 12)
+                column("Copied") {
+                    after.background {
+                        slip.fill(isDark ? .white.opacity(0.13) : .white).overlay(slip.fill(cyan.opacity(0.26 * light)))
+                            .shadow(color: .black.opacity(isDark ? 0 : 0.22), radius: 2, y: 1)
+                    }
+                    .overlay(slip.strokeBorder(edge, lineWidth: 0.5).allowsHitTesting(false))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 18)
+            .background(well.fill(.black.opacity(isDark ? 0.22 : 0.06).shadow(.inner(color: .black.opacity(0.18), radius: 1.5, y: 1))))
+            .overlay(well.strokeBorder(edge, lineWidth: 0.5).allowsHitTesting(false))
         }
+        .onChange(of: result) { _, _ in
+            guard !reduceMotion else { return }
+            light = 1
+            withAnimation(.easeOut(duration: 0.7)) { light = 0 }
+        }
+    }
+
+    private func column(_ title: String, @ViewBuilder _ text: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail)
+            text()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -119,19 +158,43 @@ private struct RowSwitch: ToggleStyle {
     }
 }
 
-/// A row that opens a menu to choose from.
+/// A row that opens a list to choose from. One chevron says so, here and everywhere.
 struct Choice<Value: Hashable, Options: View, Words: View>: View {
     @Binding var selection: Value
+    /// What is chosen now, in words.
+    var now: String
     @ViewBuilder var options: Options
     @ViewBuilder var label: Words
     var body: some View {
         Row { label } thing: {
-            Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize().padding(.trailing, -5)
+            Menu {
+                Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline)
+            } label: { Text(now) }
+            .menuStyle(ListButton())
+            .accessibilityLabel(Text(now))
         }
     }
 }
 extension Choice where Words == Text {
-    init(_ title: String, selection: Binding<Value>, @ViewBuilder options: () -> Options) { self.init(selection: selection, options: options) { Text(title) } }
+    init(_ title: String, _ now: String, selection: Binding<Value>, @ViewBuilder options: () -> Options) { self.init(selection: selection, now: now, options: options) { Text(title) } }
+}
+/// The words that are chosen, and the chevron.
+private struct ListButton: MenuStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Menu(configuration).menuStyle(.button).buttonStyle(ListLook()).menuIndicator(.hidden).fixedSize()
+    }
+}
+struct ListLook: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) { configuration.label.fontWeight(.medium).foregroundStyle(Color.primary); ControlIcon(.opensList).foregroundStyle(Ink.detail) }
+            .font(.system(size: 13)).opacity(configuration.isPressed ? 0.6 : 1).frame(minHeight: 20).contentShape(Rectangle())
+    }
+}
+
+/// Takes something out of a list.
+struct RemoveButton: View {
+    var act: () -> Void
+    var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").help("Remove") }
 }
 
 struct Labelled: View {

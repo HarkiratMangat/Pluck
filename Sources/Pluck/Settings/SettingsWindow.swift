@@ -1,16 +1,18 @@
 import SwiftUI
 
 enum SettingsPane: Int, CaseIterable, Identifiable {
-    case general, shortcuts, text, cleanUp, history, about
+    case general, text, cleanUp, history, shortcuts, about
     var id: Int { rawValue }
-    var title: String { ["General", "Shortcuts", "Text", "Clean Up", "History", "About"][rawValue] }
-    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.stars", "clock", "info.circle"][rawValue] }
-    var ink: Color { Color(nsColor: [Ink.cyan, Ink.magenta, Ink.yellow, Ink.green, Ink.violet, Ink.grey][rawValue]) }
+    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "About"][rawValue] }
+    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .info][rawValue] }
+    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.grey][rawValue]) }
 }
 
 @MainActor
 final class SettingsPlace: ObservableObject {
     @Published var pane = SettingsPane.general
+    /// Only icons in the sidebar. Kept after quitting too.
+    @Published var isCollapsed = Place.defaults.bool(forKey: "settingsCollapsed") { didSet { Place.defaults.set(isCollapsed, forKey: "settingsCollapsed") } }
 
     func move(_ by: Int) { if let next = SettingsPane(rawValue: pane.rawValue + by) { pane = next } }
 }
@@ -19,27 +21,41 @@ struct SettingsView: View {
     @ObservedObject var place: SettingsPlace
     @Environment(\.colorScheme) private var scheme
 
-    /// Every row fits on its line at this size, and half of a small screen is enough for it.
-    static let smallest = NSSize(width: 700, height: 460), usual = NSSize(width: 760, height: 640)
-    static let sidebar: CGFloat = 184, bar: CGFloat = 52
+    static let usual = NSSize(width: 760, height: 640), bar: CGFloat = 52
+    /// Every row fits on its line in a pane this wide.
+    static let narrowest: CGFloat = 516, lowest: CGFloat = 460
+    static func sidebar(_ isCollapsed: Bool) -> CGFloat { isCollapsed ? 92 : 168 }
+    static func smallest(_ isCollapsed: Bool) -> NSSize { NSSize(width: sidebar(isCollapsed) + narrowest, height: lowest) }
     /// Beyond this, a switch would stand too far from its words.
     private static let widest: CGFloat = 700
+    static let turn = Animation.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.24)
 
     var body: some View {
-        HStack(spacing: 0) {
-            SettingsSidebar(place: place).frame(width: Self.sidebar)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(place.pane.title).font(.system(size: 19, weight: .semibold)).padding(.leading, 22).frame(height: Self.bar)
-                    .accessibilityAddTraits(.isHeader)
-                pane.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    // Scrolled rows fade out below the title. Left alone, they would run up over it.
-                    .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8); Color.black } }
+        GeometryReader { g in
+            let side = Self.sidebar(place.isCollapsed), spare = max(0, (g.size.width - side - Self.widest) / 2)
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    SettingsSidebar(place: place).frame(width: side, alignment: .leading).clipped()
+                    VStack(alignment: .leading, spacing: 0) {
+                        // About has its name in the middle, and needs no title.
+                        if place.pane == .about { Color.clear.frame(height: 20) } else {
+                            // Clear of the button that opens the sidebar again.
+                            Text(place.pane.title).font(.system(size: 19, weight: .semibold)).padding(.leading, place.isCollapsed ? max(22, 54 - spare) : 22).frame(height: Self.bar)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        pane.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // Scrolled rows fade out below the title. Left alone, they would run up over it.
+                            .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8); Color.black } }
+                    }
+                    .frame(maxWidth: Self.widest).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { Rectangle().fill(scheme == .dark ? .black.opacity(0.18) : .white.opacity(0.32)) }
+                    .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.10)).frame(width: 1) }
+                }
+                SidebarButton(isCollapsed: place.isCollapsed) { Windows.shared.collapseSettings(place) }
+                    .offset(x: place.isCollapsed ? 104 : 128, y: 14)
             }
-            .frame(maxWidth: Self.widest).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { Rectangle().fill(scheme == .dark ? .black.opacity(0.18) : .white.opacity(0.32)) }
-            .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.10)).frame(width: 1) }
         }
-        .frame(minWidth: Self.smallest.width, maxWidth: .infinity, minHeight: Self.smallest.height, maxHeight: .infinity)
+        .frame(minWidth: Self.smallest(place.isCollapsed).width, maxWidth: .infinity, minHeight: Self.lowest, maxHeight: .infinity)
         .background { Glass(ink: place.pane.ink, from: .topLeading, reach: 330) }
         .ignoresSafeArea()
     }
@@ -47,11 +63,37 @@ struct SettingsView: View {
     @ViewBuilder private var pane: some View {
         switch place.pane {
         case .general: GeneralPane()
-        case .shortcuts: ShortcutsPane()
         case .text: TextPane()
         case .cleanUp: CleanUpPane()
         case .history: HistoryPane()
+        case .shortcuts: ShortcutsPane()
         case .about: AboutPane()
+        }
+    }
+}
+
+/// Hides the sidebar, or part of it, and brings it back. The same one in Settings and in History.
+struct SidebarButton: View {
+    var isCollapsed: Bool
+    /// What it does, in either state.
+    var hidden = "Expand Sidebar", shown = "Collapse Sidebar"
+    var act: () -> Void
+    @State private var isOver = false
+    private var title: String { isCollapsed ? hidden : shown }
+
+    var body: some View {
+        Button(action: act) { IconView(.sidebar) }
+            .buttonStyle(Style(isOver: isOver))
+            .onHover { isOver = $0 }
+            .keyboardShortcut("s", modifiers: [.control, .command])
+            .help(title + " (⌃⌘S)").accessibilityLabel(title)
+    }
+    private struct Style: ButtonStyle {
+        var isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.foregroundStyle(isOver ? Color.primary : Ink.detail).frame(width: 28, height: 24)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(configuration.isPressed ? 0.20 : isOver ? 0.12 : 0)))
+                .contentShape(Rectangle())
         }
     }
 }
@@ -61,15 +103,21 @@ private struct SettingsSidebar: View {
     @FocusState private var hasKeys: Bool
 
     var body: some View {
+        let isSmall = place.isCollapsed
         VStack(alignment: .leading, spacing: 0) {
             // The window's own buttons have the first line to themselves.
-            Text("Pluck").font(.system(size: 25, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
-                .frame(height: 38).padding(.leading, 21).padding(.top, SettingsView.bar - 4).padding(.bottom, 10)
-            VStack(spacing: 3) {
+            HStack(spacing: 5.5) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36).scaleEffect(isSmall ? 1.28 : 1).offset(x: isSmall ? 10.5 : 0).accessibilityHidden(true)
+                Text("Pluck").font(.system(size: 25, weight: .bold, design: .serif)).fixedSize().accessibilityAddTraits(.isHeader).opacity(isSmall ? 0 : 1)
+            }
+            .frame(height: 38).padding(.leading, 17.5).padding(.top, 48).padding(.bottom, 10)
+            VStack(spacing: 6) {
                 ForEach(SettingsPane.allCases) { pane in
-                    Button { place.pane = pane } label: { Label(pane.title, systemImage: pane.symbol) }
-                        .buttonStyle(SidebarRow(ink: pane.ink, isChosen: pane == place.pane))
+                    Button { place.pane = pane } label: { Text(pane.title) }
+                        .buttonStyle(SidebarRow(icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys && pane == place.pane))
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
+                        .help(isSmall ? pane.title : "")
+                        .accessibilityLabel(pane.title)
                         .accessibilityAddTraits(pane == place.pane ? .isSelected : [])
                 }
             }
@@ -79,55 +127,45 @@ private struct SettingsSidebar: View {
             .onMoveCommand { if $0 == .up { place.move(-1) } else if $0 == .down { place.move(1) } }
             .accessibilityElement(children: .contain).accessibilityLabel("Settings")
             Spacer(minLength: 12)
-            HStack {
-                Text("Version \(Updater.version)").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1)
-                Spacer(minLength: 6)
+            ZStack(alignment: .trailing) {
+                // "Version" would touch the pill.
+                Text("v\(Updater.version)").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1).opacity(isSmall ? 0 : 1)
+                    .accessibilityLabel("Version \(Updater.version)").accessibilityHidden(isSmall)
+                    .padding(.leading, 20).frame(maxWidth: .infinity, alignment: .leading)
                 Button { NSApp.terminate(nil) } label: { HStack(spacing: 6) { Text("Quit").fontWeight(.medium); Text("⌘Q").opacity(0.75) } }
-                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck")
+                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck").padding(.trailing, isSmall ? 11 : 12)
             }
-            .padding(.leading, 20).padding(.trailing, 12).padding(.bottom, 12)
+            .padding(.bottom, 12)
         }
-        .onAppear { hasKeys = true }
     }
 }
 
+/// A slip of paper cut to size. The one that is chosen, or under the pointer, lies between crop marks.
 private struct SidebarRow: ButtonStyle {
-    var ink: Color
-    var isChosen: Bool
-    private static let trim = CGSize(width: 6, height: 4)
+    var icon: Icon, ink: Color
+    var isChosen: Bool, isSmall: Bool
+    /// The arrow keys are here.
+    var hasKeys: Bool
     @State private var isOver = false
-    @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
-        // A slip of paper cut to size. The one that is chosen lies between crop marks, as the letter does in the app's icon.
-        let slip = RoundedRectangle(cornerRadius: 1.5), paper = Color.white.opacity(scheme == .dark ? 0.08 : 0.62)
+        let trim = isSmall ? CGSize(width: 14, height: 5) : CGSize(width: 6, height: 5)
         HStack(spacing: 10) {
-            configuration.label.labelStyle(SidebarLabel(ink: ink))
-            Spacer(minLength: 0)
+            IconView(icon).scaleEffect(isSmall ? 1.45 : 1).foregroundStyle(ink).frame(width: 20).offset(x: isSmall ? 15 : 0)
+            configuration.label.font(.system(size: 14, weight: isChosen ? .semibold : .regular)).lineLimit(1).fixedSize().opacity(isSmall ? 0 : 1)
         }
-        .fontWeight(isChosen ? .semibold : .regular)
-        .padding(.horizontal, 11).frame(height: 32)
-        .background {
-            slip.fill(isChosen ? paper : ink.opacity(configuration.isPressed ? 0.20 : isOver ? 0.12 : 0)).padding(.horizontal, Self.trim.width).padding(.vertical, Self.trim.height)
-        }
-        .overlay { if isChosen { CropMarks(gap: 1.5, length: 5, inset: Self.trim).stroke(ink.opacity(0.65), lineWidth: 1.5) } }
+        .padding(.leading, 11).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: isSmall ? 54 : 32)
+        .background { RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(isChosen ? 0.10 : configuration.isPressed ? 0.06 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height) }
+        .overlay { if isChosen || isOver || configuration.isPressed { CropMarks(.medium, inset: trim).foregroundStyle(ink.opacity(hasKeys && isByKeys ? 1 : 0.65)) } }
         .contentShape(Rectangle())
         .onHover { isOver = $0 }
     }
-}
-
-private struct SidebarLabel: LabelStyle {
-    var ink: Color
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 10) {
-            configuration.icon.font(.system(size: 14, weight: .medium)).foregroundStyle(ink).frame(width: 20)
-            configuration.title.font(.system(size: 13)).lineLimit(1)
-        }
-    }
+    /// A click puts the keys here too, and then the marks need not shout.
+    private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }
 }
 
 /// The same red pill as at the foot of the menu.
-private struct QuitPill: ButtonStyle {
+struct QuitPill: ButtonStyle {
     @State private var isOver = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.quit)).fixedSize()

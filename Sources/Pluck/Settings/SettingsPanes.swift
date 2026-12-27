@@ -3,36 +3,26 @@ import PluckCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A few moments to choose from. Each one is shown as it is chosen.
+/// A few moments between two ends. Each one is shown as it is chosen.
 private struct StaySlider: View {
     @Binding var stay: Stay
-    private let width: CGFloat = 236
     private var place: Binding<Double> {
         Binding(get: { Double(Stay.allCases.firstIndex(of: stay)!) }, set: { choose(Stay.allCases[Int($0.rounded())]) })
     }
 
     var body: some View {
         VStack(spacing: 2) {
-            // The first and last stop sit under the middle of their words.
             Slider(value: place, in: 0...Double(Stay.allCases.count - 1), step: 1) { Text("Stays on screen") }
-                .labelsHidden().padding(.leading, width / 8 - 1).padding(.trailing, width / 8 - 1)
-                .accessibilityValue(stay.title)
-            HStack(spacing: 0) {
-                ForEach(Stay.allCases) { s in
-                    Text(s.title).font(.system(size: 11)).foregroundStyle(s == stay ? Color.primary : Ink.detail)
-                        .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { choose(s) }
-                }
-            }
-            .accessibilityHidden(true)
+                .labelsHidden().accessibilityValue(stay.title)
+            HStack { Text("Shorter"); Spacer(); Text("Longer") }.font(.system(size: 11)).foregroundStyle(Ink.detail).accessibilityHidden(true)
         }
-        .frame(width: width)
-        .padding(.trailing, -16)  // The last word ends where the switches do.
+        .frame(width: 180)
     }
 
     private func choose(_ new: Stay) {
         guard new != stay else { return }
         stay = new
-        ResultCard.shared.show(.note("Stays about this long", "Longer for links and problems", symbol: "clock", Ink.cyan), near: nil)
+        ResultCard.shared.show(.note("Stays about this long", "Longer for links and problems", .stay, Ink.cyan), near: nil, isExample: true)
     }
 }
 
@@ -49,9 +39,9 @@ struct GeneralPane: View {
             if !permission.isGranted {
                 Card {
                     LabeledContent {
-                        if permission.needsRestart { Button("Restart Pluck") { Permission.restart() } } else { Button("Allow…") { Permission.ask() } }
+                        if permission.needsRestart { Button("Restart Pluck") { Permission.restart() } } else { Button("Open System Settings") { Permission.ask() } }
                     } label: {
-                        Labelled(permission.needsRestart ? "Screen recording is allowed" : "Screen recording is off", permission.needsRestart ? "Pluck has to restart to use it." : "Pluck can’t read text from the screen without it.")
+                        Labelled("Screen recording", permission.needsRestart ? "Allowed. Restart Pluck to finish." : "Pluck can’t read the screen without it.")
                     }
                 }
             }
@@ -62,21 +52,23 @@ struct GeneralPane: View {
                 }
                 .onChange(of: startsAtLogin) { _, on in changeLogin(on) }
                 Toggle(isOn: $preferences.showsMenuIcon) {
-                    Labelled("Show in menu bar", preferences.showsMenuIcon ? "Shows a tick when text is copied." : "Hidden. Open Pluck again to get back here.")
+                    Labelled("Show menu bar icon", "If off, open Pluck again to get back to Settings.")
                 }
+                Toggle(isOn: $preferences.clicksToCapture) {
+                    Labelled("Click the icon to capture text", preferences.clicksToCapture ? "Right-click it for the menu." : "A click opens the menu.")
+                }
+                .disabled(!preferences.showsMenuIcon)
             }
             Card("Capturing") {
-                Toggle(isOn: $preferences.freezesScreen) {
-                    Labelled("Freeze the screen while selecting", "For video, and for menus that would close. Starts a moment later.")
-                }
+                Toggle("Freeze the screen while selecting", isOn: $preferences.freezesScreen)
             }
             Card("After copying") {
                 Toggle(isOn: $preferences.showsResult) {
-                    Labelled("Show a pop-up notification", "At the top of the screen, briefly. Problems always show.")
+                    Labelled("Show a pop-up notification", preferences.showsResult ? "Appears at the top of the screen." : "Appears only when something goes wrong.")
                 }
                 LabeledContent("Stays on screen") { StaySlider(stay: $preferences.stay) }.disabled(!preferences.showsResult)
                 // Heard as it is chosen.
-                Choice(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) })) {
+                Choice(selection: Binding(get: { preferences.sound }, set: { preferences.sound = $0; Chime.play($0) }), now: preferences.sound.title) {
                     Text(Sound.none.title).tag(Sound.none)
                     Divider()
                     ForEach(Sound.own) { Text($0.title).tag($0) }
@@ -113,7 +105,7 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "HARBOUR NEWS FOR TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    private static let example = "HARBOUR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
 
     var body: some View {
         Pane {
@@ -128,12 +120,9 @@ struct CleanUpPane: View {
                 toggle(\.calmsCapitals, "Turn ALL CAPS into normal sentences", "PDF, USA and the like stay. Names may lose their capital.")
                 toggle(\.plainPunctuation, "Use plain quotes and dashes", "Straight quotes, short dashes and three dots, for code and forms.")
             }
-            Card {
-                HStack(alignment: .top, spacing: 12) {
-                    sheet("On screen", Self.example)
-                    sheet("Copied", preferences.tidying.apply(to: Self.example))
-                }
-            } footer: {
+            VStack(alignment: .leading, spacing: 7) {
+                let result = preferences.tidying.apply(to: Self.example)
+                Preview(result: result) { sheet(Self.example) } after: { sheet(result) } side: { EmptyView() }
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
                     .font(.callout).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
@@ -147,16 +136,14 @@ struct CleanUpPane: View {
         }
     }
 
-    private func sheet(_ title: String, _ text: String) -> some View {
-        Example(title) {
-            // Room for the longer of the two, so that both stay level and nothing is cut off.
-            ZStack(alignment: .topLeading) {
-                Text(Self.example).hidden()
-                Text(preferences.tidying.apply(to: Self.example)).hidden()
-                Text(text)
-            }
-            .font(.callout).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .topLeading)
+    /// Room for the longer of the two, so that both stay level and nothing is cut off.
+    private func sheet(_ text: String) -> some View {
+        ZStack(alignment: .topLeading) {
+            Text(Self.example).hidden()
+            Text(preferences.tidying.apply(to: Self.example)).hidden()
+            Text(text)
         }
+        .font(.system(size: 12)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(10).frame(maxWidth: .infinity, minHeight: 106, alignment: .topLeading)
     }
 }
 
@@ -175,11 +162,11 @@ struct ReplacementList: View {
         }
         ForEach(preferences.replacements, id: \.find) { rule in
             LabeledContent {
-                Button("Remove", systemImage: "minus.circle") { preferences.replacements.removeAll { $0.find == rule.find } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                RemoveButton { preferences.replacements.removeAll { $0.find == rule.find } }
             } label: {
                 HStack(spacing: 8) {
                     Text(Self.shown(rule.find)).lineLimit(1)
-                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(Ink.detail).accessibilityLabel("becomes")
+                    ControlIcon(.becomes).foregroundStyle(Ink.detail)
                     if rule.with.isEmpty { Text("nothing").foregroundStyle(Ink.detail) } else { Text(Self.shown(rule.with)).lineLimit(1) }
                 }
             }
@@ -208,7 +195,6 @@ struct HistoryPane: View {
     @ObservedObject private var preferences = Preferences.shared
     @ObservedObject private var history = History.shared
     @ObservedObject private var exclusions = Exclusions.shared
-    @State private var isClearing = false
     @State private var isStartingOver = false
     private var kept: String { history.storage == .paused ? "not saved yet" : "saved" }
 
@@ -224,14 +210,14 @@ struct HistoryPane: View {
                 }
             }
             Card {
-                Choice("Keep in history", selection: $preferences.historyLimit) {
+                Choice("Keep in history", preferences.historyLimit == 0 ? "Nothing" : "Last \(preferences.historyLimit) captures", selection: $preferences.historyLimit) {
                     Text("Nothing").tag(0)
                     Text("Last 10 captures").tag(10)
                     Text("Last 50 captures").tag(50)
                     Text("Last 200 captures").tag(200)
                 }
                 .onChange(of: preferences.historyLimit) { _, _ in history.trim() }
-                Choice("Delete captures after", selection: $preferences.historyDays) {
+                Choice("Delete captures after", [0: "Never", 1: "1 day"][preferences.historyDays] ?? "\(preferences.historyDays) days", selection: $preferences.historyDays) {
                     Text("Never").tag(0)
                     Text("1 day").tag(1)
                     Text("7 days").tag(7)
@@ -240,7 +226,7 @@ struct HistoryPane: View {
                 .onChange(of: preferences.historyDays) { _, _ in history.trim() }
                 .disabled(preferences.historyLimit == 0)
                 LabeledContent {
-                    Button("Clear…") { isClearing = true }.disabled(history.entries.isEmpty)
+                    Button("Clear…") { history.askToClear(in: NSApp.keyWindow) }.disabled(history.entries.isEmpty)
                 } label: {
                     Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture \(kept)" : "\(history.entries.count) captures \(kept)", history.storage == .paused ? "Gone when Pluck quits, unless the key opens first." : "Encrypted, and only on this Mac.")
                 }
@@ -254,12 +240,12 @@ struct HistoryPane: View {
                 }
             }
             Card {
-                Choice("Save captures from", selection: $exclusions.appRule) {
+                Choice("Save captures from", exclusions.appRule == .except ? "Every app except these" : "Only these apps", selection: $exclusions.appRule) {
                     Text("Every app except these").tag(Exclusions.Rule.except)
                     Text("Only these apps").tag(Exclusions.Rule.only)
                 }
                 AppList(apps: Binding(get: { exclusions.apps[exclusions.appRule] ?? [] }, set: { exclusions.apps[exclusions.appRule] = $0 }), isOnly: exclusions.appRule == .only)
-                Choice("Save text", selection: $exclusions.phraseRule) {
+                Choice("Save text", exclusions.phraseRule == .except ? "Unless it contains" : "Only if it contains", selection: $exclusions.phraseRule) {
                     Text("Unless it contains").tag(Exclusions.Rule.except)
                     Text("Only if it contains").tag(Exclusions.Rule.only)
                 }
@@ -274,9 +260,6 @@ struct HistoryPane: View {
             }
             .disabled(preferences.historyLimit == 0)
         }
-        .confirmationDialog("Clear all saved captures?", isPresented: $isClearing) {
-            Button("Clear History", role: .destructive) { history.clear() }
-        } message: { Text("This can’t be undone.") }
         .confirmationDialog("Start a new history?", isPresented: $isStartingOver) {
             Button("Start Over", role: .destructive) { history.startOver() }
         } message: { Text("Captures saved before can’t be opened again.") }
@@ -297,7 +280,7 @@ private struct AppList: View {
         ForEach(apps, id: \.self) { id in
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
             LabeledContent {
-                Button("Remove", systemImage: "minus.circle") { apps.removeAll { $0 == id } }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                RemoveButton { apps.removeAll { $0 == id } }
             } label: {
                 HStack(spacing: 8) {
                     if let url { Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 20, height: 20).accessibilityHidden(true) }
@@ -334,7 +317,7 @@ private struct PhraseList: View {
         }
         ForEach(phrases, id: \.self) { phrase in
             LabeledContent {
-                Button("Remove", systemImage: "minus.circle") { exclusions.setPhrases(phrases.filter { $0 != phrase }, for: rule) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                RemoveButton { exclusions.setPhrases(phrases.filter { $0 != phrase }, for: rule) }
             } label: { Text(phrase).lineLimit(1) }
         }
     }
@@ -479,31 +462,25 @@ struct TextPane: View {
                     Labelled("Keep line breaks", "Turn off to join wrapped lines into paragraphs. Code keeps its lines.")
                 }
                 Toggle(isOn: $preferences.keepIndentation.animating(to: .code, $sample)) { Text("Keep indentation in code") }
-                Choice(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table })) {
+                Choice(selection: Binding(get: { preferences.tables }, set: { preferences.tables = $0; sample = .table }), now: preferences.tables.title) {
                     ForEach(TableStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 } label: {
                     Labelled("Copy tables as", "Text that lines up in columns. Everything else stays plain.")
                 }
-                SamplePreview(sample: $sample, options: preferences.textOptions)
             }
-            Card {
-                Choice("When adding to the clipboard, start with", selection: $preferences.joiner) {
-                    Text("A new line").tag(Joiner.newLine)
-                    Text("A blank line").tag(Joiner.blankLine)
-                    Text("A space").tag(Joiner.space)
+            SamplePreview(sample: $sample, options: preferences.textOptions)
+            Card("Adding to the clipboard", "Hold ⇧ while selecting, and the new text joins what you copied before.") {
+                LabeledContent("Put between them") {
+                    Picker("Put between them", selection: $preferences.joiner) {
+                        Text("New line").tag(Joiner.newLine)
+                        Text("Blank line").tag(Joiner.blankLine)
+                        Text("Space").tag(Joiner.space)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
-                Toggle("Read QR codes", isOn: $preferences.readsCodes)
-                ExactTextRow()
             }
-            Card {
-                Choice(selection: $preferences.language) {
-                    Text("Automatic").tag(Language.automatic)
-                    Divider()
-                    Text(Language.standardTitle).tag(Language.standard)
-                    ForEach(Script.allCases, id: \.self) { Text($0.title).tag(Language.script($0)) }
-                } label: {
-                    Labelled("Language", "Automatic reads them all. Choose one if it guesses wrong.")
-                }
+            Card("Reading") {
+                LanguageRow()
                 LabeledContent {
                     Picker("Text recognition", selection: $preferences.model) {
                         Text("Accurate").tag(Model.balanced)
@@ -512,9 +489,11 @@ struct TextPane: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 } label: {
                     Labelled("Text recognition", preferences.model == .balanced
-                        ? "Best with small text, code and symbols."
-                        : "Quicker on long passages, with more slips. Not for Japanese.")
+                        ? "About 0.1 seconds a capture. Best in every language."
+                        : "About 0.05 seconds a capture.\nNearly as accurate in English, less so in others.\nCan’t read Japanese or Vietnamese.")
                 }
+                Toggle("Read QR codes", isOn: $preferences.readsCodes)
+                ExactTextRow()
             }
         }
     }
@@ -579,57 +558,116 @@ private struct SamplePreview: View {
     private var font: Font { sample.isCode ? .system(size: 11.5, design: .monospaced) : .system(size: 12) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker("Example", selection: $sample) { ForEach(Sample.allCases) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-            HStack(alignment: .top, spacing: 12) {
-                Example("On screen") {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(Array(sample.placed.enumerated()), id: \.offset) { _, p in
-                            Text(p.text).font(font).fixedSize().offset(x: p.x * 7, y: p.line * 17)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
-                }
-                Example("Copied") {
-                    Text(Page(sample.lines).text(options).replacingOccurrences(of: "\t", with: "  ⇥  "))
-                        .font(font)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
+        let copied = Page(sample.lines).text(options).replacingOccurrences(of: "\t", with: "  ⇥  ")
+        Preview(result: copied) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(sample.placed.enumerated()), id: \.offset) { _, p in
+                    Text(p.text).font(font).fixedSize().offset(x: p.x * 7, y: p.line * 17)
                 }
             }
+            .padding(10).frame(maxWidth: .infinity, minHeight: 106, maxHeight: .infinity, alignment: .topLeading)
+        } after: {
+            Text(copied).font(font).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                .padding(10).frame(maxWidth: .infinity, minHeight: 106, maxHeight: .infinity, alignment: .topLeading)
+        } side: {
+            Picker("Example", selection: $sample) { ForEach(Sample.allCases) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
         }
-        .padding(.vertical, 4)
     }
-
 }
 
 // MARK: About
 
 struct AboutPane: View {
-    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    @ObservedObject private var preferences = Preferences.shared
+    @StateObject private var permission = Permission()
+    @State private var sharesText = SharedWords.isAllowed
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 8)
-            Text("Version \(version)").foregroundStyle(Ink.detail).padding(.top, 2)
-            UpdateRow().padding(.top, 14)
-            Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
-                .multilineTextAlignment(.center).padding(.top, 4)
-            HStack(spacing: 12) {
-                Button("Show Welcome") { Windows.shared.showWelcome() }
-                Button("Licenses") {
-                    if let url = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { NSWorkspace.shared.open(url) }
+        ScrollView {
+            VStack(spacing: 0) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
+                Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
+                Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
+                UpdateRow().padding(.top, 12)
+                VStack(spacing: 8) {
+                    let recording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                    if permission.isGranted {
+                        PermissionTile(name: "Screen recording", says: preferences.usesExactText ? "Allowed. Pluck can read the screen." : "Allowed. It’s the only permission Pluck needs.", isAllowed: true, ink: Ink.green, end: nil) { open(recording) }
+                    } else if permission.needsRestart {
+                        PermissionTile(name: "Screen recording", says: "Allowed. Restart Pluck to finish.", isAllowed: true, ink: Ink.yellow, end: "Restart Pluck") { Permission.restart() }
+                    } else {
+                        PermissionTile(name: "Screen recording", says: "Pluck can’t read the screen without it.", isAllowed: false, ink: Ink.red, end: "Open System Settings") { Permission.ask() }
+                    }
+                    // Only for those who turned on exact text.
+                    if preferences.usesExactText {
+                        PermissionTile(name: "Accessibility", says: sharesText ? "Allowed. Pluck can use exact text from apps." : "Not allowed yet, so exact text is off.", isAllowed: sharesText, ink: sharesText ? Ink.green : Ink.yellow, end: sharesText ? nil : "Open System Settings") {
+                            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                        }
+                    }
                 }
-                Button("GitHub") { NSWorkspace.shared.open(Updater.home) }
+                .frame(maxWidth: 408).padding(.top, 6)
+                Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
+                    .multilineTextAlignment(.center).padding(.top, 22)
+                HStack(spacing: 12) {
+                    Button("Show Welcome") { Windows.shared.showWelcome() }
+                    Button("Licenses") {
+                        if let url = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { NSWorkspace.shared.open(url) }
+                    }
+                    Button("GitHub") { NSWorkspace.shared.open(Updater.home) }
+                }
+                .padding(.top, 16)
+                Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
+                    .font(.caption).foregroundStyle(Ink.detail).padding(.top, 16)
             }
-            .padding(.top, 18)
-            Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
-                .font(.caption).foregroundStyle(Ink.detail).padding(.top, 18)
+            .padding(.vertical, 16).padding(.horizontal, 24)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.vertical, 16).padding(.horizontal, 24)
-        .frame(maxWidth: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
+        .onAppear { permission.watch() }
+        .onDisappear { permission.stop() }
+        .onReceive(tick) { _ in if preferences.usesExactText { sharesText = SharedWords.isAllowed } }
+    }
+
+    private func open(_ place: String) { if let url = URL(string: place) { NSWorkspace.shared.open(url) } }
+}
+
+/// One permission, how it stands, and the way to change it. The whole tile can be clicked.
+private struct PermissionTile: View {
+    var name: String, says: String
+    var isAllowed: Bool, ink: NSColor
+    /// What the button does, when something is left to do.
+    var end: String?
+    var act: () -> Void
+    @State private var isOver = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), isDark = scheme == .dark
+        Button(action: act) {
+            HStack(spacing: 12) {
+                // The shield pale and the sign strong.
+                Image(systemName: isAllowed ? "checkmark.shield" : "xmark.shield").font(.system(size: 17, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: ink)).frame(width: 24, height: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.system(size: 13, weight: .semibold))
+                    Text(says).font(.system(size: 11)).foregroundStyle(Ink.detail)
+                }
+                Spacer(minLength: 0)
+                if let end {
+                    Text(end).font(.system(size: 13)).padding(.horizontal, 8).frame(height: 20)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(isDark ? .white.opacity(0.25) : .white).shadow(color: .black.opacity(0.25), radius: 0.75, y: 0.5))
+                } else { ControlIcon(.elsewhere).foregroundStyle(Ink.detail) }
+            }
+            .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 10)
+            .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5)))
+            .background(shape.fill(.primary.opacity(isOver ? 0.07 : 0)))
+            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { isOver = $0 }
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(name). \(says)").accessibilityHint(end ?? "Opens System Settings")
     }
 }
