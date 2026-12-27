@@ -149,7 +149,8 @@ enum Daylight {
             }
             found = number(places.min { off($0) < off($1) }?["i"])
         } else if let modes = note("apr") { found = number(modes[isDark ? "d" : "l"]) }
-        return (0..<count).contains(Int(found)) ? Int(found) : 0
+        // Whatever the file claims: not a number and far too large a one included.
+        return Int(exactly: found.rounded(.towardZero)).flatMap { (0..<count).contains($0) ? $0 : nil } ?? 0
     }
 
     /// Where the sun stands over the city that the time zone is named after, in radians. Near enough, and nobody has to be asked
