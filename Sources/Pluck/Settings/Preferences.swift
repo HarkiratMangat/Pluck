@@ -87,6 +87,8 @@ final class Preferences: ObservableObject {
     @Published var tables: TableStyle { didSet { store.set(tables.rawValue, forKey: "tables"); store.set(tables == .tabs, forKey: "tabsBetweenColumns") } }
     /// Find and replace, as pairs.
     @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
+    /// Counts only once it has been downloaded.
+    @Published var usesExtraReader: Bool { didSet { store.set(usesExtraReader, forKey: "usesExtraReader") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
     /// Needs the Accessibility permission as well. Without it nothing is asked.
     @Published var usesExactText: Bool { didSet { store.set(usesExactText, forKey: "usesExactText"); if !usesExactText { DispatchQueue.global().async { Sharing.shared.stop() } } } }
@@ -163,7 +165,7 @@ final class Preferences: ObservableObject {
 
     private init() {
         store.register(defaults: [
-            "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true,
+            "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true, "usesExtraReader": true,
             "showsResult": true, "playsSound": true, "freezesScreen": false, "showsMenuIcon": true, "historyLimit": 50,
             "historyDays": 0, "skipsSecrets": true, "skipsCards": true, "skipsCodes": true, "hidesUnsaved": true,
         ])
@@ -171,6 +173,7 @@ final class Preferences: ObservableObject {
         keepIndentation = store.bool(forKey: "keepIndentation")
         tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
         replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
+        usesExtraReader = store.bool(forKey: "usesExtraReader")
         readsCodes = store.bool(forKey: "readsCodes")
         // On from the start, and the welcome asks for its permission. Whoever had Pluck before was never asked, so for them it stays off.
         if store.object(forKey: "usesExactText") == nil { store.set(!store.bool(forKey: "hasWelcomed"), forKey: "usesExactText") }

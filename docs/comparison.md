@@ -89,6 +89,22 @@ Pluck's own model is the better reader for a screen, and macOS's for handwriting
 - macOS prepares its Vision reader for each app anew, which took one to two minutes here. Until that is done, Pluck uses Live Text, which is the same reader without the places of the lines. It was ready in half a second.
 - The limits were chosen on half of these pictures and checked on the other half, with a first version of the rules.
 
+### With the extra reader
+
+PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with OCR an Image:
+
+| | Together with macOS | With the extra reader too | It was asked for |
+|---|--:|--:|--:|
+| Handwriting, wrong letters in 100 | 11 | **3.3** | 47 of 75 |
+| Hebrew and Punjabi, wrong characters in 100 | can't | **7** | 11 of 14 |
+| Arabic and Persian, wrong characters in 100 | 7.2 | **2.0** | 5 of 14 |
+| Signs and streets, words missed in 100 | 36 | 35 | 3 of 60 |
+| English, code, symbols and European languages on screens | | the same | 0 of 155 |
+
+- As a capture it's 4.4 for handwriting.
+- It took 2 s for a typical handwritten picture and up to 9 s for a full page, on an M1 Pro that was busy with other things.
+- On street signs it makes things up, about twice as many words as Pluck does. That is why it isn't asked there, and why it can't be chosen for everything.
+
 ## What to make of it
 
 - **PaddleOCR-VL reads other scripts better than Pluck**, Arabic and Persian above all, and English by a hair. Pluck is ahead on small text, symbols and European languages. PaddleOCR-VL also takes about twelve times as long, ten times the memory, and a 1.8 GB download.

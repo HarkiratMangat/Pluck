@@ -21,4 +21,4 @@ Bug reports, fixes and ideas are welcome. If you improve Pluck, please send the 
 
 **Security problems** go through [SECURITY.md](SECURITY.md), not public issues.
 
-**Two promises to keep.** Text and pictures never leave the Mac, and nothing goes online unless someone presses Check for Updates. A change that breaks either one won't be merged.
+**Two promises to keep.** Text and pictures never leave the Mac, and nothing goes online unless someone presses Check for Updates or downloads the extra reader. A change that breaks either one won't be merged.

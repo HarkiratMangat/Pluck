@@ -2,7 +2,9 @@
 
 Pluck reads text on your Mac. It has no account, no analytics, no ads and no server.
 
-**What leaves your Mac:** nothing, unless you press **Check for Updates**. Then Pluck asks GitHub for the list of releases, and downloads one if you choose to install it. GitHub sees that request the way it sees any visit to its site, your internet address included. Pluck adds nothing about you, your Mac or your text.
+**What leaves your Mac:** nothing, unless you press **Check for Updates** or download the **extra reader for handwriting**. Then Pluck asks GitHub for the list of releases, and downloads one if you choose to install it. GitHub sees that request the way it sees any visit to its site, your internet address included. Pluck adds nothing about you, your Mac or your text.
+
+The extra reader is optional. If you press Download under Settings, Text, Pluck gets two files (1.8 GB) from its makers' page on Hugging Face, which sees that request like any visit too. Pluck checks that they are exactly the files it was tested with. Your pictures are never sent anywhere: the reader comes to your Mac and runs there, in a helper that is built without any networking.
 
 **What stays on your Mac**
 
@@ -27,8 +29,10 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 
 **Exported settings** are a plain file that includes your blocked phrases and find and replace rules, so keep it somewhere safe. History and keys are never in it.
 
+**The extra reader** lies in `~/Library/Application Support/Pluck/Extra reader`. Remove, in Settings, Text, deletes it.
+
 **To remove everything:** press Clear in Settings, History, then delete Pluck, the `Pluck` folder in `~/Library/Application Support`, and the "Pluck history" item in Keychain Access.
 
 **The reading library:** Pluck uses Microsoft's ONNX Runtime. The ready-made version reports usage to Microsoft, so Pluck builds its own from source with that code left out, and a release that contains the reporting address is refused by [release.sh](scripts/release.sh).
 
-You don't have to take this on trust. The code is here, and the only file that uses the network is [Updater.swift](Sources/Pluck/Updates/Updater.swift).
+You don't have to take this on trust. The code is here, and only two files use the network: [Updater.swift](Sources/Pluck/Updates/Updater.swift) and [ReaderDownload.swift](Sources/Pluck/Updates/ReaderDownload.swift).

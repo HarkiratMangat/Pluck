@@ -67,6 +67,7 @@ enum Rehearsal {
             case "freezesScreen": p.freezesScreen = on
             case "showsResult": p.showsResult = on
             case "usesExactText": p.usesExactText = on
+            case "usesExtraReader": p.usesExtraReader = on
             case "keepLineBreaks": p.keepLineBreaks = on
             case "clicksToCapture": p.clicksToCapture = on
             case "historyLimit": p.historyLimit = Int(words[2])!; History.shared.trim()
@@ -307,9 +308,48 @@ enum Rehearsal {
             for page in ImageFile.pages(on: board) { if let image = page() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
         case "looks": // looks file: the picture as a screen, read by drawing an area. Who was asked, and how long it took
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
-            MacReader.shared.last = nil
+            (MacReader.shared.last, ExtraReader.last) = (nil, nil)
             let start = CFAbsoluteTimeGetCurrent(), text = await CaptureController.shared.rehearse(image, CGRect(x: 0, y: 0, width: image.width, height: image.height), scale: 1)?.text(TextOptions()) ?? "failed"
-            print("capture: \(text.replacingOccurrences(of: "\n", with: " / "))  macOS \(MacReader.shared.last?.rawValue ?? "not asked"), \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - start)) s")
+            print("capture: \(text.replacingOccurrences(of: "\n", with: " / "))  macOS \(MacReader.shared.last?.rawValue ?? "not asked"), \(ExtraReader.last == nil ? "extra not asked" : "extra asked"), \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - start)) s")
+        case "all": // all folder out.json [captures]: reads folder/set/* the way OCR an Image or a capture does, for scoring
+            let folder = URL(fileURLWithPath: words[1]), files = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("files.json")))) as? [[String: Any]] ?? []).compactMap { $0["file"] as? String }
+            var results: [[String: Any]] = []
+            for name in files {
+                guard let image = ImageFile.load(folder.appendingPathComponent("set/" + name)) else { continue }
+                ExtraReader.last = nil
+                let start = CFAbsoluteTimeGetCurrent()
+                var result: Result?
+                if words.count > 3 {
+                    // With more of the same ground around it, as on a screen. Letters that the edge of a selection cuts are left out on purpose.
+                    let w = image.width + 200, h = image.height + 200
+                    guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                          let corner = image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)) else { continue }
+                    c.interpolationQuality = .none
+                    c.draw(corner, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    c.draw(image, in: CGRect(x: 100, y: 100, width: image.width, height: image.height))
+                    // Small enough in points to lie on this Mac's screen, or the rest of it would be cut off.
+                    let screen = CGDisplayBounds(CGMainDisplayID()).size, scale = max(2, CGFloat(w) / screen.width, CGFloat(h) / screen.height)
+                    result = await CaptureController.shared.rehearse(c.makeImage()!, CGRect(x: 76 / scale, y: 76 / scale, width: CGFloat(image.width + 48) / scale, height: CGFloat(image.height + 48) / scale), scale: scale)
+                } else {
+                    async let seen = MacReader.shared.look(at: image)
+                    result = try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: true)
+                    let found = await seen
+                    await result?.improve(with: image, seen: found)
+                }
+                results.append(["file": name, "text": result?.text(TextOptions()) ?? "", "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000, "extra": ExtraReader.last ?? 0])
+            }
+            try? JSONSerialization.data(withJSONObject: ["results": results]).write(to: URL(fileURLWithPath: words[2]))
+            print("read \(results.count)")
+        case "reader": // reader start|stop|state|wait|cut: the download of the extra reader. `cut` waits until some of it is here
+            let d = ReaderDownload.shared
+            switch words[1] {
+            case "start": d.start()
+            case "stop": d.remove()
+            case "wait": for _ in 0..<600 { switch d.state { case .loading, .checking: try? await Task.sleep(for: .milliseconds(100)); default: break } }
+            case "cut": for _ in 0..<200 { if case .loading(let n) = d.state, n > 0 { break }; try? await Task.sleep(for: .milliseconds(20)) }
+            default: break
+            }
+            print("reader \(d.state), here \(ReaderDownload.isHere), on \(ExtraReader.isOn), intact \(words[1] == "state" && ReaderDownload.isHere && ReaderDownload.areIntact())")
         case "picture": // picture history|cleanup|kept|welcome|card|link|unsaved|nothing|failure file [dark]: other windows as pictures, without showing them
             let view: NSView, size: NSSize
             switch words[1] {
@@ -318,6 +358,7 @@ enum Rehearsal {
                 desk.only(desk.order.first)
                 (view, size) = (HistoryStage(desk: desk), HistoryStage.usual)
             case "cleanup": view = NSHostingView(rootView: CleanUpPane().environment(\.controlActiveState, .key)); size = view.fittingSize
+            case "text": view = NSHostingView(rootView: TextPane().frame(width: 560, height: 800).environment(\.controlActiveState, .key)); size = NSSize(width: 560, height: 800)
             case "kept": view = NSHostingView(rootView: HistoryPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case _ where words[1].hasPrefix("welcome"): view = NSHostingView(rootView: WelcomeView(from: Int(words[1].dropFirst(7)).flatMap(WelcomeView.Step.init), close: {})); size = view.fittingSize
             case "tip": view = NSHostingView(rootView: KeysTipView(joins: true).padding(CardView.margin)); size = view.fittingSize
@@ -612,6 +653,7 @@ enum Rehearsal {
             let before = v.contentView.bounds.minY
             // On a busy Mac the first turn can come before the pane has its height.
             for _ in 0..<4 where v.contentView.bounds.minY == before { v.scrollWheel(with: turn); try? await Task.sleep(for: .milliseconds(500)) }
+            if CGDisplayIsAsleep(CGMainDisplayID()) != 0 { print("the display is asleep, and nothing moves then") }
             print("scrolled \(Int(v.contentView.bounds.minY - before)) of \(Int((v.documentView?.frame.height ?? 0) - v.contentView.bounds.height)), \(v.scrollerStyle == .overlay ? "thin" : "wide") bar")
         case "backdrop": // flat bands of known colours behind everything, to measure what shows through
             let screen = NSScreen.screens[0].frame, back = NSWindow(contentRect: screen, styleMask: [.borderless], backing: .buffered, defer: false)

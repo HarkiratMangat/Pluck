@@ -7,8 +7,8 @@ struct Result {
     var codes: [(text: String, bounds: CGRect)] = []
     /// The apps whose windows were in the picture. Empty unless a rule asks for them.
     var owners: Set<String> = []
-    /// The page before the apps' own text or macOS's reading was used on it, if either was.
-    var asRead: Page?
+    /// The page as it stood before each time that something better was used on it: the apps' own text, macOS, the extra reader.
+    var earlier: [Page] = []
     /// How far the page lies from the area that was asked for, in pixels.
     var shift = CGPoint.zero
 

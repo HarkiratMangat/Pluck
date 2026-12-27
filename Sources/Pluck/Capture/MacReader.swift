@@ -144,7 +144,8 @@ extension Result {
         // Lines without a place can't be kept apart from the pattern of a code.
         guard codes.isEmpty || seen.allSatisfy({ $0.bounds != nil }) else { return }
         // History judges the first reading too: macOS's words could hide a phrase that is to be kept out.
-        if asRead == nil { asRead = page }
+        let before = page
         page = page.joined(with: seen.map { Sighting($0.text, confidence: $0.confidence, bounds: $0.bounds?.offsetBy(dx: corner.x, dy: corner.y)) })
+        earlier.append(before)
     }
 }

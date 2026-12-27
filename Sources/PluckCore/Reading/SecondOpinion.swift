@@ -25,6 +25,31 @@ extension Page {
         return lines.isEmpty || unreadable != nil || Self.isArabic(whole) || share(below: Doubt.line) > 0.5
     }
 
+    /// Whether this is something for the extra reader: handwriting, Persian, or a script no model here can read.
+    /// A sign is read with doubt too, but has a word or two to a line, and there the extra reader makes things up.
+    /// `limit` is what the model reaches on ordinary text: on handwriting, more than half stays below it.
+    public func wantsExtraReader(below limit: Float) -> Bool {
+        guard !isDrawing, !lines.isEmpty else { return false }
+        if unreadable != nil { return true }
+        // macOS reads Arabic as well, and at once.
+        guard !Self.isArabic(whole), share(below: limit) > 0.5 else { return false }
+        return Double(whole.split(whereSeparator: \.isWhitespace).count) >= 2.5 * Double(lines.count)
+    }
+
+    /// The page as the extra reader read it. Nil when that can't be right.
+    public func replaced(by text: String) -> Page? {
+        var seen: [Sighting] = [], y: CGFloat = 0
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            // It writes headings the way Markdown does.
+            let words = line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"^#{1,6} "#, with: "", options: .regularExpression)
+            if !words.isEmpty { seen.append(Sighting(words, bounds: CGRect(x: 0, y: y, width: CGFloat(words.count) * 10, height: 20))) }
+            y += 30
+        }
+        let length = seen.reduce(0) { $0 + $1.text.count }
+        guard length > 0, unreadable != nil || length <= 3 * whole.count + 20 else { return nil }
+        return Page(Self.placed(seen))
+    }
+
     private var whole: String { lines.map(\.text).joined(separator: "\n") }
 
     /// How much of the text was read with less confidence than this.

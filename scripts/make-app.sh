@@ -23,6 +23,8 @@ else
   binary="$(swift build -c release --show-bin-path 2>/dev/null)/Pluck"; app=dist/Pluck.app; id=app.pluck.mac; name=Pluck; look=paper; icon=Resources/AppIcon.icns
 fi
 
+scripts/build-scribe.sh
+
 if [ ! -f $icon ] || [ scripts/icon.swift -nt $icon ]; then
   set_dir=$(mktemp -d)/AppIcon.iconset
   swift scripts/icon.swift "$set_dir" $look
@@ -31,7 +33,8 @@ if [ ! -f $icon ] || [ scripts/icon.swift -nt $icon ]; then
 fi
 
 rm -rf "$app"
-mkdir -p "$app/Contents/"{MacOS,Resources/Models}
+mkdir -p "$app/Contents/"{MacOS,Helpers,Resources/Models}
+cp Vendor/scribe/scribe "$app/Contents/Helpers/scribe"
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp $icon "$app/Contents/Resources/AppIcon.icns"
@@ -45,6 +48,9 @@ cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
+  echo; echo "llama.cpp, copyright 2023-2026 The ggml authors, MIT License. It runs the extra reader for handwriting. The reader itself,"
+  echo "PaddleOCR-VL, copyright PaddlePaddle Authors, Apache License 2.0, isn't part of Pluck. Pluck downloads it when you ask for it."
+  echo; cat Vendor/scribe/LICENSE
   echo; echo "The sound for a problem is made from \"UI click - bubble pop\" by Brukowskij."
 } > "$app/Contents/Resources/Licenses.txt"
 
@@ -101,6 +107,7 @@ if [ "$identity" != "-" ]; then
   codesign --verify --strict "$app/Contents/XPCServices/$id.keeper.xpc"
 fi
 
+codesign --force --options runtime --sign "$identity" --identifier "$id.scribe" "$app/Contents/Helpers/scribe" 2>/dev/null
 codesign --force --options runtime --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

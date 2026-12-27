@@ -237,9 +237,9 @@ final class CaptureController: NSObject, OverlayDelegate {
                 isExact = !answer.words.isEmpty
             }
             // Handwriting, a photo, Arabic. Ordinary text never gets here, so it never waits.
-            if !isExact, !result.page.isEmpty, result.page.isDoubtful, let part = image.cropping(to: area) {
-                result.join(await MacReader.shared.look(at: part), from: result.shift)
-                Trace.mark("macOS asked")
+            if !isExact, !result.page.isEmpty, result.page.isDoubtful || ExtraReader.isOn && result.page.wantsExtraReader(below: ExtraReader.limit), let part = image.cropping(to: area) {
+                await result.improve(with: part, seen: await MacReader.shared.look(at: part), from: result.shift)
+                Trace.mark("others asked")
             }
             return result
         }
@@ -320,15 +320,22 @@ final class CaptureController: NSObject, OverlayDelegate {
                     // A picture can show anything, so macOS is asked at the same time and not only in doubt.
                     async let seen = MacReader.shared.look(at: image)
                     var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
-                    result.join(await seen)
+                    let found = await seen
+                    await result.improve(with: image, seen: found)
                     results.append(result)
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
-                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page)), asRead: Page(joining: results.map { $0.asRead ?? $0.page })), intent: Intent(source: .image), near: nil, owners: nil)
+                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: Intent(source: .image), near: nil, owners: nil)
             }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
+    }
+
+    /// Several pages as one, and one after the other as they stood before.
+    private static func joined(_ pages: [Result]) -> Result {
+        let steps = pages.map(\.earlier.count).max() ?? 0
+        return Result(page: Page(joining: pages.map(\.page)), earlier: (0..<steps).map { k in Page(joining: pages.map { $0.earlier.indices.contains(k) ? $0.earlier[k] : $0.page }) })
     }
 
     func readClipboardImage() {
@@ -373,7 +380,7 @@ enum Delivery {
         let text = result.text(options)
         Trace.mark("laid out")
         if let script = result.page.unreadable, result.codes.isEmpty {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", "Settings lists the languages Pluck reads"), near: area)
+            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !ReaderDownload.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
             return false
         }
         guard !text.isEmpty else {
@@ -392,10 +399,9 @@ enum Delivery {
         // Judged as it stood on the screen too: a replacement or a table's bars could hide what makes it private.
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
-        // And as Pluck read it, before an app or macOS had its say.
-        var plain = result
-        plain.page = result.asRead ?? result.page
-        let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched), result.asRead == nil ? text : plain.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
+        // And as it stood each time before an app, macOS or the extra reader had its say.
+        let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
+        let isPrivate = intent.isUnsaved || ([text, options == untouched ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")

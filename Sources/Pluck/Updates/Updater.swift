@@ -2,7 +2,7 @@ import AppKit
 import CryptoKit
 import SwiftUI
 
-/// The only code in Pluck that goes online, and it runs only when someone presses Check for Updates.
+/// With ReaderDownload, the only code in Pluck that goes online. It runs only when someone presses Check for Updates.
 /// It asks GitHub for the newest release, and sends nothing about the person, the Mac or how Pluck is used.
 @MainActor
 final class Updater: ObservableObject {

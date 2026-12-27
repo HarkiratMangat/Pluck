@@ -55,8 +55,14 @@ func check(_ engine: Engine) throws {
     expect("another script stays as Pluck read it", greek == "Καλημέρα σε όλους", greek)
     let arabic = Page([line("تم نقل الاجتماع إلى الساعة", 0.95, 10)]).joined(with: [seen("تم نقل الاجتماع إلى الساعة 3", 10)]).text()
     expect("Arabic is macOS's", arabic.contains("3"), arabic)
-    let sure = try specimens().map { try engine.read($0.render()) }.filter(\.isDoubtful).count
-    expect("ordinary text never asks macOS", sure == 0, "\(sure) specimens do")
+    let doubt: Float = CommandLine.arguments[1].hasSuffix("fast") ? 0.88 : 0.95
+    let read = try specimens().map { try engine.read($0.render()) }, sure = read.filter { $0.isDoubtful || $0.wantsExtraReader(below: doubt) }.count
+    expect("ordinary text never asks macOS or the extra reader", sure == 0, "\(sure) specimens do")
+    let letter = Page([line("hid did our forbears home from", 0.8, 10), line("the chase we giv him the", 0.85, 40)]), sign = Page([line("GEOX", 0.6, 10), line("NGEE ANN", 0.6, 40)])
+    expect("handwriting goes to the extra reader, a sign doesn't", letter.wantsExtraReader(below: 0.95) && !sign.wantsExtraReader(below: 0.95) && !Page([]).wantsExtraReader(below: 0.95) && !Page([line("تم نقل الاجتماع إلى الساعة", 0.9, 10)]).wantsExtraReader(below: 0.95))
+    let better = letter.replaced(by: "# A letter\n\nhide, did our forebears\nhome from the chase")?.text() ?? "nothing"
+    expect("its lines and paragraphs stay, its Markdown goes", better == "A letter\n\nhide, did our forebears\nhome from the chase", better)
+    expect("nothing, or far too much, isn't believed", letter.replaced(by: " \n") == nil && letter.replaced(by: String(repeating: "and so on ", count: 40)) == nil)
     let notTable = try text(specimens()[0].render()) { $0.tables = .markdown }
     expect("prose is no table", !notTable.contains("|"), notTable)
     let codeTable = try text(specimens()[8].render()) { $0.tables = .csv }

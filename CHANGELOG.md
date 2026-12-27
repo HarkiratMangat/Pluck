@@ -15,6 +15,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Settings and History always take their colours from your wallpaper, whatever other window lies behind them. They follow along when you choose another one, and with wallpapers that change with light and dark or through the day. Going to another tab in Settings is smooth: the highlight glides there.
 - **A tip for two keys worth knowing** comes up in your first three captures: hold ⇧ to add to what you copied before, ⌥ to copy without line breaks. Settings now says it in the same plain words.
 - **Handwriting, photos, scans and Arabic read better.** Where Pluck's own model is unsure, it now asks the text reader that's built into macOS and takes the better of the two. In our test, wrong letters in handwriting fell from 18 to 11 in 100. Ordinary captures don't ask and are as fast as before. Everything stays on your Mac.
+- **Better handwriting**, a download under Settings, Text (1.8 GB, off until you ask for it): an extra reader for what Pluck isn't sure of. In our test it cut the wrong letters in handwriting from 11 to 3 or 4 in 100. It also reads Hebrew and Punjabi, and Persian far better. It takes a few seconds, and only there.
 - Handwriting is no longer taken for Gujarati and turned away.
 - Reading a photo no longer brings up emoji that aren't there. A "1" on a receipt could come out as a white cane.
 - In the menu, Copy Recent is now called History and stands below OCR an Image. Capture Without Saving is a row of its own. It used to show only while you held ⌥.

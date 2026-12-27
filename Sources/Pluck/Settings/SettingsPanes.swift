@@ -493,10 +493,52 @@ struct TextPane: View {
                         ? "About 0.1 seconds a capture. Best in every language."
                         : "About 0.05 seconds a capture.\nNearly as accurate in English, less so in others.\nCan’t read Japanese or Vietnamese.")
                 }
+                HandwritingRow()
                 Toggle("Read QR codes", isOn: $preferences.readsCodes)
                 ExactTextRow()
             }
         }
+    }
+}
+
+/// The extra reader: to be had, on its way, or here.
+private struct HandwritingRow: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @ObservedObject private var download = ReaderDownload.shared
+    @State private var isRemoving = false
+
+    var body: some View {
+        switch download.state {
+        case .absent:
+            LabeledContent { Button("Download \(ReaderDownload.said(ReaderDownload.size))") { download.start() } } label: {
+                Labelled("Better handwriting", "For what Pluck isn’t sure of. Also reads Hebrew.")
+            }
+        case .loading(let n):
+            LabeledContent {
+                Text(ReaderDownload.said(n)).monospacedDigit().font(.system(size: 11))
+                bar(Double(n) / Double(ReaderDownload.size))
+                Button("Stop") { download.remove() }
+            } label: { Labelled("Better handwriting", "Downloading. You can close this window.") }
+        case .checking:
+            LabeledContent { bar(1) } label: { Labelled("Better handwriting", "Checking what was downloaded.") }
+        case .stopped(let n, let why):
+            LabeledContent {
+                if n > 0 { Button("Remove") { download.remove() } }
+                Button(n > 0 ? "Continue" : "Try Again") { download.start() }
+            } label: { Labelled("Better handwriting", n > 0 ? "Stopped at \(ReaderDownload.said(n)). \(why)" : "The download didn’t start. \(why)") }
+        case .ready:
+            Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Only used where Pluck isn’t sure. Takes a few seconds there.") }
+            LabeledContent { Button("Remove…") { isRemoving = true } } label: { Labelled("Extra reader", "\(ReaderDownload.said(ReaderDownload.size)) on this Mac.") }
+                .confirmationDialog("Remove the extra reader?", isPresented: $isRemoving) {
+                    Button("Remove", role: .destructive) { download.remove() }
+                } message: { Text("You can download it again at any time.") }
+        }
+    }
+
+    private func bar(_ part: Double) -> some View {
+        Capsule().fill(.primary.opacity(0.12)).frame(width: 120, height: 5)
+            .overlay(alignment: .leading) { Capsule().fill(Color(nsColor: Ink.cyan)).frame(width: max(5, 120 * min(1, part))) }
+            .accessibilityElement().accessibilityLabel("Downloading the extra reader").accessibilityValue("\(Int(part * 100)) percent")
     }
 }
 
@@ -601,7 +643,7 @@ struct AboutPane: View {
                 UpdateRow().padding(.top, 12)
                 // Quiet while all is well. When something is missing it takes the room to say what.
                 Group { if permissions.allSatisfy({ $0.end == nil }) { PermissionPills(permissions: permissions) } else { PermissionTile(permissions: permissions) } }.padding(.top, 2).zIndex(1)
-                Text("Everything is read on this Mac and stays here.\nPluck goes online only when you check for updates.")
+                Text("Everything is read on this Mac and stays here.\nPluck goes online only for updates and the extra reader, when you ask.")
                     .multilineTextAlignment(.center).padding(.top, 22)
                 HStack(spacing: 12) {
                     Button("Show Welcome") { Windows.shared.showWelcome() }

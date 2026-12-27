@@ -125,7 +125,7 @@ enum SharedWords {
 extension Result {
     /// `corner` is the top left of the area that was read, in points on the screen.
     mutating func settle(by answer: SharedWords.Answer, at corner: CGPoint, scale: CGFloat) {
-        asRead = page
+        earlier.append(page)
         page = page.settled(by: answer.words.map { text, f in
             SharedText(text, CGRect(x: (f.minX - corner.x) * scale + shift.x, y: (f.minY - corner.y) * scale + shift.y, width: f.width * scale, height: f.height * scale))
         })

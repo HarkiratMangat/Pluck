@@ -26,7 +26,7 @@ Press a shortcut, drag across the text, let go. It's on your clipboard about a t
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app. For handwriting, photos and Arabic it also asks the reader built into macOS.
 
-Pluck goes online in exactly one case: when you press **Check for Updates**. It then asks GitHub for the latest version number, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updater.swift](Sources/Pluck/Updates/Updater.swift).
+Pluck goes online in exactly two cases: when you press **Check for Updates**, and when you download the extra reader for handwriting. It then asks GitHub for the latest version number, or gets two files from Hugging Face, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates).
 
 ## Install
 
@@ -93,7 +93,9 @@ Symbols come through as well: ⌘ ⌥ ⇧ ⌃ and the other keys, ✓ ✗ ★ �
 
 Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. Pictures made of Braille dots are copied dot for dot.
 
-**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese. Handwriting isn't a target.
+**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
+
+**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Hebrew and Punjabi, and Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
 
 ## How it compares
 
@@ -118,7 +120,7 @@ cd Pluck
 scripts/make-app.sh
 ```
 
-The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. The app lands in `dist/Pluck.app`.
+The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. It also compiles the helper that runs the extra reader, from the source of llama.cpp, in about a minute. The app lands in `dist/Pluck.app`.
 
 Without a certificate, macOS treats every build as a new app and asks for screen recording again. `SIGN_IDENTITY="name" scripts/make-app.sh` signs with one from your keychain and avoids that.
 
@@ -128,6 +130,7 @@ Without a certificate, macOS treats every build as a new app and asks for screen
 | [`Sources/PluckCore`](Sources/PluckCore) | `Reading` finds and reads text, `Layout` puts it in order and cleans it up |
 | [`Sources/PluckBench`](Sources/PluckBench) | accuracy and speed checks |
 | [`Sources/Keeper`](Sources/Keeper) | the small helper that holds the history key |
+| [`Sources/Scribe`](Sources/Scribe) | the helper that runs the extra reader for handwriting |
 | [`Sources/COnnx`](Sources/COnnx) | the bridge to ONNX Runtime |
 | [`Models`](Models) | the reading models |
 | [`scripts`](scripts) | building, releasing, and [teaching the model](scripts/teach) |
