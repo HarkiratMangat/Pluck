@@ -20,7 +20,11 @@ struct Glass: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             if isSolid || reduceTransparency { shape.fill(Color(nsColor: .windowBackgroundColor)) } else {
+                #if DEBUG
+                if isWindow, !WallpaperGround.Pane.isSeeThrough { WallpaperGround() } else { Frost(radius: radius) }
+                #else
                 if isWindow { WallpaperGround() } else { Frost(radius: radius) }
+                #endif
                 #if DEBUG
                 if !(isWindow && WallpaperGround.Pane.isFlat) { shape.fill(scheme == .dark ? Self.dark : Self.light) }
                 #else

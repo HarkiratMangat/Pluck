@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Open: whether the first three captures show which keys can be held.
+Nothing in the design is open.
 
 ## The idea
 
@@ -212,7 +212,7 @@ Things that are cut from paper have nearly square corners. Things that macOS wou
 
 Settings, History and the notification lie on the same sheet, `Glass`: what is behind it is blurred, so that colours come through and shapes do not, and a tint goes on top.
 
-**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
+**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so Pluck asks with every picture the display shows, and lets the ground follow 0.05 s behind. It stops asking 0.4 s after the window has come to rest. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
 
 | Wallpaper | What the windows take |
 |---|---|
@@ -286,9 +286,21 @@ One big row for the everyday action. Below it the other captures, then History, 
 - A row that can't work right now stays, and says what is missing.
 
 ### Selection
-The screen dims by 28%, and the area stays clear under a tint of `pencil` at 18%. A small label by the pointer says what a held key will do. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+The screen dims by 28%, and the area stays clear under a tint of `pencil` at 18%. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
 **The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the tint comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
+
+**The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
+
+| Key | It says |
+|---|---|
+| ⇧ | Add to what you copied before |
+| ⌥ | Copy without line breaks. With Keep Line Breaks off: Keep the line breaks |
+
+- These words are the same everywhere: in the tip, on the label by the pointer, and under Shortcuts. They say what happens to the text. "Clipboard" and "join" were not understood.
+- It comes 0.4 s after the screen dims, over 0.18 s. Whoever drags sooner never sees it, and that doesn't count as one of the three.
+- It leaves in 0.1 s as the drag begins. The mouse goes through it, and it fades while the pointer is within 28 of it, so that text below can be selected.
+- Not when a capture was started by its own shortcut for adding or for joining, and not when notifications are turned off.
 
 What is read is what was meant, not what the frame happens to cut (`Sources/PluckCore/Reading/Edges.swift`):
 
@@ -387,7 +399,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Click the icon to capture text | Off: "A click opens the menu." On: "Right-click it for the menu." |
 | Freeze the screen while selecting | none |
 | Show a pop-up notification | On: "Appears at the top of the screen." Off: "Appears only when something goes wrong." |
-| Adding to the clipboard *(heading)* | Hold ⇧ while selecting, and the new text joins what you copied before. |
+| Adding to the clipboard *(heading)* | Hold ⇧ while selecting, and the new text is added to what you copied before. |
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds a capture. Best in every language." Fastest: "About 0.05 seconds a capture. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
@@ -571,6 +583,8 @@ So that nobody has to try them again without a reason.
 | A sidebar that narrows with the window | A button does what was asked, and only then |
 | Colours from a picture of the desktop, taken as a window opens | macOS shows its sign for a recorded screen. It also took 90 to 490 ms |
 | A tint under the pointer in the sidebar | Crop marks alone say it, and the tint is left for the chosen tab |
+| A list of the keys beside the pointer | "Feels like a pop-up selection menu" |
+| One key at a time in the tip | Both belong together |
 | A pointer that turns white only at the end | The frame is gone by then, so it would only flash |
 
 ## Before it ships
@@ -596,7 +610,7 @@ So that nobody has to try them again without a reason.
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
 | History: the window and its motion | `Sources/Pluck/History/HistoryStage.swift` |
 | History: list, header, text | `Sources/Pluck/History/HistorySidebar.swift`, `HistoryHeader.swift`, `Writing.swift`, `Looks.swift` |
-| Selection | `Sources/Pluck/Capture/Overlay.swift` |
+| Selection | `Sources/Pluck/Capture/Overlay.swift`, the tip in `KeysTip.swift` |
 | Notification | `Sources/Pluck/Capture/ResultCard.swift` |
 | Sounds | `Sources/Pluck/Capture/Chime.swift` |
 | App icon | `scripts/icon.swift` |

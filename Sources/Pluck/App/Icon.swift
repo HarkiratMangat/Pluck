@@ -4,7 +4,7 @@ import SwiftUI
 /// The two are one drawing. Condensed leaves out what nobody would see at its size, and nothing else.
 enum Icon: String, CaseIterable {
     case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts
-    case link, email, nothing, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select
+    case link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select
     // The tools of History.
     case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share
 
@@ -114,6 +114,7 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .link: apple("link", 14.5, 14.5, s, .heavy)
     case .email: apple("at", 14.5, 14.5, s, s.isCondensed ? .heavy : .bold)
     case .nothing: apple("magnifyingglass", 14, 14, s, s.isCondensed ? .bold : .medium)
+    case .tip: apple("lightbulb", 11.5, 16, s, s.isCondensed ? .heavy : .semibold)
     case .gear: apple("gearshape", 15.5, 15.5, s, s.isCondensed ? .heavy : .bold)
     case .info: apple("info.circle", 14.5, 14.5, s, s.isCondensed ? .heavy : .semibold)
     case .writingTools: apple("apple.writing.tools", 16, 16, s, s.isCondensed ? .heavy : .semibold)

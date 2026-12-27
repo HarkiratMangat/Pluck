@@ -120,6 +120,7 @@ final class OverlayView: NSView {
         pointer = convert(event.locationInWindow, from: nil)
         if NSCursor.current != Ink.crosshair { Ink.crosshair.set() }
         ink.placeHint(at: pointer)
+        KeysTip.shared.pointer(at: NSEvent.mouseLocation)
     }
 
     override func mouseExited(with event: NSEvent) { if anchor == nil { ink.showHint(nil, at: pointer) } }
@@ -129,6 +130,7 @@ final class OverlayView: NSView {
         arm(event)
         pointer = clamped(convert(event.locationInWindow, from: nil))
         anchor = pointer
+        KeysTip.shared.hide()
         ink.showHint(nil, at: pointer)
         // From here the marks lie where the pointer was, and part as it moves.
         ink.show(CGRect(origin: pointer, size: .zero))

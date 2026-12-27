@@ -165,6 +165,10 @@ final class ResultCard {
     private func place(_ size: CGSize, near area: CGRect?) -> CGRect {
         let point = area.map { CGPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }) ?? NSScreen.main else { return CGRect(origin: .zero, size: size) }
+        return Self.place(size, on: screen)
+    }
+
+    static func place(_ size: CGSize, on screen: NSScreen) -> CGRect {
         let top = min(screen.visibleFrame.maxY, screen.frame.maxY - screen.safeAreaInsets.top)
         return CGRect(x: (screen.frame.midX - size.width / 2).rounded(), y: (top - 8 + CardView.margin - size.height).rounded(), width: size.width, height: size.height)
     }
@@ -292,7 +296,7 @@ struct CardView: View {
 }
 
 /// Frosted, so that the colours behind it come through and their shapes do not. The ink of the icon soaks into it.
-private struct TracingPaper: ViewModifier {
+struct TracingPaper: ViewModifier {
     var ink: Color
     var isSolid: Bool
     @Environment(\.colorSchemeContrast) private var contrast

@@ -353,8 +353,8 @@ struct ShortcutsPane: View {
                 }
             }
             Card("While selecting") {
-                key("Hold ⇧", "Add to what is already on the clipboard")
-                key("Hold ⌥", preferences.keepLineBreaks ? "Join the lines into one paragraph" : "Keep the line breaks")
+                key("Hold ⇧", HeldKeys.shift)
+                key("Hold ⌥", HeldKeys.option(joins: preferences.keepLineBreaks))
                 key("Hold Space", "Move the selection")
                 key("Esc", "Cancel")
             }
@@ -469,7 +469,7 @@ struct TextPane: View {
                 }
             }
             SamplePreview(sample: $sample, options: preferences.textOptions)
-            Card("Adding to the clipboard", "Hold ⇧ while selecting, and the new text joins what you copied before.") {
+            Card("Adding to the clipboard", "Hold ⇧ while selecting, and the new text is added to what you copied before.") {
                 LabeledContent("Put between them") {
                     Picker("Put between them", selection: $preferences.joiner) {
                         Text("New line").tag(Joiner.newLine)

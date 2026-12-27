@@ -92,6 +92,8 @@ final class CaptureController: NSObject, OverlayDelegate {
         under?.makeKey()
         under?.makeFirstResponder(under?.surface)
         Ink.crosshair.set()
+        // Captures that were started to add or to join have their key already.
+        if !intent.addsToClipboard, !intent.joinsLines, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
         // Windows below may still be handing the pointer back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.panels.isEmpty == false { Ink.crosshair.set() } }
         if frozen.isEmpty {
@@ -118,6 +120,7 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        KeysTip.shared.hide()
         for panel in panels {
             // Until its shade has lifted it must not end up in a picture.
             let ink = panel.inkPanel
@@ -149,9 +152,9 @@ final class CaptureController: NSObject, OverlayDelegate {
         let result = resolved(modifiers)
         guard result != intent else { return nil }
         var parts: [String] = []
-        if result.joinsLines != intent.joinsLines { parts.append(result.joinsLines == Preferences.shared.keepLineBreaks ? "One paragraph" : "Keep line breaks") }
-        if result.addsToClipboard { parts.append("Add to clipboard") }
-        return parts.joined(separator: ", ")
+        if result.addsToClipboard { parts.append(HeldKeys.shift) }
+        if result.joinsLines != intent.joinsLines { parts.append(HeldKeys.option(joins: result.joinsLines == Preferences.shared.keepLineBreaks)) }
+        return parts.joined(separator: " · ")
     }
 
     private func resolved(_ modifiers: NSEvent.ModifierFlags) -> Intent {
@@ -189,7 +192,7 @@ final class CaptureController: NSObject, OverlayDelegate {
     // MARK: Reading
 
     /// What an earlier capture may still have on screen.
-    private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID].compactMap { $0 }) }
+    private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID, KeysTip.shared.windowID].compactMap { $0 }) }
 
     /// The picture shows this much more than the selection on every side, in points. A letter that the edge runs through
     /// can then be seen whole. What lies out there is never read otherwise.

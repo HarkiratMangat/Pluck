@@ -277,6 +277,7 @@ enum Rehearsal {
             case "cleanup": view = NSHostingView(rootView: CleanUpPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case "kept": view = NSHostingView(rootView: HistoryPane().environment(\.controlActiveState, .key)); size = view.fittingSize
             case "welcome": view = NSHostingView(rootView: WelcomeView(close: {})); size = view.fittingSize
+            case "tip": view = NSHostingView(rootView: KeysTipView(joins: true).padding(CardView.margin)); size = view.fittingSize
             default:
                 let state = ResultCard.State()
                 state.isShown = true
@@ -416,7 +417,21 @@ enum Rehearsal {
                 if let i = image, words.count > 1 { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
                 print("wallpaper \(image.map { "\($0.width)x\($0.height)" } ?? "none") in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms")
             }
-        case "flat": WallpaperGround.Pane.isFlat = words[1] == "true"
+        case "tip": // tip: four captures in a row, each waiting long enough for the tip, and one that is quicker
+            for wait in [0, 60, 60, 60, 60] {
+                KeysTip.shared.offer(on: NSScreen.main!, after: 0.03)
+                try? await Task.sleep(for: .milliseconds(wait))
+                KeysTip.shared.hide()
+            }
+            print("tips done")
+        case "held": // what the label by the pointer says with each key, and with both
+            for flags in [NSEvent.ModifierFlags.shift, .option, [.shift, .option]] { print("held:", CaptureController.shared.overlayHint(for: flags) ?? "nothing") }
+        case "ground": // ground: how the ground moved in the last drag
+            let t = WallpaperGround.Pane.trace, steps = zip(t, t.dropFirst()).map { abs($1.lies - $0.lies) }, far = t.map { abs($0.lies - $0.goal) }
+            print("ground \(t.count) pictures, \(WallpaperGround.Pane.told) times told, largest step \(Int(steps.max() ?? 0)), furthest behind \(Int(far.max() ?? 0)), window \(Int(zip(t, t.dropFirst()).map { abs($1.goal - $0.goal) }.max() ?? 0)) a step, \(Int((t.last?.time ?? 0) - (t.first?.time ?? 0))) s")
+            for x in t.dropFirst(max(0, t.count / 2 - 12)).prefix(24) { print("  \(String(format: "%.3f", x.time - t[0].time)) window \(Int(-x.goal)) ground \(String(format: "%.1f", x.lies))") }
+            WallpaperGround.Pane.trace = []; WallpaperGround.Pane.told = 0
+        case "flat": (WallpaperGround.Pane.isFlat, WallpaperGround.Pane.isSeeThrough) = (words[1] == "true", words[1] == "glass")
         case "pace": SettingsPlace.pace = Double(words[1])!
         case "explain": PermissionPills.shows = words.count > 1 ? words[1...].joined(separator: " ") : nil
         case "access": PermissionTile.pretend = words[1] == "true"

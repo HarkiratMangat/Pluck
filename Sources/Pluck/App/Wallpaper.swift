@@ -175,6 +175,8 @@ enum Daylight {
 }
 
 /// Stands still behind the window, like the desktop itself: moving the window shows another part of it.
+/// While a window is dragged macOS moves it alone and tells its app only ten times a second, which is seen as stutter. So for as
+/// long as it moves, its place is asked for with every picture the display shows, and the ground follows softly.
 struct WallpaperGround: NSViewRepresentable {
     func makeNSView(context: Context) -> Pane { Pane() }
     func updateNSView(_ v: Pane, context: Context) {}
@@ -186,6 +188,11 @@ struct WallpaperGround: NSViewRepresentable {
         private let plain = NSVisualEffectView()
         private var watching: [NSObjectProtocol] = [], choices: DispatchSourceFileSystemObject?
         private var shown: CGImage?
+        /// Where the picture lies in this view, and where it should. They differ only while the window moves.
+        private var lies: CGPoint?, goal = CGPoint.zero
+        private var beat: CADisplayLink?, quiet = 0.0
+        /// How far behind it may be, in seconds.
+        private static let softness = 0.05
 
         init() {
             super.init(frame: .zero)
@@ -211,11 +218,14 @@ struct WallpaperGround: NSViewRepresentable {
             watching = []
             choices?.cancel()
             choices = nil
+            beat?.invalidate()
+            beat = nil
             guard let window else { return }
             func watch(_ name: Notification.Name, _ from: Any?, in center: NotificationCenter = .default, _ act: @escaping @MainActor (Pane) -> Void) {
                 watching.append(center.addObserver(forName: name, object: from, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if let self { act(self) } } })
             }
-            watch(NSWindow.didMoveNotification, window) { $0.place() }
+            watch(NSWindow.willMoveNotification, window) { $0.follow() }
+            watch(NSWindow.didMoveNotification, window) { $0.follow() }
             // It is written down before it is in place.
             choices = Wallpaper.watch { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.look() } }
             watch(NSWindow.didBecomeKeyNotification, window) { $0.look() }
@@ -228,7 +238,9 @@ struct WallpaperGround: NSViewRepresentable {
 
         #if DEBUG
         /// To compare with what macOS does by itself.
-        static var isFlat = false
+        static var isFlat = false, isSeeThrough = false
+        /// Every picture of a drag: when, where the ground should lie, and where it does.
+        static var trace: [(time: Double, goal: Double, lies: Double)] = [], told = 0
         #endif
         private func look() {
             #if DEBUG
@@ -252,10 +264,49 @@ struct WallpaperGround: NSViewRepresentable {
             }
         }
 
+        private func follow() {
+            quiet = 0
+            #if DEBUG
+            Self.told += 1
+            #endif
+            guard beat == nil, shown != nil, window?.isVisible == true, window?.inLiveResize == false else { return place() }
+            beat = displayLink(target: self, selector: #selector(moves))
+            beat?.add(to: .main, forMode: .common)
+        }
+
+        @objc private func moves(_ link: CADisplayLink) {
+            // The window server knows where the window is, and the app not yet.
+            guard let window, let screen = window.screen ?? NSScreen.main, let top = NSScreen.screens.first?.frame.maxY,
+                  let about = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber)) as? [[CFString: Any]])?.first,
+                  let place = about[kCGWindowBounds].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }) else { return stay() }
+            let inside = convert(bounds, to: nil).origin, next = CGPoint(x: screen.frame.minX - place.minX - inside.x, y: screen.frame.minY - (top - place.maxY) - inside.y)
+            let step = link.targetTimestamp - link.timestamp
+            quiet = next == goal ? quiet + step : 0
+            goal = next
+            let from = lies ?? goal, part = 1 - exp(-step / Self.softness), now = CGPoint(x: from.x + (goal.x - from.x) * part, y: from.y + (goal.y - from.y) * part)
+            lies = now
+            picture.frame = CGRect(origin: now, size: screen.frame.size)
+            #if DEBUG
+            Self.trace.append((link.timestamp, goal.x, now.x))
+            #endif
+            // Someone may hold it still for a moment and go on.
+            if quiet > 0.4, NSEvent.pressedMouseButtons == 0 { stay() }
+        }
+
+        private func stay() {
+            beat?.invalidate()
+            beat = nil
+            place()
+        }
+
         private func place() {
             guard let window, let screen = window.screen ?? NSScreen.main else { return }
-            let me = window.convertToScreen(convert(bounds, to: nil))
-            picture.frame = CGRect(x: screen.frame.minX - me.minX, y: screen.frame.minY - me.minY, width: screen.frame.width, height: screen.frame.height)
+            if beat == nil {
+                let me = window.convertToScreen(convert(bounds, to: nil))
+                goal = CGPoint(x: screen.frame.minX - me.minX, y: screen.frame.minY - me.minY)
+                lies = goal
+                picture.frame = CGRect(origin: goal, size: screen.frame.size)
+            }
             veil.frame = bounds
             // As light, or as dark, as macOS makes what lies under its own glass.
             let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua

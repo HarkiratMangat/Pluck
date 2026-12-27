@@ -8,8 +8,8 @@ enum Action: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .capture: "Capture text"
-        case .captureJoined: "Capture as one paragraph"
-        case .captureAdding: "Capture and add to clipboard"
+        case .captureJoined: "Capture without line breaks"
+        case .captureAdding: "Capture and add to what you copied"
         case .captureAgain: "Capture last area"
         case .captureUnsaved: "Capture without saving"
         case .history: "Open history"

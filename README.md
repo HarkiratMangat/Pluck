@@ -46,8 +46,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | To | Do this |
 |---|---|
 | Capture text | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>, then drag |
-| Add to what's on the clipboard | hold <kbd>⇧</kbd> as you let go |
-| Join the lines into one paragraph | hold <kbd>⌥</kbd> as you let go |
+| Add to what you copied before | hold <kbd>⇧</kbd> as you let go |
+| Copy without line breaks | hold <kbd>⌥</kbd> as you let go |
 | Move the selection | hold <kbd>Space</kbd> while dragging |
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
