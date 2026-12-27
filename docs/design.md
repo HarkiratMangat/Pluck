@@ -8,13 +8,13 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 ## Where it stands
 
-This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, and magenta), and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
+This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, magenta, and above OCR an Image), the header of History, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
 
 Still open:
 
 - **The icons are being refined again.** Their sizes, lines and meanings below hold until then.
-- What the menu bar icon shows after something is copied from History. Suggested: the small History clock in violet. The app shows a tick today.
-- Whether History stands after OCR an Image in the menu instead of before it, so that the captures stay together. Suggested: after.
+- **How many Writing Tools icons** History's header has. Suggested: four, being all tools, Proofread, Rewrite and Summarize. The other choice is one that opens all tools.
+- **Lighter inks for light mode.** Suggested: magenta `#E55088`, violet `#8972F6`, green `#329950`, red `#E75643`, cyan `#1C8FC9`, yellow `#BB7903`, all 3.6 to 1 on white. The ones below are 3.4 to 5.7 to 1, so some look much heavier than others.
 
 ## The idea
 
@@ -230,21 +230,22 @@ It covers part of the two marks at the top right and touches no other. The blue 
 | Held | a success 1.6 s; a problem, or nothing found, 3 s | |
 | Back | the same the other way round | 0.3 s |
 
+- Something copied from History shows the History clock in violet, for as long as a success. There is no notification then.
 - With Reduce Motion the symbol is simply there, and then it isn't.
 - Drawn on a canvas of 22, the most that macOS gives. The picture is a template at rest, and must not be one while it has a colour.
 
 **A click opens the menu.** Under General, "Click the icon to capture text" turns that round: a click captures, and a right-click or a Control-click opens the menu. It is off by default, because the menu would be hard to find otherwise. VoiceOver always gets a way to the menu.
 
 ### Menu
-One big row for the everyday action. Below it the other captures and History, then the app itself, then the version and the way out.
+One big row for the everyday action. Below it the other captures, then History, which is not one, then the app itself, then the version and the way out.
 
 | Row | Icon ink | |
 |---|---|---|
 | Capture Text | cyan | the big row |
 | Capture Without Saving | magenta | takes the place of Capture Text while Option is held |
 | Capture Last Area | cyan | |
-| History | violet | the last eight captures, a click copies one; then Show History |
 | OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
+| History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | |
 
 - A row wears the ink that its subject has everywhere else. All icons are regular size. Capture Text has the small one between small crop marks, exactly as in the menu bar.
@@ -359,6 +360,20 @@ Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu 
 ### History
 A macOS split window with a list, a search field and the text. The toolbar never changes shape: what can't be used is dimmed, not removed.
 
+**The header** has the title at the left and three groups at the right, each on a ground of its own: **Writing Tools, Copy, Delete**.
+
+| | |
+|---|---|
+| Group | corners 9, white at 8% (black at 5% in light mode), 2 of room inside, 10 between groups |
+| Button | 32 by 26, corners 7, an icon of the regular size |
+| Icon | the text colour at full strength. Never macOS's own shade for toolbars, which is 25% here and looks switched off (2.1 to 1) |
+| Pointer on it, pressed | white at 12%, 20% (black at 8%, 14%) |
+| Just copied | the icon is a tick for 1.6 s |
+| Nothing selected | 35%. The only time they are dimmed |
+
+- **Writing Tools are Apple's own**, never something like them. They work on the text in the window, and Undo brings the old text back. The group is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
+- Open Link, for a capture that is a link, stands beside Copy in its group.
+
 ### Welcome
 A paper sheet, white in both looks, ruled in `pencil`, with a line of type between crop marks to try Pluck on. Below it one title, one or two sentences, and one button.
 
@@ -438,6 +453,8 @@ So that nobody has to try them again without a reason.
 | A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
 | Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
+| History between Capture Last Area and OCR an Image | It is not a capture, and split them |
+| A tick after copying from History | The tick means an update is done. The clock says where the text came from |
 | Copy Recent, as the name of the menu's History | Two names and two colours for one thing |
 | Icons filled, in two tones, or on tiles | Line icons go with crop marks |
 | Crop marks round Capture Last Area and Capture Without Saving | Capture Text no longer stands out, and the clock is hard to read that small |
