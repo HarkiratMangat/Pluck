@@ -8,7 +8,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 ## Where it stands
 
-This page describes the **new look**, which is decided and drawn but not yet built. Until it is, these parts of the app are older than the page: crop marks, icons, the menu bar icon, the pointer, the sidebar, previews, the language list, the light inks, the tile on About, clicking the menu bar icon, the settled words, the menu's row History (still called Copy Recent, magenta, and above OCR an Image), the header of History, and the sounds. The two pictures above show the look before it. Take a part off this list in the commit that builds it.
+All of it is built. Not looked at yet on a second display, on macOS 15 and with VoiceOver.
 
 Nothing in the design is open.
 
@@ -101,7 +101,7 @@ Every icon has both, whether condensed is used yet or not. **An icon's lines are
 A new icon:
 
 1. Draw it in outline as Regular. Then make Condensed from it: the same parts and proportions, without what is lost at 9 points.
-2. One of Apple's: take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
+2. One of Apple's: draw it at 100 points and make it smaller. macOS stretches a small symbol to whole points, by up to an eighth of its size. Take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
 3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
 4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
 5. Look at both side by side, at the same height, and then at their real size.
@@ -153,7 +153,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `pencil` | `#8CD9F5` | the same | the frame round the area being captured, and the ruling of the welcome picture. Never on a control |
+| `pencil` | `#8CD9F5` | the same | the tint of the area being captured, and the ruling of the welcome picture. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
 | `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
@@ -165,6 +165,8 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
+| `marker` | `#FFCC47` at 35% | the same | Highlight, in the text of a capture |
+| `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
 
 - They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`. **On light ground every ink has a contrast of about 3.6 to 1 on white**, no more: enough to see a thin icon, and as fresh as it gets. Yellow has to turn brown for that. Grey is deeper, since it has no colour to be seen by.
 - Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`.
@@ -344,7 +346,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 - Right, **Copied**: a slip of paper. It lights up for 0.7 s when a setting has changed it.
 - Both sides are as tall as the longer text. A setting that matters to one kind of text brings up that example.
 
-**The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate".
+**The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
 
 **About** has no title above it. Icon, name and version, then one tile with the shield for the screen recording permission:
 
@@ -354,7 +356,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 | Missing | red | "Pluck can't read the screen without it." | Open System Settings |
 | Allowed, but not in force yet | yellow | "Allowed. Restart Pluck to finish." | Restart Pluck |
 
-A second tile, for Accessibility, is there only for people who turned on exact text.
+A second tile, for Accessibility, is there only for people who turned on exact text. While screen recording is missing, or not in force yet, General says so too, in the same words, at its top: nothing works without it.
 
 #### Words that are settled
 
@@ -367,14 +369,14 @@ A second tile, for Accessibility, is there only for people who turned on exact t
 | Adding to the clipboard *(heading)* | Hold ⇧ while selecting, and the new text joins what you copied before. |
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
-| Text recognition | Accurate: "About 0.1 seconds a capture. Best in every language." Fastest: "About 0.05 seconds a capture. Nearly as accurate in English, less so in others. Can't read Japanese." |
+| Text recognition | Accurate: "About 0.1 seconds a capture. Best in every language." Fastest: "About 0.05 seconds a capture. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. |
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
 ### History
-The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 680 by 360, so that the header always fits. The toolbar never changes shape: what can't be used is dimmed, not removed.
+The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 720 by 360, so that the header always fits, with Open Link too. It opens at 820 by 520. The toolbar never changes shape: what can't be used is dimmed, not removed.
 
 **The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
 
@@ -393,7 +395,7 @@ It never goes back while its search field is in use or one of its menus is open.
 
 **The button is an answer to a click, so it is quick:** a spring of 19, `smooth(duration: 0.33)`; most of the way in a quarter of a second. Sidebar, line, ground, text and tools slide as one piece, and the sidebar keeps its shape. Only when it is gone does the edge of the panel look out. Pressed again halfway, it turns round without a stop. The text is laid out once, at the press, and only moved after that; laying it out anew in every frame is what makes it stutter.
 
-With Reduce Motion everything is simply there.
+With Reduce Motion everything is simply there. Whether the sidebar is hidden is remembered, as in Settings.
 
 **The header** has four groups, each on a ground of its own: Text at the left, then Copy, Pin and Delete at the right:
 
@@ -433,7 +435,7 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 - **The icon copies.** Under the pointer it turns into the Copy icon on a small ground of 24 by 22, and after a click into a green tick for 1.6 s. It doesn't select the capture. While several are being selected its place is taken by the round box.
 - **Icon and text are lined up by eye, not by box:** the middle of the icon stands 9 below the top of the first line, halfway between the middle of the capitals (8.4) and of the small letters (9.6). Rows with one line are 30 high, with two 46.
 
-- **Right-click a capture** for Select, Copy, Pin and Delete. With several selected the rows say how many: "Copy 3 Captures". A capture that isn't selected becomes the selected one first.
+- **Right-click a capture** for Select, Copy, Pin and Delete. With several selected the rows say how many: "Copy 3 Captures". A double click and Return copy too. A capture that isn't selected becomes the selected one first.
 - **Select** is a pill like Quit, 24 high, on the ground of the header's groups, with a tick in a ring. It turns into **Done**, in the accent colour, since that is then the way out.
 
  Pinned captures are never removed by the limits under History in Settings.
@@ -549,7 +551,7 @@ So that nobody has to try them again without a reason.
 1. Does it follow the five rules? Has the surface still only one thing between crop marks?
 2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
-4. Settings: at 700 by 512, very wide, and scrolled.
+4. Settings: at 684 by 512, collapsed at 608 by 512, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
 5. macOS 14 and the newest one. They draw differently.
 6. Reduce Transparency, Reduce Motion, the keyboard alone.
 7. What does it cost in time, memory and processor use, before and after?
@@ -559,11 +561,14 @@ So that nobody has to try them again without a reason.
 |---|---|
 | Colours, crop marks, menu bar icon | `Sources/Pluck/App/Ink.swift` |
 | Glass | `Sources/Pluck/App/Glass.swift` |
+| Icons, both versions of each | `Sources/Pluck/App/Icon.swift` |
 | Menu rows, Quit in the menu | `Sources/Pluck/App/MenuParts.swift`, `AppDelegate.swift` |
 | What the menu bar icon says after a capture | `Sources/Pluck/App/MenuMark.swift` |
 | Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
-| Panes | `Sources/Pluck/Settings/SettingsPanes.swift` |
+| Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
+| History: the window and its motion | `Sources/Pluck/History/HistoryStage.swift` |
+| History: list, header, text | `Sources/Pluck/History/HistorySidebar.swift`, `HistoryHeader.swift`, `Writing.swift`, `Looks.swift` |
 | Selection | `Sources/Pluck/Capture/Overlay.swift` |
 | Notification | `Sources/Pluck/Capture/ResultCard.swift` |
 | Sounds | `Sources/Pluck/Capture/Chime.swift` |

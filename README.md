@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Pluck's icon: the letter a between crop marks" width="128">
+<img src="docs/images/icon.png" alt="Pluck's icon: a slip with lines of text, lifted out from between crop marks" width="128">
 
 <h1>Pluck</h1>
 
@@ -51,7 +51,7 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Move the selection | hold <kbd>Space</kbd> while dragging |
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
-| Copy something from earlier | menu bar, **Copy Recent** |
+| Copy something from earlier | menu bar, **History** |
 | Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
 | Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
@@ -62,7 +62,7 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 
 **Tables stay tables.** Copy them as CSV, as Markdown, or with tabs that paste into the cells of a spreadsheet.
 
-**History that keeps secrets out.** The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
+**History that keeps secrets out.** Search, correct, format and pin what you captured. The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
 
 **More than one Mac?** Export your settings on one and import them on the other.
 
