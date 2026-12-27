@@ -42,11 +42,9 @@ enum Icon: String, CaseIterable {
         c.restoreGState()
     }
 
-    /// Draws those of the menu and the notification ahead of time, about 2 ms each, so that nothing waits for them.
-    static func warm() {
-        for icon in [text, picture, again, unsaved, history, info, update, gear, nothing, failure, link] { _ = stencil(icon, .regular) }
-        for icon in [text, history] { _ = stencil(icon, .condensed) }
-    }
+    /// Draws the ones a capture usually ends with ahead of time. Only Pluck's own: Apple's would bring 2 MB of symbols along, and
+    /// take 2 ms when they are first needed.
+    static func warm() { for icon in [text, picture, again] { _ = stencil(icon, .regular); _ = stencil(icon, .condensed) } }
 
     /// Each is drawn once, large, and kept: 24 KB, and only those that were needed.
     private static let kept = NSCache<NSString, CGImage>()

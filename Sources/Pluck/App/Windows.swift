@@ -30,7 +30,7 @@ final class Windows: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var history: NSWindow?
     private var welcome: NSWindow?
-    let desk = HistoryDesk()
+    private(set) lazy var desk = HistoryDesk()
     /// Settings opens again on the pane it was closed on.
     let place = SettingsPlace()
 
