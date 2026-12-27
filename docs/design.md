@@ -12,7 +12,7 @@ This page describes the **new look**, which is decided and drawn but not yet bui
 
 Still open:
 
-- **The cells of the regular table.** Nine today. Suggested: six, three across and two down, which is also closer to the condensed one.
+- **The cells of the regular table.** Nine today. Suggested: six, two across and three down, as in Apple's own `tablecells`.
 - **The History window** as described below, beyond its three groups and undimmed icons, is a proposal: the tools for text, pins, headings by day, the icon of each capture and the lines at the foot. Asked for and settled: the glass, the sidebar that tucks away, icons in the menus, the title in the sidebar, Clear History, swiping, and selecting several.
 
 ## The idea
@@ -377,31 +377,32 @@ A second tile, for Accessibility, is there only for people who turned on exact t
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
 ### History
-The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 620 by 360. The toolbar never changes shape: what can't be used is dimmed, not removed.
+The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 680 by 360, so that the header always fits. The toolbar never changes shape: what can't be used is dimmed, not removed.
 
 **The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
 
-**Hidden, the sidebar is tucked away, not gone.** The text never reaches the edge of the window. A strip of 26 is left free, in the lighter glass of the sidebar, and in it shows the edge of the panel, 15 wide with corners of 12.
+**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 5 wide with corners of 12, lying on the left side of the text. The text starts 26 from the window.
 
 | | |
 |---|---|
-| Comes out | the pointer rests on the strip for 0.06 s, someone clicks the strip, or ⌘F |
-| Looks like | a floating panel over the text: 8 from the left and the foot, corners 12, menu glass, a soft shadow |
-| Goes back | 0.22 s after the pointer has left it, when someone clicks the text, or with Escape. Never while its search field is in use |
-| Moves | 0.24 s, as the sidebar in Settings. With Reduce Motion it is simply there |
+| The pointer comes near | from 96 away the edge looks out further, up to 14, and gets a little lighter. It follows the hand |
+| Comes out | the pointer is within 22 of the window's edge for 0.04 s, someone clicks there, or ⌘F |
+| Looks like | a floating panel over the text: 8 from the left, 10 from the foot, corners 12, menu glass, a soft shadow |
+| Goes back | 0.18 s after the pointer has left it, when someone clicks the text, or with Escape. Never while its search field is in use or one of its menus is open |
+| Moves | 0.42 s, curve 0.32, 0.72, 0, 1: quick at first, then settling. Hiding the sidebar moves panel, text and header together, as one. With Reduce Motion it is simply there |
 
-**The header** has four groups, each on a ground of its own: Text at the left, the others at the right:
+**The header** has four groups, each on a ground of its own: Text at the left, then Copy, Pin and Delete at the right:
 
 | Group | Holds |
 |---|---|
-| **Text** | Bold ⌘B, Italic ⌘I, Underline ⌘U, then three menus: More, Lists, Tidy |
-| **Writing Tools** | one icon, which opens Apple's own panel. Four beside the others don't fit the smallest window |
+| **Text** | Bold ⌘B, Italic ⌘I, Underline ⌘U, then three menus, More, Lists and Tidy, and at the end Writing Tools: one icon, which opens Apple's own panel |
 | **Copy** ⇧⌘C | with a menu for other ways to copy |
-| **Delete** | |
+| **Pin** | the pin is filled when everything selected is pinned, and a click unpins |
+| **Delete** ⌫ | |
 
 | Menu | Holds |
 |---|---|
-| More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
+| More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H, Link… ⌘K · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
 | Lists *(`list.bullet`)* | Bulleted ⇧⌘7, Numbered ⇧⌘9 · Indent ⌘], Outdent ⌘[ |
 | Tidy *(the Clean Up wand)* | Join Lines, Remove Blank Lines, Remove Extra Spaces, Use Plain Quotes and Dashes · Apply My Clean Up Settings |
 | Copy as | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
@@ -417,12 +418,18 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 | Just copied | the icon is a tick for 1.6 s |
 | Nothing selected | 35%. The only time they are dimmed |
 
-- **Writing Tools are Apple's own**, never something like them. The group is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
+- **Writing Tools are Apple's own**, never something like them. The icon is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
+- **Link…** opens a small sheet below the header with one field and Add. The link goes on what is selected, or on the word at the cursor; with neither, the address is written out. "https://" is put in front when it is missing, and an email address becomes one that can be written to. On a link that is there already it offers Change and Remove. Links have the `link` ink and a line below; ⌘-click opens them. Copied as Markdown they are `[words](address)`, as plain text only the words.
 - Open Link, for a capture that is a link, stands beside Copy in its group.
 - **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
 - **Every row of a menu has an icon**, regular, at 85% of the text colour.
 
-**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. The pointer on one shows a pin at its right; a pinned one keeps it. Pinned captures are never removed by the limits under History in Settings.
+**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. A pinned one has a small pin at its right. Nothing appears just because the pointer is on a row.
+
+- **Right-click a capture** for Select, Copy, Pin and Delete. With several selected the rows say how many: "Copy 3 Captures". A capture that isn't selected becomes the selected one first.
+- **Select** is a pill like Quit, 24 high, on the ground of the header's groups, with a tick in a ring. It turns into **Done**, in the accent colour, since that is then the way out.
+
+ Pinned captures are never removed by the limits under History in Settings.
 
 - **Swipe a capture to the left** with two fingers, or drag it with the mouse: Copy (`#1A83B8`), Pin (`#7A62EA`) and Delete (`#D8453A`) come out from the right, 126 wide together. Past 45% they stay, else they go back. Only one row is open at a time. A swipe alone never deletes, however far.
 - **Several at once:** ⌘-click, ⇧-click, ⌘A, or Select, which gives every row a round box. The foot of the sidebar then says how many are selected, with All, Copy, Pin and Delete. Copied together, they are joined with a new line between them.
@@ -430,7 +437,7 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 
 **The foot of the sidebar** says how many captures there are, and has **Clear History…** in small grey words: it is there, but never the first thing seen. It asks "Clear all saved captures?" and says that pinned ones stay, with a box to clear those too. The same in Settings.
 
-**The foot of the text** says how many words and characters there are, or are selected, and when it was captured. 11, `detail`.
+**The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
 
 ### Welcome
 A paper sheet, white in both looks, ruled in `pencil`, with a line of type between crop marks to try Pluck on. Below it one title, one or two sentences, and one button.
@@ -499,6 +506,8 @@ So that nobody has to try them again without a reason.
 | The name beside the window buttons | Too small, and too close to them |
 | A sidebar as a floating panel | The look of macOS 26. Since macOS 27 a sidebar reaches the edge of the window |
 | Two chevrons, triangles, or a chevron in a ring for a list | One chevron is the simplest, stays clear when tiny, and points to where the list opens |
+| A strip of its own for the hidden sidebar | Two portions with a gap between them. The writing area should fill the window |
+| A pin on every row under the pointer | It gets in the way. Swipe, right-click and the header do it |
 | History in macOS's plain grey | Ugly beside Settings |
 | The deep tint in light mode | Plain white, and nothing shows through |
 | The captured text in the notification | Others may be looking |
