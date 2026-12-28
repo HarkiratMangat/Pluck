@@ -26,6 +26,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Rest the pointer on a button to see what it does, in a note right beside it. VoiceOver says it too.
 - Settings and History no longer drop behind other windows when you click something in the menu bar.
 - General in Settings opens more than twice as fast.
+- About says who makes Pluck. Rest the pointer on that line.
 - **Choose what windows lie on**, under Appearance in General: your wallpaper, whatever is behind the window, one soft color, or plain light and dark.
 - **Use exact text from apps**, on for new people and off for everyone who updates. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Chrome and apps built like it, such as Discord, share theirs only when told to, so Pluck tells them while you capture and stops five minutes later. The first capture there may still be read the ordinary way. Where an app doesn't share its text, everything works as before.
 

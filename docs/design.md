@@ -447,6 +447,21 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 - **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
 - What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
 
+### Who makes it
+At the very foot of About, 20 from the edge, however tall the window is: "Made with ♡ by Up So High", 12 in `detail`, the name 13 semibold in New York like Pluck's own. Up So High is the name for a family of apps. It isn't a button.
+
+**Under the pointer a sky opens behind the words**, cotton candy clouds in aqua `#A8E3ED`, lilac `#CFBDEB`, pink `#FFB8C9`, peach `#FFCCB0` and cream (`App/Sky.swift`). His idea, after a photograph of a pastel evening sky; the clouds are worked out, not taken from it.
+
+| | |
+|---|---|
+| The patch of sky | 360 by 92 with a cloud's own edge, in 0.3 s, swelling from 82% on a spring. Gone in 0.3 s |
+| Drifting | two layers, once around in 48 and 26 s, from another place each time |
+| The heart | an outline at rest, filled in rose `#DB3D6B` on the sky. It beats twice every 1.3 s |
+| The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
+| The words | `#3D2E5C`, all at once, and only when the sky is there. Dark enough for every cloud |
+
+With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, and out of sight nothing moves. It is the one place in Pluck that is there for fun, and it stays the only one.
+
 ### Hints
 Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
 

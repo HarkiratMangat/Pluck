@@ -658,8 +658,10 @@ struct AboutPane: View {
                 Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
                     .font(.caption).foregroundStyle(Ink.detail).padding(.top, 16)
             }
-            .padding(.vertical, 16).padding(.horizontal, 24)
+            .padding(.top, 16).padding(.bottom, 74).padding(.horizontal, 24)
             .frame(maxWidth: .infinity, minHeight: g.size.height)
+            // At the very foot, however tall the window is. Its clouds need the room.
+            .overlay(alignment: .bottom) { MakerLine().padding(.bottom, 20) }
         } }
         .scrollBounceBehavior(.basedOnSize)
         .onAppear { permission.watch() }
