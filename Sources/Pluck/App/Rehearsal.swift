@@ -693,6 +693,9 @@ enum Rehearsal {
             (back.level, back.isReleasedWhenClosed) = (NSWindow.Level(-1), false)
             back.orderFrontRegardless()
             backdrop = back
+        case "opened": // opened title: how large a window came up
+            guard let w = NSApp.windows.first(where: { $0.title == words[1] }) else { return print("no window") }
+            print("opened \(words[1]) \(Int(w.frame.width)) x \(Int(w.frame.height))")
         case "size": // size title w h: as if dragged, so never smaller than the window allows
             guard let w = NSApp.windows.first(where: { $0.title == words[1] }) else { return print("no window") }
             let least = w.contentMinSize

@@ -75,7 +75,7 @@ final class Windows: NSObject, NSWindowDelegate {
             window.collectionBehavior.insert(.fullScreenNone)
             window.setContentSize(NSSize(width: SettingsView.usual.width, height: min(SettingsView.usual.height, (NSScreen.main?.visibleFrame.height ?? 800) - 40)))
             window.center()
-            window.setFrameAutosaveName("Settings")
+            Place.remember(window, "Settings")
             window.delegate = self
             settings = window
         }
@@ -87,7 +87,7 @@ final class Windows: NSObject, NSWindowDelegate {
         if history == nil {
             let window = Self.sheet("History", NSRect(origin: .zero, size: HistoryStage.usual))
             window.contentView = HistoryStage(desk: desk)
-            window.setFrameAutosaveName("History")
+            Place.remember(window, "History")
             window.contentMinSize = HistoryStage.smallest
             if window.frame.width < HistoryStage.smallest.width || window.frame.height < HistoryStage.smallest.height {
                 window.setContentSize(NSSize(width: max(window.frame.width, HistoryStage.smallest.width), height: max(window.frame.height, HistoryStage.smallest.height)))
