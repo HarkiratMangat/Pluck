@@ -377,9 +377,9 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 | something that opens or does something | `LabeledContent` with a button, "…" when more is asked |
 | anything else | `LabeledContent` |
 
-**Sizes.** Never smaller than 684 by 512, or 608 by 512 with the sidebar collapsed, and at that size **nothing may wrap** in English. The rows stop growing at 700, so that a switch never stands far from its words; a wider window gets empty space on both sides. Rows that scroll fade out over 8 pt below the title. Scroll bars are thin, unless macOS was told to always show them.
+**Sizes.** Never smaller than 684 by 526, or 608 by 526 with the sidebar collapsed (512 high before macOS 26, whose title bars are lower), and at that size **nothing may wrap** in English. The rows stop growing at 700, so that a switch never stands far from its words; a wider window gets empty space on both sides. Rows that scroll fade out over 8 pt below the title. Scroll bars are thin, unless macOS was told to always show them.
 
-**Show, don't explain.** An option that changes text has a **preview** beside it, the same in Text and in Clean Up, called "Preview" with "What these settings do to an example." below. It is a recess, not one more box of rows: darker than the pane, with a soft shadow along its inner edge.
+**Show, don't explain.** An option that changes text has a **preview** beside it, the same in Text and in Clean Up, called "Preview" with "What these settings do." below. It is a recess, not one more box of rows: darker than the pane, with a soft shadow along its inner edge.
 
 - Left, **On screen**: the example under a tint of `cyan` at 13%, between medium crop marks. This is the area being captured.
 - An arrow.
@@ -413,7 +413,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Adding to the clipboard *(heading)* | Hold ⇧ while selecting, and the new text is added to what you copied before. |
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
-| Text recognition | Accurate: "About 0.1 seconds a capture. Best in every language." Fastest: "About 0.05 seconds a capture. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
+| Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
 | Better handwriting | Not there: "For what Pluck isn't sure of. Also reads Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Only used where Pluck isn't sure. Takes a few seconds there.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
@@ -495,6 +495,12 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 
 **The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
 
+### What macOS draws
+Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the window's own buttons are macOS's, in the look of the macOS that Pluck runs on: glass window buttons, blue tabs and wide switches from macOS 26 on, the older ones on 14 and 15. Decided 2026-12-27: "yeah the other changes are fine. i dont mind them".
+
+- macOS goes by the SDK that a program says it was built with. SwiftPM with the Command Line Tools writes down macOS 14 there, whatever it used, so `scripts/make-app.sh` puts in the true one. Without that step everything above falls back to the look of 2023.
+- The new tabs and buttons are wider. A row that has them gets short words: "What these settings do.", "About 0.1 seconds."
+
 ### Welcome
 Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way between a chevron back and one forward, and at most two buttons. The blue one always goes on.
 
@@ -508,7 +514,8 @@ Five short steps in one window of 500, always the same height, so that the butto
 
 - **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
 - **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with a ground of 8% under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
-- **Skip Welcome** in the corner across from the close button, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
+- It can be minimized, since the first step sends people to System Settings. No green button: the size never changes.
+- **Skip Welcome** in the corner across from the window's buttons, its middle on the same line, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
 - Not Now turns exact text off, so that nothing asks for it again.
 - The tip for the keys waits until the welcome is closed.
 - From one step to the next the picture and the words fade over in 0.18 s.
@@ -621,7 +628,7 @@ So that nobody has to try them again without a reason.
 1. Does it follow the six rules? Could a new user find it without being told? Has the surface still only one thing between crop marks?
 2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
-4. Settings: at 684 by 512, collapsed at 608 by 512, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
+4. Settings: at 684 by 526, collapsed at 608 by 526, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
 5. The newest macOS by hand, everything. Then every window and every menu once on macOS 14, open and in sight: it lacks some of Apple's symbols and draws others differently.
 6. Reduce Transparency, Reduce Motion, the keyboard alone.
 7. What does it cost in time, memory and processor use, before and after?

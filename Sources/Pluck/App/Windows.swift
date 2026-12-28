@@ -105,10 +105,12 @@ final class Windows: NSObject, NSWindowDelegate {
             window.title = "Welcome to Pluck"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
-            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]  // Out of the way while System Settings is needed.
             window.isMovableByWindowBackground = true
-            for button in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
+            window.standardWindowButton(.zoomButton)?.isHidden = true
             window.delegate = self
+            // It gets its size only when it is first drawn, and would lie off to one side.
+            window.setContentSize(host.view.fittingSize)
             window.center()
             welcome = window
         }

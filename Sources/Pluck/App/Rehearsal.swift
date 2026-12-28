@@ -271,7 +271,7 @@ enum Rehearsal {
                 let last = await time { _ = try? await Reader.shared.read(image, model: model, language: .automatic, codes: false) }
                 print("alone \(alone) ms, behind four \(givesUp ? "given up" : "still wanted") \(last) ms")
             }
-        case "look": // look file: what Pluck reads alone, who answered for macOS, how long that took, and what comes out
+        case "lookat": // lookat file: what Pluck reads alone, who answered for macOS, how long that took, and what comes out
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))), var result = try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: true) else { return print("not read") }
             print("alone: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))  doubtful \(result.page.isDoubtful)")
             var seen: [Sighting] = []

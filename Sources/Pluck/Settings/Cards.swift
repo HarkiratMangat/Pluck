@@ -63,7 +63,7 @@ struct Preview<Before: View, After: View, Side: View>: View {
             HStack(alignment: .bottom, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Preview").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.heading)).accessibilityAddTraits(.isHeader)
-                    Text("What these settings do to an example.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                    Text("What these settings do.").font(.system(size: 11)).foregroundStyle(Ink.detail)
                 }
                 Spacer(minLength: 0)
                 side

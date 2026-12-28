@@ -92,6 +92,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
+# With the Command Line Tools, SwiftPM writes down the oldest macOS Pluck runs on as the SDK it was built with, and macOS
+# then gives it the look of that year. This is the one it really was.
+built_with=$(/usr/libexec/PlistBuddy -c "Print :Version" "${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}/SDKSettings.plist")
+xcrun vtool -set-build-version macos 14.0 "$built_with" -replace -output "$app/Contents/MacOS/Pluck.new" "$app/Contents/MacOS/Pluck" 2>/dev/null
+mv "$app/Contents/MacOS/Pluck.new" "$app/Contents/MacOS/Pluck"
+[ "$(otool -l "$app/Contents/MacOS/Pluck" | awk '$1 == "sdk" { print $2; exit }')" = "$built_with" ] || { echo "The SDK could not be written into Pluck." >&2; exit 1; }
 identity="${SIGN_IDENTITY:--}"
 
 # The service that holds the key to history. Pluck's own releases all carry the same files, signed once, because the keychain

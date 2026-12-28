@@ -34,7 +34,7 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             Sheet { picture.id(step).transition(.opacity) }.frame(height: 216)
                 // In the corner across from the close button. On the last step Done says the same.
-                .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(8) } }
+                .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(.top, 5).padding(.trailing, 8) } }
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.system(size: 20, weight: .semibold))

@@ -490,8 +490,8 @@ struct TextPane: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 } label: {
                     Labelled("Text recognition", preferences.model == .balanced
-                        ? "About 0.1 seconds a capture. Best in every language."
-                        : "About 0.05 seconds a capture.\nNearly as accurate in English, less so in others.\nCan’t read Japanese or Vietnamese.")
+                        ? "About 0.1 seconds. Best in every language."
+                        : "About 0.05 seconds.\nNearly as accurate in English, less so in others.\nCan’t read Japanese or Vietnamese.")
                 }
                 HandwritingRow()
                 Toggle("Read QR codes", isOn: $preferences.readsCodes)
