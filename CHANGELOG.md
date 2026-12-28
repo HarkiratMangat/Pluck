@@ -22,6 +22,8 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - **A new sound**, also called Pluck, is the default: a soft rise. The older sound of that name is now called String, and your own choice stays. When something goes wrong, or no text is found, you hear that too. None turns both off.
 - **The window buttons, switches, tabs and sliders have macOS's current look**, instead of the one of 2023. On macOS 26 and later, buttons and toolbars are real glass.
 - **The welcome teaches Pluck in five short steps**: the permissions, a first capture, the two keys, and where everything is. It goes on where it was after macOS has Pluck restart. Go back and forward with the arrows, or skip it.
+- **Offline**, a switch at the bottom left of Settings: while it is on, Pluck makes no connections at all, whatever you press.
+- Rest the pointer on a button to see what it does. VoiceOver says it too.
 - General in Settings opens more than twice as fast.
 - **Choose what windows lie on**, under Appearance in General: your wallpaper, whatever is behind the window, one soft color, or plain light and dark.
 - **Use exact text from apps**, on for new people and off for everyone who updates. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Chrome and apps built like it, such as Discord, share theirs only when told to, so Pluck tells them while you capture and stops five minutes later. The first capture there may still be read the ordinary way. Where an app doesn't share its text, everything works as before.

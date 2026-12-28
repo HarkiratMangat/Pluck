@@ -4,7 +4,7 @@ import SwiftUI
 /// The two are one drawing. Condensed leaves out what nobody would see at its size, and nothing else.
 enum Icon: String, CaseIterable {
     case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts
-    case link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select
+    case link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select, online, offline
     // The tools of History.
     case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share
 
@@ -126,6 +126,8 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .elsewhere: apple("arrow.up.right", 11.5, 11.5, s, s.isCondensed ? .bold : .regular)
     case .opensList: apple("chevron.down", 11.5, 7, s, s.isCondensed ? .heavy : .semibold)
     case .select: apple("checkmark.circle", 14.5, 14.5, s, s.isCondensed ? .heavy : .semibold)
+    case .online: apple("wifi", 15.5, 11.5, s, s.isCondensed ? .heavy : .bold)
+    case .offline: apple("wifi.slash", 15.5, 13.5, s, s.isCondensed ? .heavy : .bold)
     case .bold: apple("bold", 10.5, 13, s, .light)
     case .italic: apple("italic", 9, 13, s, s.isCondensed ? .semibold : .regular)
     case .underline: apple("underline", 10.5, 15, s, s.isCondensed ? .semibold : .regular)

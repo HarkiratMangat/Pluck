@@ -129,7 +129,7 @@ private struct SettingsSidebar: View {
                     Button { place.choose(pane) } label: { Text(pane.title) }
                         .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys) { place.choose(pane) })
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
-                        .help(isSmall ? pane.title : "")
+                        .help("\(pane.title) (⌘\(pane.rawValue + 1))")
                         .accessibilityLabel(pane.title)
                         .accessibilityAddTraits(pane == place.pane ? .isSelected : [])
                 }
@@ -140,13 +140,14 @@ private struct SettingsSidebar: View {
             .onMoveCommand { if $0 == .up { place.move(-1) } else if $0 == .down { place.move(1) } }
             .accessibilityElement(children: .contain).accessibilityLabel("Settings")
             Spacer(minLength: 12)
+            InternetPill(isSmall: isSmall).padding(.horizontal, isSmall ? 11 : 12).padding(.bottom, 8)
             ZStack(alignment: .trailing) {
                 // "Version" would touch the pill.
                 Text("v\(Updater.version)").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1).opacity(isSmall ? 0 : 1)
                     .accessibilityLabel("Version \(Updater.version)").accessibilityHidden(isSmall)
                     .padding(.leading, 20).frame(maxWidth: .infinity, alignment: .leading)
                 Button { NSApp.terminate(nil) } label: { HStack(spacing: 6) { Text("Quit").fontWeight(.medium); Text("⌘Q").opacity(0.75) } }
-                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck").padding(.trailing, isSmall ? 11 : 12)
+                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck").help("Quit Pluck. Shortcuts stop working until you open it again.").padding(.trailing, isSmall ? 11 : 12)
             }
             .padding(.bottom, 12)
         }
@@ -200,6 +201,42 @@ private struct SidebarRow: ButtonStyle {
     }
     /// A click puts the keys here too, and then the marks need not shout.
     private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }
+}
+
+/// Whether Pluck may go online at all. It says how things stand, and a click turns them round.
+struct InternetPill: View {
+    var isSmall: Bool
+    @ObservedObject private var preferences = Preferences.shared
+    @State private var isOver = false
+    #if DEBUG
+    static var words = ("Online", "Offline")
+    #else
+    private static let words = ("Online", "Offline")
+    #endif
+
+    var body: some View {
+        let isBlocked = preferences.blocksInternet
+        Button { preferences.blocksInternet.toggle() } label: {
+            HStack(spacing: 6) {
+                IconView(isBlocked ? .offline : .online).foregroundStyle(Color(nsColor: isBlocked ? Ink.grey : Ink.cyan)).frame(width: 17)
+                if !isSmall { Text(isBlocked ? Self.words.1 : Self.words.0).fontWeight(.medium).fixedSize().transition(.opacity) }
+            }
+        }
+        .buttonStyle(Style(isBlocked: isBlocked, isOver: isOver)).onHover { isOver = $0 }
+        .help(isBlocked ? "Pluck makes no connections at all. Links still open in your browser. Click to go online again." : "Pluck connects only when you press Check for Updates or Download. Click to go offline and block that too.")
+        .accessibilityLabel("Internet").accessibilityValue(isBlocked ? "Offline" : "Online").accessibilityAddTraits(.isToggle)
+    }
+
+    private struct Style: ButtonStyle {
+        var isBlocked: Bool, isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            let tint = isBlocked ? Color.primary : Color(nsColor: Ink.cyan), k = isBlocked ? 0.5 : 1, isDown = configuration.isPressed
+            configuration.label.font(.system(size: 12)).foregroundStyle(isBlocked ? Ink.detail : Color(nsColor: Ink.link))
+                .frame(minWidth: 0, maxWidth: .infinity).frame(height: 22)
+                .glassGround(Capsule(), tint: tint.opacity((isDown ? 0.45 : isOver ? 0.36 : 0.22) * k), before: Capsule().fill(tint.opacity((isDown ? 0.40 : isOver ? 0.30 : 0.15) * k)))
+                .contentShape(Capsule())
+        }
+    }
 }
 
 /// The same red pill as at the foot of the menu.

@@ -407,7 +407,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
-**While everything is allowed: pills**, 26 high and 10 apart, one for each permission, with a small shield and the name, in green at 12%, 22% under the pointer. After 0.15 s under the pointer a note of 236 comes up below the pill and says what the permission is for. A click opens it in System Settings.
+**While everything is allowed: pills**, 26 high and 10 apart, one for each permission, with a small shield and the name, in green at 12%, 22% under the pointer. The pill answers the pointer at once, in 0.08 s. When the pointer stays for 0.5 s, a note of 236 comes up 8 above the pill and says what the permission is for; from one pill to the next there is no second wait. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
 
 **While one is missing: a box** of 408 with the shield, the name and the state in the middle, and below them in `link` what to do. Two permissions share the box, with a line between them:
 
@@ -435,6 +435,21 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
+
+### Offline pill
+At the foot of the sidebar, above the version and Quit, as wide as both, 22 high. It says how things stand, and a click turns them round.
+
+| | Icon | Words | Ground |
+|---|---|---|---|
+| Online | Wi-Fi in `cyan` | "Online" in `link` | cyan at 15%, 30% under the pointer, 40% pressed, or glass |
+| Offline | Wi-Fi struck through, in `grey` | "Offline" in `detail` | half as strong, without colour |
+
+- **Offline means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
+- What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is offline, so this can't be used. Click Offline at the bottom left to go online again." In the menu: "Check for Updates: Offline".
+- Collapsed, only the icon is left.
+
+### Hints
+Every button says what it does when the pointer rests on it, and to VoiceOver (`.help` does both). One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut. Cancel and Done, which everyone knows, have none.
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.

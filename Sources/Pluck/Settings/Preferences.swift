@@ -88,6 +88,14 @@ final class Preferences: ObservableObject {
     /// Find and replace, as pairs.
     @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
     /// Counts only once it has been downloaded.
+    /// Nothing in Pluck goes online while this is on, whatever is pressed.
+    @Published var blocksInternet: Bool {
+        didSet {
+            store.set(blocksInternet, forKey: "blocksInternet")
+            // What is on its way stops. Nothing new begins from here on: both ask this setting before every request.
+            if blocksInternet { Task { @MainActor in Updater.shared.stopForBlock(); ReaderDownload.shared.stopForBlock() } }
+        }
+    }
     @Published var usesExtraReader: Bool { didSet { store.set(usesExtraReader, forKey: "usesExtraReader") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
     /// Needs the Accessibility permission as well. Without it nothing is asked.
@@ -173,6 +181,7 @@ final class Preferences: ObservableObject {
         keepIndentation = store.bool(forKey: "keepIndentation")
         tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
         replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
+        blocksInternet = store.bool(forKey: "blocksInternet")
         usesExtraReader = store.bool(forKey: "usesExtraReader")
         readsCodes = store.bool(forKey: "readsCodes")
         // On from the start, and the welcome asks for its permission. Whoever had Pluck before was never asked, so for them it stays off.

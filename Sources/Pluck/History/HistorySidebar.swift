@@ -33,7 +33,7 @@ struct HistorySidebar: View {
                 .onSubmit { desk.only(desk.order.first); focus = .list }
                 .onExitCommand { if desk.search.isEmpty { focus = .list; desk.stage?.tuckAway() } else { desk.search = "" } }
             if !desk.search.isEmpty {
-                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(.plain).foregroundStyle(.tertiary).accessibilityLabel("Clear search")
+                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(.plain).help("Clear search").foregroundStyle(.tertiary).accessibilityLabel("Clear search")
             }
         }
         .font(.system(size: 13)).padding(.horizontal, 6).frame(height: 26)
@@ -92,7 +92,7 @@ struct HistorySidebar: View {
             if desk.isMany {
                 Text("\(desk.ids.count) selected").foregroundStyle(Ink.detail)
                 Spacer()
-                FootButton { desk.pickAll() } label: { Text(desk.ids.count == desk.order.count ? "None" : "All") }
+                FootButton { desk.pickAll() } label: { Text(desk.ids.count == desk.order.count ? "None" : "All") }.help(desk.ids.count == desk.order.count ? "Choose none" : "Choose every capture in the list")
                 Group {
                     FootButton(isIcon: true) { desk.copy(desk.ids, saysSo: true) } label: { IconView(.copy) }.help("Copy").accessibilityLabel("Copy")
                     FootButton(isIcon: true) { desk.pin(desk.ids) } label: { IconView(desk.allPinned ? .pinned : .pin) }.help(desk.allPinned ? "Unpin" : "Pin").accessibilityLabel(desk.allPinned ? "Unpin" : "Pin")
@@ -102,7 +102,7 @@ struct HistorySidebar: View {
             } else {
                 Text(history.entries.count == 1 ? "1 capture" : "\(history.entries.count) captures").foregroundStyle(Ink.detail)
                 Spacer()
-                FootButton { desk.clear() } label: { Text("Clear History…").foregroundStyle(Ink.detail) }.disabled(history.entries.isEmpty)
+                FootButton { desk.clear() } label: { Text("Clear History…").foregroundStyle(Ink.detail) }.disabled(history.entries.isEmpty).help("Delete saved captures. You’re asked first.")
             }
         }
         .font(.system(size: 11))
@@ -134,7 +134,7 @@ private struct SelectPill: View {
                 Text(isPicking ? "Done" : "Select")
             }
         }
-        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }
+        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.help(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
     }
     private struct Style: ButtonStyle {
         var isPicking: Bool, isOver: Bool

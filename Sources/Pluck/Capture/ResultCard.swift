@@ -266,7 +266,7 @@ struct CardView: View {
                     .foregroundStyle(Color(nsColor: Ink.link))
                     .background(ink.opacity(isOverLink ? 0.18 : 0))
                     .onHover { isOverLink = $0 }
-                    .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link")
+                    .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").help(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
                 }
             }
             .animation(.easeOut(duration: 0.12), value: [isOver, isOverLink])

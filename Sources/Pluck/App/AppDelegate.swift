@@ -179,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         menu.addItem(.separator())
         add("About Pluck", #selector(showAbout), icon: row(.info, Ink.grey))
-        add("Check for Updates…", #selector(checkForUpdates), icon: row(.update, Ink.grey))
+        add(preferences.blocksInternet ? "Check for Updates: Offline" : "Check for Updates…", #selector(checkForUpdates), icon: row(.update, Ink.grey))
         add("Settings…", #selector(showSettings), key: ",", icon: row(.gear, Ink.grey))
         menu.addItem(.separator())
         // The shortcut belongs to a hidden row: one with a view of its own does not answer to it.
@@ -205,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         switch item.action {
         case #selector(readClipboard): CaptureController.clipboardHasImage
         case #selector(captureAgain): preferences.lastArea != nil
+        case #selector(checkForUpdates): !preferences.blocksInternet
         default: true
         }
     }

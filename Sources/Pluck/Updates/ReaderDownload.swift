@@ -70,7 +70,11 @@ final class ReaderDownload: ObservableObject {
 
     // MARK: Getting it
 
+    /// On a button that needs the internet, while it can't be pressed.
+    static let whyNot = "Pluck is offline, so this can’t be used. Click Offline at the bottom left to go online again."
+
     func start() {
+        guard !Preferences.shared.blocksInternet else { return }
         switch state { case .loading, .checking, .ready: return; default: break }
         state = .loading(Self.soFar)
         work = Task {
@@ -110,6 +114,14 @@ final class ReaderDownload: ObservableObject {
         }
     }
 
+    /// What is here already stays, and it goes on from there.
+    func stopForBlock() {
+        guard case .loading = state else { return }  // Checking what is here needs no internet. Going on to the next file does, and is refused.
+        work?.cancel()
+        work = nil
+        state = .stopped(Self.soFar, "Pluck is offline.")
+    }
+
     /// Stops it, or takes everything away again.
     func remove() {
         work?.cancel()
@@ -135,6 +147,7 @@ final class ReaderDownload: ObservableObject {
     private func fetch(_ file: File) async throws {
         let part = Self.part(file), others = Self.soFar - Self.length(part)
         if Self.length(part) >= file.size { return }
+        guard !Preferences.shared.blocksInternet else { throw Problem("Pluck is offline.") }
         let loader = Loader(part, file.size) { [weak self] n in
             Task { @MainActor in if let self, case .loading = self.state { self.state = .loading(others + n) } }
         }
