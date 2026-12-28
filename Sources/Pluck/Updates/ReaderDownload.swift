@@ -48,12 +48,15 @@ final class ReaderDownload: ObservableObject {
     /// Whether the files are still the ones that were downloaded. Anyone's app could have changed them since.
     nonisolated static func areIntact() -> Bool { zip(source.files, paths).allSatisfy { digest($1) == $0.sha256 } }
     /// Changes whenever one of the files does. Nobody can set the time of the last change back, unlike the date in the Finder.
-    nonisolated static var marks: [[Int]] {
-        paths.map { path in
-            var s = stat()
-            guard stat(path.path, &s) == 0 else { return [] }
-            return [Int(s.st_ino), Int(s.st_size), s.st_mtimespec.tv_sec, s.st_mtimespec.tv_nsec, s.st_ctimespec.tv_sec, s.st_ctimespec.tv_nsec]
+    /// Nil unless they are files and not links to something elsewhere, in a folder that is no link either.
+    nonisolated static var marks: [[Int]]? {
+        func look(_ url: URL, _ kind: mode_t) -> stat? { var s = stat(); return lstat(url.path, &s) == 0 && s.st_mode & S_IFMT == kind ? s : nil }
+        guard look(folder, S_IFDIR) != nil else { return nil }
+        let all = paths.compactMap { path -> [Int]? in
+            guard let s = look(path, S_IFREG) else { return nil }
+            return [Int(s.st_dev), Int(s.st_ino), Int(s.st_size), s.st_mtimespec.tv_sec, s.st_mtimespec.tv_nsec, s.st_ctimespec.tv_sec, s.st_ctimespec.tv_nsec]
         }
+        return all.count == paths.count ? all : nil
     }
     nonisolated private static func digest(_ url: URL) -> String? {
         guard let file = try? FileHandle(forReadingFrom: url) else { return nil }

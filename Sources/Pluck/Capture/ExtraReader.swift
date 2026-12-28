@@ -41,7 +41,8 @@ enum ExtraReader {
                     let answer = (try? output.fileHandleForReading.readToEnd()) ?? Data()
                     process.waitUntilExit()
                     end.cancel()
-                    guard answer.count > 4 else { return done.resume(returning: nil) }
+                    // Read from files that changed meanwhile, it could say anything.
+                    guard answer.count > 4, intact() else { return done.resume(returning: nil) }
                     let length = answer.prefix(4).enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
                     done.resume(returning: length == answer.count - 4 ? String(decoding: answer.dropFirst(4), as: UTF8.self) : nil)
                 }
@@ -57,9 +58,9 @@ enum ExtraReader {
     private static func intact() -> Bool {
         lock.withLock {
             let marks = ReaderDownload.marks
-            if marks == checked { return true }
+            if let marks, marks == checked { return true }
             // A change while they were being read counts as one too.
-            guard ReaderDownload.areIntact(), ReaderDownload.marks == marks else {
+            guard marks != nil, ReaderDownload.areIntact(), ReaderDownload.marks == marks else {
                 checked = nil
                 Task { @MainActor in ReaderDownload.shared.spoiled() }
                 return false
