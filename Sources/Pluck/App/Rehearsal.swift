@@ -3,33 +3,6 @@ import PluckCore
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Where Pluck keeps things. Debug builds have their own set, and those started with PLUCK_REHEARSAL yet another, so that tests
-/// leave alone what someone who tries the test build by hand has in it.
-enum Place {
-    #if DEBUG
-    static let isDriven = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] != nil
-    static let isRehearsal = isDriven || Bundle.main.bundleIdentifier == "app.pluck.rehearsal"
-    #else
-    static let isDriven = false, isRehearsal = false
-    #endif
-    static let defaults = isRehearsal ? UserDefaults(suiteName: isDriven ? "app.pluck.rehearsal.data" : "app.pluck.nightly.data")! : .standard
-    /// Someone who opens the test build by hand wants to paste what it copies.
-    static let clipboard = isDriven ? NSPasteboard(name: .init("app.pluck.rehearsal")) : .general
-    static let folder = isDriven ? "Pluck Rehearsal" : isRehearsal ? "Pluck Nightly" : "Pluck"
-}
-
-/// Prints how long after the mouse button came up each step finished. Compiled out of release builds.
-enum Trace {
-    #if DEBUG
-    static var zero = CFAbsoluteTimeGetCurrent()
-    static func start() { zero = CFAbsoluteTimeGetCurrent() }
-    static func mark(_ name: String) { print("  \(name) +\(Int((CFAbsoluteTimeGetCurrent() - zero) * 1000)) ms") }
-    #else
-    @inline(__always) static func start() {}
-    @inline(__always) static func mark(_ name: @autoclosure () -> String) {}
-    #endif
-}
-
 #if DEBUG
 private extension NSImage {
     func tinted(_ color: NSColor) -> NSImage {
@@ -88,6 +61,10 @@ enum Rehearsal {
         case "replace": // replace one=>two,three=>four
             Preferences.shared.replacements = step.dropFirst(8).components(separatedBy: ",").filter { !$0.isEmpty }.map { let p = $0.components(separatedBy: "=>"); return .init(find: p[0], with: p[1]) }
         case "rules": print("rules", Preferences.shared.replacements.map { "\($0.find)=>\($0.with)" }, Preferences.shared.tables.rawValue)
+        case "ready": // as soon as the app has started and its history is there, or can't be
+            let end = Date().addingTimeInterval(1.3)
+            while "\(History.shared.storage)" != "ready", Date() < end { try? await Task.sleep(for: .milliseconds(5)) }
+            try? await Task.sleep(for: .milliseconds(50))
         case "storage": print("history \(History.shared.storage) \(History.shared.entries.count) entries")
         case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).description); History.shared.flush()
         case "check": // check owner,owner|text
