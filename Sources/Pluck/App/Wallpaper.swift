@@ -10,6 +10,8 @@ import SwiftUI
 enum Wallpaper {
     private static let store = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/com.apple.wallpaper")
     private static var ready: [String: CGImage] = [:]
+    /// Who is waiting for a picture that is being read. A window and its small desktops all ask at once, and it is read once.
+    private static var waiting: [String: [@MainActor (CGImage?) -> Void]] = [:]
 
     /// At once when it is known already, or a moment later. Nil when there is none that Pluck may read.
     static func find(for screen: NSScreen, _ done: @escaping @MainActor (CGImage?) -> Void) {
@@ -18,6 +20,8 @@ enum Wallpaper {
         let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
         let which = CGImageSourceCreateWithURL(file as CFURL, nil).map { Daylight.picture(of: $0, isDark: choice?.isDark ?? isDark, stays: choice?.isDark != nil) } ?? 0, key = "\(file.path) \(changed) \(which)"
         if let known = ready[key] { return done(known) }
+        waiting[key, default: []].append(done)
+        guard waiting[key]?.count == 1 else { return }
         // A large picture takes up to half a second.
         DispatchQueue.global(qos: .userInitiated).async {
             let image = blurred(file, which)
@@ -25,7 +29,7 @@ enum Wallpaper {
                 MainActor.assumeIsolated {
                     if ready.count > 4 { ready.removeAll() }
                     ready[key] = image
-                    done(image)
+                    waiting.removeValue(forKey: key)?.forEach { $0(image) }
                 }
             }
         }
