@@ -483,17 +483,17 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 | Size | 400 by 92. Both ends thin out over a long way, top and bottom over a shorter one |
 | Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
 | The heart | an outline at rest. On the sky it fills from the middle in 0.35 s |
-| **One round, every 5 s** | bounce, echo, light, rest. One thing at a time, and nothing beats on and on |
-| 1. The bounce | gentle and only once: to 113%, back past its size to 97.5%, still after 0.8 s |
-| 2. The echo | leaves the heart at the top of the bounce: a thin outline, a third as strong, out to 1.85 times its size, gone after 1.1 s |
-| 3. The light | sets out when the echo has gone, and takes 1.5 s |
-| 4. The rest | 2.3 s in which only the clouds move |
-| The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
-| The light in the name | from Up to High, slow at both ends, coming up and going again. One soft pink `#FF73B8` for everyone, never the heart's colour. The letters hardly change (evening: white to `#FFD9F2`; day: 35% of the pink), and the glow around them is faint, 5 wide. **It must not draw the eye.** Turned down: the heart's colour with a strong glow |
+| **One round, every 8.5 s** | bounce, echo, light, rest: slow, and one thing at a time |
+| 1. The bounce | swells to 126% in 0.42 s, back to 95%, 103%, and still after 1.7 s |
+| 2. The echo | two thin outlines, 0.4 s apart, leave the heart at the top of the bounce, grow to nearly three times its size and dissolve, gone after 2 s. They pass behind the words. In the evening a little brighter |
+| 3. The light | sets out at 1.6 s and takes 4.4 s at an even pace, 2 s of them from the first letter to the last. Easing made it rush across the letters |
+| 4. The rest | 2.5 s in which only the clouds move |
+| The light in the name | **a glow around the letters, not a colour in them**, as on the boost card of Motoko: pink `#FF4DA1`, blurred 9, 4 and 1.8, falling off as a bell does with no edge anywhere, wider than half the name. The letters hardly change: white to `#FFD6F2`, or `#3D2E5C` to `#6B2B6B`. One pink for everyone, never the heart's colour |
+| The dark shadow of the evening | under the words only. Around everything it swallowed the glow and the echoes |
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
 - **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.
-- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, at 30 pictures a second, and out of sight nothing moves.
+- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, at 60 pictures a second, and out of sight nothing moves.
 - It is the one place in Pluck that is there for fun, and it stays the only one.
 - **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode; a colour of its own for each cloud, which stood still; a light that crosses in 17 s, too much.
 

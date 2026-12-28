@@ -235,13 +235,12 @@ struct MakerLine: View {
 
     var body: some View {
         HStack(spacing: 3.5) {
-            Text("Made with")
-            Heart(colour: heart, isFull: isOver, isCalm: isCalm, rounds: rounds)
-            Text("by")
-            name.overlay { if isOver && !isCalm { light } }
+            Text("Made with").shadow(color: shade, radius: 3)
+            Heart(colour: heart, isFull: isOver, isCalm: isCalm, rounds: rounds).zIndex(-1)
+            Text("by").shadow(color: shade, radius: 3)
+            name.shadow(color: shade, radius: 3).overlay { if isOver && !isCalm { light } }
         }
         .font(.system(size: 12)).foregroundStyle(isOver ? onSky : Ink.detail)
-        .shadow(color: .black.opacity(isOver && isEvening ? 0.8 : 0), radius: 3)
         .animation(.easeOut(duration: 0.3), value: isOver)
         .padding(.horizontal, 22).padding(.vertical, 9)
         .background { sky(0..<Sky.behind) }
@@ -252,14 +251,17 @@ struct MakerLine: View {
             if !Task.isCancelled { isOver = isUnder }
         }
         .task(id: isOver) {
-            // It fills first. A round is 2.7 s of movement and 2.3 s of rest.
+            // It fills first. A round is 6 s of slow movement and 2.5 s of rest.
             guard isOver, !isCalm else { return }
             try? await Task.sleep(for: .seconds(0.3))
-            while !Task.isCancelled { rounds += 1; try? await Task.sleep(for: .seconds(5)) }
+            while !Task.isCancelled { rounds += 1; try? await Task.sleep(for: .seconds(8.5)) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in changes += 1 }
         .accessibilityElement(children: .ignore).accessibilityLabel("Made with love by Up So High")
     }
+
+    /// Under the white words of the evening. Not around the heart or the light: there it would swallow the glow.
+    private var shade: Color { .black.opacity(isOver && isEvening ? 0.8 : 0) }
 
     private var name: some View {
         HStack(spacing: 3.5) {
@@ -271,27 +273,13 @@ struct MakerLine: View {
         }
     }
 
-    /// When the echo of the heart has gone, it runs on through the name: a soft pink light, always the same one, that hardly changes the letters and
-    /// lies faintly around them.
+    /// When the echoes of the heart have gone, a light passes slowly through the name.
     private var light: some View {
-        let pink = Color(red: 1, green: 0.45, blue: 0.72), glow = isEvening ? 0.8 : 0.55
-        return Color.clear.keyframeAnimator(initialValue: -0.5, trigger: rounds) { _, at in
-            // Off to the side there is nothing to draw.
-            if at > -0.32, at < 1.32 {
-                ZStack {
-                    name.foregroundStyle(pink).blur(radius: 5).opacity(glow)
-                    name.foregroundStyle(pink).blur(radius: 2).opacity(glow * 0.6)
-                    name.foregroundStyle(isEvening ? Color(red: 1, green: 0.85, blue: 0.95) : pink.opacity(0.35))
-                }
-                .fixedSize().padding(14)
-                .mask { LinearGradient(colors: [.clear, .white, .clear], startPoint: UnitPoint(x: at - 0.32, y: 0.5), endPoint: UnitPoint(x: at + 0.32, y: 0.5)) }
-                // It comes up as it enters, and goes as it leaves.
-                .opacity(sin(.pi * (at + 0.32) / 1.64))
-            }
-        } keyframes: { _ in
-            MoveKeyframe(-0.35)
-            LinearKeyframe(-0.35, duration: 1.15)
-            CubicKeyframe(1.35, duration: 1.5)
+        Color.clear.keyframeAnimator(initialValue: -1.0, trigger: rounds) { _, at in LitName(name: name, isEvening: isEvening, at: at).fixedSize() } keyframes: { _ in
+            MoveKeyframe(-0.62)
+            LinearKeyframe(-0.62, duration: 1.6)
+            // At an even pace: it comes up and goes by itself, and easing would only make it rush across the letters.
+            LinearKeyframe(1.62, duration: 4.4)
         }
     }
 
@@ -300,27 +288,25 @@ struct MakerLine: View {
     }
 }
 
-/// The heart in that line: an outline, which fills from the middle and gives a gentle bounce now and then while the pointer is there.
+/// The heart in that line: an outline, which fills from the middle while the pointer is there, and then bounces softly now and then.
 struct Heart: View {
     var colour: Color, isFull: Bool, isCalm: Bool, rounds: Int
+    @Environment(\.colorScheme) private var scheme
 
-    /// One bounce: the heart itself, and the echo it sends out.
-    struct Bounce { var size = 1.0, echo = 1.0, strength = 0.0 }
+    /// The heart itself, and how far each of its two echoes has come, from 0 to 1.
+    struct Bounce { var size = 1.0, first = 0.0, second = 0.0 }
 
-    /// It swells softly and sinks back past its size, once. The echo leaves it at the top and has faded when the light sets out.
+    /// It swells slowly, sinks back a little past its size, and comes to rest. At the top two echoes leave it, one after the other.
     @KeyframesBuilder<Bounce> static var bounce: some Keyframes<Bounce> {
-        KeyframeTrack(\.size) { CubicKeyframe(1.13, duration: 0.22); CubicKeyframe(0.975, duration: 0.26); CubicKeyframe(1, duration: 0.30) }
-        KeyframeTrack(\.echo) { LinearKeyframe(1.05, duration: 0.18); CubicKeyframe(1.85, duration: 0.95, startVelocity: 1.8, endVelocity: 0) }
-        KeyframeTrack(\.strength) { LinearKeyframe(0, duration: 0.18); LinearKeyframe(0.34, duration: 0.12); LinearKeyframe(0, duration: 0.80) }
-    }
-
-    var body: some View {
-        drawn(Bounce()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Bounce(), trigger: rounds) { _, now in drawn(now) } keyframes: { _ in Self.bounce } }
+        KeyframeTrack(\.size) { CubicKeyframe(1.26, duration: 0.42); CubicKeyframe(0.95, duration: 0.46); CubicKeyframe(1.03, duration: 0.40); CubicKeyframe(1, duration: 0.40) }
+        KeyframeTrack(\.first) { LinearKeyframe(0, duration: 0.30); LinearKeyframe(1, duration: 1.70, timingCurve: .easeOut) }
+        KeyframeTrack(\.second) { LinearKeyframe(0, duration: 0.68); LinearKeyframe(1, duration: 1.70, timingCurve: .easeOut) }
     }
 
     func drawn(_ now: Bounce) -> some View {
         ZStack {
-            Image(systemName: "heart").scaleEffect(now.echo).opacity(isFull ? now.strength : 0)
+            echo(now.first, 0.85)
+            echo(now.second, 0.45)
             Group {
                 Image(systemName: "heart")
                 Image(systemName: "heart.fill").scaleEffect(isFull || isCalm ? 1 : 0.3).opacity(isFull ? 1 : 0)
@@ -329,6 +315,56 @@ struct Heart: View {
             .scaleEffect(now.size)
         }
         .font(.system(size: 10.5, weight: .medium)).foregroundStyle(colour)
+        .frame(width: 13, height: 12)
+    }
+
+    /// A thin outline that grows out of the heart and dissolves.
+    @ViewBuilder private func echo(_ way: Double, _ strength: Double) -> some View {
+        if isFull, way > 0, way < 1 {
+            let heart = Image(systemName: "heart").font(.system(size: 30, weight: .light)).fixedSize()
+            ZStack { heart.blur(radius: 3).opacity(0.7); heart }
+                // On the evening sky red is a dark colour.
+                .brightness(scheme == .dark ? 0.2 : 0)
+                .scaleEffect(0.40 + way * 0.62).opacity(strength * min(1, way * 8) * pow(1 - way, 1.3))
+        }
+    }
+
+    var body: some View {
+        drawn(Bounce()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Bounce(), trigger: rounds) { _, now in drawn(now) } keyframes: { _ in Self.bounce } }
+    }
+}
+
+/// The name, and the light that passes through it. `at` is where the middle of the light is: 0 at the beginning of the name, 1 at its end.
+struct LitName<Name: View>: View {
+    var name: Name, isEvening: Bool, at: Double
+
+    private static var pink: Color { Color(red: 1, green: 0.30, blue: 0.63) }
+    /// Half as wide as the light is, and how much of it there is: it comes up before it reaches the first letter and is gone after the last.
+    static var half: Double { 0.62 }
+    private var lift: Double { let k = (at + Self.half) / (1 + 2 * Self.half); return k > 0 && k < 1 ? sin(.pi * k) : 0 }
+
+    var body: some View {
+        if lift > 0 {
+            ZStack {
+                // Around the letters, and this is what one sees.
+                ZStack {
+                    name.foregroundStyle(Self.pink).blur(radius: 9).opacity(isEvening ? 1 : 0.95)
+                    name.foregroundStyle(Self.pink).blur(radius: 4).opacity(isEvening ? 0.95 : 0.8)
+                    name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(isEvening ? 0.75 : 0.5)
+                }
+                .padding(24).mask { band }.padding(-24)
+                name.foregroundStyle(isEvening ? .white : Color(red: 0.24, green: 0.18, blue: 0.36))
+                name.foregroundStyle(isEvening ? Color(red: 1, green: 0.84, blue: 0.95) : Color(red: 0.42, green: 0.17, blue: 0.42)).padding(24).mask { band }.padding(-24)
+            }
+        }
+    }
+    /// No edge anywhere: it falls off as a bell does.
+    private var band: some View {
+        GeometryReader { g in
+            let w = g.size.width - 48
+            LinearGradient(stops: (0...16).map { i in let x = Double(i) / 8 - 1; return .init(color: .white.opacity((exp(-x * x * 4.2) - 0.015) * lift), location: Double(i) / 16) }, startPoint: .leading, endPoint: .trailing)
+                .frame(width: w * Self.half * 2).position(x: 24 + w * at, y: g.size.height / 2)
+        }
     }
 }
 
@@ -399,8 +435,8 @@ private struct SkyPatch: NSViewRepresentable {
             guard !isStill else { return strip.position.x = -(from * all).rounded() }
             let drift = CABasicAnimation(keyPath: "position.x")
             (drift.fromValue, drift.toValue, drift.duration, drift.repeatCount, drift.timeOffset) = (isBackwards ? -all : 0, isBackwards ? 0 : -all, seconds, .infinity, from * seconds)
-            // Soft and slow as they are, more pictures a second would only cost more.
-            drift.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            // 30 pictures a second cost a fifth less, and looked it.
+            drift.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             strip.add(drift, forKey: "drift")
         }
 
