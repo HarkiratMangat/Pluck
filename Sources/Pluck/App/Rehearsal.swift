@@ -539,6 +539,24 @@ enum Rehearsal {
             await watch("out", 240) { ink.ink.fades.stage }
             print("lifted \(isDone)")
             ink.orderOut(nil)
+        case "drawing": // drawing [file]: how long one step of a drag takes to draw, small and large. With a file, areas of several sizes on white
+            if words.count > 1, let c = CGContext(data: nil, width: 1000, height: 360, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                for (i, area) in [CGSize(width: 6, height: 4), CGSize(width: 40, height: 18), CGSize(width: 64, height: 40), CGSize(width: 66, height: 90), CGSize(width: 90, height: 20)].enumerated() {
+                    let ink = InkView(frame: CGRect(x: 0, y: 0, width: 100, height: 180), scale: 2, frozen: nil), cell = CGRect(x: i * 200, y: 0, width: 200, height: 360)
+                    ink.dim()
+                    ink.layer!.sublayers!.forEach { $0.sublayers?.forEach { $0.removeAllAnimations() } }
+                    ink.show(CGRect(x: 5, y: 40, width: area.width, height: area.height))
+                    c.setFillColor(.white); c.fill(cell)
+                    c.saveGState(); c.clip(to: cell); c.translateBy(x: cell.minX, y: 360); c.scaleBy(x: 2, y: -2); ink.layer!.render(in: c); c.restoreGState()
+                }
+                try? NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
+            }
+            let size = CGSize(width: 1728, height: 1117), view = InkView(frame: CGRect(origin: .zero, size: size), scale: 2, frozen: nil)
+            for (name, from, to) in [("small", 4.0, 60.0), ("large", 300.0, 1500.0)] {
+                let t = CFAbsoluteTimeGetCurrent()
+                for i in 0..<200 { let w = from + (to - from) * Double(i) / 200; view.show(CGRect(x: 100, y: 100, width: w, height: w * 0.6)); CATransaction.flush() }
+                print("drawing \(name): \(String(format: "%.3f", (CFAbsoluteTimeGetCurrent() - t) * 5)) ms a step")
+            }
         case "crosshair": // crosshair file: the pointer over white and over black, as large as on a Retina display
             let image = Ink.crosshair.image, w = Int(image.size.width), h = Int(image.size.height)
             guard let c = CGContext(data: nil, width: 4 * w, height: 2 * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }

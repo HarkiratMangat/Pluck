@@ -154,7 +154,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `wash` | `#73B8F2` at 7% | the same | the area being captured, and nothing else |
+| `ice` | `#BEE2FF` | the same | the area being captured: 2% over it, 10% along its edge. Nothing else |
 | `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
@@ -298,9 +298,13 @@ One big row for the everyday action. Below it the other captures, then History, 
 - A row that can't work right now stays, and says what is missing.
 
 ### Selection
-The screen dims by 18%, and the area stays clear under `wash`, a pale sky blue, `#73B8F2` at 7%, his pick of four. The marks round it are solid white. The dimming was 28% and the wash `pencil` at 18% until 2026-12-27, which looked like a white box laid on the page: "it feels a bit too solid white". Turned down the same evening: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, the sky blue at 12%, softer marks, and dimming by 12%. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+The screen dims by 24%, and the area stays clear. **Next to nothing lies on the words**: `ice`, `#BEE2FF`, at 2%. What shows the area is its edge: corners rounded by 4, a line of 1 inside it in `ice` at 10%, and a soft shadow around it, black at 10%, blurred by 18 and 3 lower, none of which falls on the area. The marks round it are solid white and stand where a square corner would be. His own numbers, found by dragging on a page made for it (2026-12-28).
 
-**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the wash comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
+It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks. Any even tint with a hard edge looks like a slab laid on the page.
+
+While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+
+**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the edge and the shadow come in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
 
 **The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
 

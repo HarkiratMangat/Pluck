@@ -232,11 +232,15 @@ final class InkView: NSView {
     /// Four sheets around the selection, dimmed as one.
     private let shade = CALayer()
     private let veils = (0..<4).map { _ in CALayer() }
-    private let tint = CALayer(), marks = CAShapeLayer()
+    /// What the round corners leave over of the four sheets.
+    private let corners = (0..<4).map { _ in CAShapeLayer() }
+    private let tint = CALayer(), rim = CALayer(), marks = CAShapeLayer()
+    private var drawn = Rim()
     private let hint = HintLayer()
 
     /// One level, from the shortcut to the release. Low, so that the area never looks like a white box laid on the page.
-    private static let dimness: Float = 0.18
+    private static let dimness: Float = 0.24
+    private static let wash = 0.02, radius: CGFloat = 4
 
     override var isFlipped: Bool { true }
 
@@ -261,8 +265,19 @@ final class InkView: NSView {
             shade.addSublayer(veil)
         }
         veils[0].frame = bounds
-        tint.actions = Self.still
-        stage.addSublayer(tint)
+        let r = Self.radius, piece = CGMutablePath()
+        piece.move(to: .zero)
+        piece.addLine(to: CGPoint(x: r, y: 0))
+        piece.addArc(center: CGPoint(x: r, y: r), radius: r, startAngle: -.pi / 2, endAngle: .pi, clockwise: true)
+        piece.closeSubpath()
+        for corner in corners {
+            (corner.path, corner.fillColor, corner.contentsScale, corner.anchorPoint, corner.isHidden) = (piece, .black, scale, .zero, true)
+            corner.bounds = CGRect(x: 0, y: 0, width: r, height: r)
+            corner.actions = Self.still
+            shade.addSublayer(corner)
+        }
+        for l in [tint, rim] { l.actions = Self.still; stage.addSublayer(l) }
+        rim.contentsScale = scale
         marks.fillColor = nil
         marks.actions = Self.still
         marks.contentsScale = scale
@@ -275,7 +290,7 @@ final class InkView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private static let still: [String: CAAction] = ["bounds": NSNull(), "position": NSNull(), "path": NSNull(), "opacity": NSNull(), "sublayers": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull(), "shadowOpacity": NSNull(), "backgroundColor": NSNull(), "strokeColor": NSNull(), "lineWidth": NSNull()]
+    private static let still: [String: CAAction] = ["bounds": NSNull(), "position": NSNull(), "path": NSNull(), "opacity": NSNull(), "sublayers": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull(), "shadowOpacity": NSNull(), "transform": NSNull(), "cornerRadius": NSNull(), "contentsCenter": NSNull(), "backgroundColor": NSNull(), "strokeColor": NSNull(), "lineWidth": NSNull()]
 
     func showHint(_ text: String?, at pointer: CGPoint) {
         guard let text else { return hint.isHidden = true }
@@ -301,14 +316,23 @@ final class InkView: NSView {
         marks.lineWidth = line
         marks.strokeColor = (Ink.pointer.blended(withFraction: done, of: .white) ?? .white).cgColor
         marks.shadowOpacity = Float(Ink.pointerShadow.strength * (1 - done))
+        let r = min(Self.radius, s.width / 2, s.height / 2)
+        for (corner, (x, y)) in zip(corners, [(s.minX, s.minY), (s.maxX, s.minY), (s.minX, s.maxY), (s.maxX, s.maxY)]) {
+            corner.position = CGPoint(x: x, y: y)
+            corner.setAffineTransform(CGAffineTransform(scaleX: (x == s.minX ? r : -r) / Self.radius, y: (y == s.minY ? r : -r) / Self.radius))
+        }
         tint.frame = s
-        tint.backgroundColor = Ink.wash.withAlphaComponent(Ink.wash.alphaComponent * done).cgColor
-        for l in [tint, marks] { l.isHidden = false }
+        tint.cornerRadius = r
+        tint.backgroundColor = Ink.ice.withAlphaComponent(Self.wash * done).cgColor
+        rim.frame = s.insetBy(dx: -Rim.room, dy: -Rim.room)
+        if let (image, center) = drawn.around(s.size, scale: rim.contentsScale, radius: Self.radius) { rim.contents = image; rim.contentsCenter = center }
+        rim.opacity = Float(done)
+        for l in [tint, rim, marks] + corners { l.isHidden = false }
     }
 
     func clear() {
         for (i, veil) in veils.enumerated() { veil.frame = i == 0 ? bounds : .zero }
-        for l in [tint, marks] { l.isHidden = true }
+        for l in [tint, rim, marks] + corners { l.isHidden = true }
     }
 
     /// Beside the pointer, on whichever side has room.
@@ -327,7 +351,7 @@ final class InkView: NSView {
 
     /// The marks go at once, the shade right behind them.
     func lift(then done: @escaping () -> Void) {
-        for l in [tint, marks, hint] { l.isHidden = true }
+        for l in [tint, rim, marks, hint] { l.isHidden = true }
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
         fade(stage, to: 0, over: 0.2)
@@ -349,7 +373,7 @@ final class InkView: NSView {
     func fadeAway(then done: @escaping () -> Void) {
         CATransaction.begin()
         CATransaction.setCompletionBlock(done)
-        for l in [tint, marks] { fade(l, to: 0, over: 0.35) }
+        for l in [tint, rim, marks] { fade(l, to: 0, over: 0.35) }
         CATransaction.commit()
     }
 
@@ -361,6 +385,40 @@ final class InkView: NSView {
         animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0.6, 0.3, 1)
         target.opacity = value
         target.add(animation, forKey: "fade")
+    }
+}
+
+/// The line along the edge of the selection and the soft shadow around it, none of which falls on the words. One small picture whose
+/// middle is stretched, so that it costs the same for any size. Only an area too small for that is drawn anew as it grows.
+private struct Rim {
+    static let room: CGFloat = 32, line = 0.10, shadow = (strength: 0.10, blur: 18.0, drop: 3.0)
+    private var size = CGSize.zero
+
+    /// Nil while the last one still fits.
+    mutating func around(_ area: CGSize, scale: CGFloat, radius: CGFloat) -> (CGImage, CGRect)? {
+        let room = Self.room, most = 2 * room + 1, inner = CGSize(width: min(area.width, most), height: min(area.height, most))
+        guard inner != size else { return nil }
+        size = inner
+        let whole = CGSize(width: inner.width + 2 * room, height: inner.height + 2 * room), hole = CGRect(origin: CGPoint(x: room, y: room), size: inner)
+        guard let c = CGContext(data: nil, width: max(1, Int((whole.width * scale).rounded())), height: max(1, Int((whole.height * scale).rounded())), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.scaleBy(x: scale, y: scale)
+        func shape(_ r: CGRect, _ radius: CGFloat) -> CGPath { let k = max(0, min(radius, r.width / 2, r.height / 2)); return CGPath(roundedRect: r, cornerWidth: k, cornerHeight: k, transform: nil) }
+        c.saveGState()
+        c.addRect(CGRect(origin: .zero, size: whole)); c.addPath(shape(hole, radius)); c.clip(using: .evenOdd)
+        // Only the shadow is wanted, so what casts it stands far to the side.
+        let far = whole.width + 100
+        c.setShadow(offset: CGSize(width: far * scale, height: -Self.shadow.drop * scale), blur: Self.shadow.blur * scale, color: CGColor(gray: 0, alpha: Self.shadow.strength))
+        c.addPath(shape(hole.offsetBy(dx: -far, dy: 0), radius)); c.fillPath()
+        c.restoreGState()
+        if inner.width > 1, inner.height > 1 {
+            c.setStrokeColor(Ink.ice.withAlphaComponent(Self.line).cgColor); c.setLineWidth(1)
+            c.addPath(shape(hole.insetBy(dx: 0.5, dy: 0.5), radius - 0.5)); c.strokePath()
+        }
+        guard let image = c.makeImage() else { return nil }
+        // Along a side that is long enough, the one point in the middle is what stretches.
+        func middle(_ inner: CGFloat, _ whole: CGFloat) -> (CGFloat, CGFloat) { inner < most ? (0, 1) : ((whole - 1) / 2 / whole, 1 / whole) }
+        let (x, w) = middle(inner.width, whole.width), (y, h) = middle(inner.height, whole.height)
+        return (image, CGRect(x: x, y: y, width: w, height: h))
     }
 }
 

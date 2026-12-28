@@ -5,8 +5,8 @@ import SwiftUI
 /// cameras could not see. The blue appears only where Pluck touches the screen or its own mark, never on ordinary controls.
 enum Ink {
     static let pencil = NSColor(srgbRed: 0.55, green: 0.85, blue: 0.96, alpha: 1)
-    /// Over the area being captured. Bluer than the pencil, which is so pale that on a white page it is white.
-    static let wash = NSColor(srgbRed: 0.45, green: 0.72, blue: 0.95, alpha: 0.07)
+    /// Over the area being captured and along its edge, so little of it that the words stay as they are.
+    static let ice = NSColor(srgbRed: 0.745, green: 0.886, blue: 1, alpha: 1)
     /// Printing inks for icons and marks, deeper on light surfaces: about 3.6 to 1 on white, and no more.
     static let cyan = tone((0.110, 0.561, 0.788), (0.36, 0.80, 0.97)), magenta = tone((0.898, 0.314, 0.533), (1, 0.48, 0.70)), yellow = tone((0.733, 0.475, 0.012), (1, 0.80, 0.28))
     static let red = tone((0.906, 0.337, 0.263), (1, 0.55, 0.50)), green = tone((0.196, 0.600, 0.314), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75)), violet = tone((0.537, 0.447, 0.965), (0.73, 0.64, 1))
