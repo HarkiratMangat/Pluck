@@ -154,7 +154,6 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `ice` | `#BEE2FF` | the same | the area being captured: 2% over it, 10% along its edge. Nothing else |
 | `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
@@ -298,9 +297,9 @@ One big row for the everyday action. Below it the other captures, then History, 
 - A row that can't work right now stays, and says what is missing.
 
 ### Selection
-The screen dims by 24%, and the area stays clear. **Next to nothing lies on the words**: `ice`, `#BEE2FF`, at 2%. What shows the area is its edge: corners rounded by 4, a line of 1 inside it in `ice` at 10%, and a soft shadow around it, black at 10%, blurred by 18 and 3 lower, none of which falls on the area. The marks round it are solid white and stand where a square corner would be. His own numbers, found by dragging on a page made for it (2026-12-28).
+The screen dims by only 8%, and **the area is a little lighter than it was**: white at 10%. What shows the area is its edge: corners rounded by 4, a line of 1 inside it, white at 24%, and a soft shadow around it, black at 14%, blurred by 18 and 3 lower, none of which falls on the area. The marks round it are solid white and stand where a square corner would be. His own numbers, found by dragging on a page made for it (2026-12-28).
 
-It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks. Any even tint with a hard edge looks like a slab laid on the page.
+It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks, and his first numbers from that page (`#BEE2FF` at 2%, the line at 10%, dimming by 24%). TextSniper and macOS do the opposite: no dimming, gray at 25% on the area, a white line around it. Any even tint with a hard edge looks like a slab laid on the page.
 
 While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
