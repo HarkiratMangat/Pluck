@@ -11,13 +11,18 @@ enum Sky {
         /// The light behind the clouds: `sun` where it stands, and what it goes over into on both sides of it, to the farthest.
         var sun: Tone, near: Tone, far: Tone, farthest: Tone
         /// The top of a cloud, its underside, and what it casts on the ones behind it.
-        var top: Tone, under: Tone, shadow: Tone
+        var top: Tone, under: Tone, shadow: Tone, pale = Tone(0.95, 0.96, 1.00)
         /// `dim` is what is left of the light at its farthest.
         var brightness: Float, darkness: Float, strength: Float, dim: Float
+        /// How much paler every other cloud is than the light on it. By day they all are pale.
+        var paleness: Float
+        /// How far from the sun, from 0 to 1, each colour goes over into the next.
+        var turns: (SIMD2<Float>, SIMD2<Float>, SIMD2<Float>)
         static let day = Look(sun: Tone(1.00, 0.78, 0.56), near: Tone(1.00, 0.60, 0.74), far: Tone(0.74, 0.66, 0.97), farthest: Tone(0.50, 0.86, 0.96),
-                              top: Tone(1.00, 0.96, 0.94), under: Tone(0.66, 0.56, 0.94), shadow: Tone(0.50, 0.42, 0.74), brightness: 0.50, darkness: 0.20, strength: 0.86, dim: 0.80)
-        static let evening = Look(sun: Tone(1.00, 0.50, 0.57), near: Tone(0.96, 0.42, 0.68), far: Tone(0.62, 0.50, 0.98), farthest: Tone(0.30, 0.68, 0.94),
-                                  top: Tone(1.00, 0.80, 0.90), under: Tone(0.30, 0.22, 0.66), shadow: Tone(0.06, 0.04, 0.12), brightness: 0.14, darkness: 0.36, strength: 0.54, dim: 0.84)
+                              top: Tone(1.00, 0.96, 0.94), under: Tone(0.66, 0.56, 0.94), shadow: Tone(0.50, 0.42, 0.74), brightness: 0.50, darkness: 0.20, strength: 0.86, dim: 0.80, paleness: 0, turns: (.init(0.10, 0.34), .init(0.44, 0.64), .init(0.68, 0.84)))
+        static let evening = Look(sun: Tone(1.00, 0.63, 0.64), near: Tone(1.00, 0.50, 0.74), far: Tone(0.64, 0.56, 1.00), farthest: Tone(0.30, 0.76, 1.00),
+                                  top: Tone(1.00, 0.86, 0.94), under: Tone(0.30, 0.22, 0.66), shadow: Tone(0.06, 0.04, 0.12), brightness: 0.14, darkness: 0.36, strength: 0.54, dim: 0.96, paleness: 0.34,
+                                  turns: (.init(0.18, 0.32), .init(0.38, 0.50), .init(0.52, 0.66)))
     }
 
     /// What is seen of it.
@@ -36,12 +41,12 @@ enum Sky {
 
     /// From the back to the front: what is far away is small, high up, pale and slow. What is near is large, low and quick.
     private static func scene(_ look: Look) -> Scene? {
-        let plans: [(around: Int, speed: Double, blur: Int, shadow: Float, cloud: @Sendable (Float, Float) -> SIMD4<Float>)] = [
-            (560, 3, 0, 0, { haze($0, $1, 560) }),
-            (520, 6, 2, 0, Clouds(around: 520, count: 7, size: 40, foot: 0.28...0.50, strength: 0.60, seed: 22).at),
-            (700, 14, 2, 0.6, Clouds(around: 700, count: 5, size: 76, foot: 0.46...0.72, strength: 0.85, seed: 5).at),
-            (1000, 30, 1, 1, Clouds(around: 1000, count: 5, size: 118, foot: 0.70...0.86, strength: 1, seed: 23).at),
-            (1120, 54, 1, 1, below(Clouds(around: 1120, count: 5, size: 130, foot: 1.28...1.34, strength: 1, seed: 7).at))]
+        let plans: [(around: Int, speed: Double, blur: Int, shadow: Float, pale: Float, cloud: @Sendable (Float, Float) -> SIMD4<Float>)] = [
+            (560, 3, 0, 0, 0, { haze($0, $1, 560) }),
+            (520, 6, 2, 0, 1.7, Clouds(around: 520, count: 7, size: 40, foot: 0.28...0.50, strength: 0.60, seed: 22).at),
+            (700, 14, 2, 0.6, 0.9, Clouds(around: 700, count: 5, size: 76, foot: 0.46...0.72, strength: 0.85, seed: 5).at),
+            (1000, 30, 1, 1, 0.7, Clouds(around: 1000, count: 5, size: 118, foot: 0.70...0.86, strength: 1, seed: 23).at),
+            (1120, 54, 1, 1, 1.8, below(Clouds(around: 1120, count: 5, size: 130, foot: 1.28...1.34, strength: 1, seed: 7).at))]
         let made = Made(plans.count)
         DispatchQueue.concurrentPerform(iterations: plans.count) { i in
             let plan = plans[i], h = view.height
@@ -52,9 +57,9 @@ enum Sky {
             var cast = all
             if plan.shadow > 0 { soften(&cast, plan.around, h, 4) }
             let relief = all.indices.map { n -> SIMD4<Float> in
-                let up = all[n].x * look.brightness * look.strength, down = all[n].y * 0.6 * look.strength
+                let up = all[n].x * look.brightness * look.strength, down = all[n].y * 0.6 * look.strength, pale = all[n].z * plan.pale * look.paleness * look.strength
                 let shadow = plan.shadow > 0 ? cast[max(0, n / plan.around - 6) * plan.around + n % plan.around].w * plan.shadow * look.darkness * (1 - all[n].w) : 0
-                return SIMD4(look.top * up + look.under * down + look.shadow * shadow, up + down + shadow)
+                return SIMD4(look.top * up + look.pale * pale + look.under * down + look.shadow * shadow, up + pale + down + shadow)
             }
             let wide = plan.around + view.width
             if let cover = picture(all.map { SIMD4(repeating: $0.w * look.strength) }, plan.around, wide), let relief = picture(relief, plan.around, wide) {
@@ -78,7 +83,8 @@ enum Sky {
         let at = x / w + (y / Float(view.height) - 0.5) * 0.12 + (cloud(x, y, w, scale: 170, flat: 1.2, sizes: 3, seed: 51) - 0.5) * 0.30
         // 0 at the sun, 1 at the farthest from it.
         let away = abs((at - at.rounded(.down)) * 2 - 1)
-        let c = away < 0.36 ? mix(look.sun, look.near, smooth(0.10, 0.34, away)) : away < 0.66 ? mix(look.near, look.far, smooth(0.44, 0.64, away)) : mix(look.far, look.farthest, smooth(0.68, 0.84, away))
+        let (a1, a2, a3) = look.turns
+        let c = mix(mix(mix(look.sun, look.near, smooth(a1.x, a1.y, away)), look.far, smooth(a2.x, a2.y, away)), look.farthest, smooth(a3.x, a3.y, away))
         let a = 1 - (1 - look.dim) * smooth(0.10, 0.75, away)
         return SIMD4(c * a, a)
     }
@@ -88,8 +94,8 @@ enum Sky {
         { x, y in cloud(x, y) * smooth(60, 74, y) }
     }
 
-    /// How each of them is described, point by point: how much light falls on it from above, how much of it is underside, nothing, and how
-    /// thick it is. The first two are counted by the thickness already.
+    /// How each of them is described, point by point: how much light falls on it from above, how much of it is underside, how
+    /// pale it is, and how thick. The first three are counted by the thickness already.
 
     /// Far away: broad and thin, and open in places.
     @Sendable private static func haze(_ x: Float, _ y: Float, _ w: Float) -> SIMD4<Float> {
@@ -98,7 +104,7 @@ enum Sky {
 
     /// Clouds as they are built: round puffs, large in the middle and small at the ends, on a flatter foot. Open sky lies between them.
     private struct Clouds: Sendable {
-        private struct Puff { var x: Float, y: Float, r: Float, much: Float }
+        private struct Puff { var x: Float, y: Float, r: Float, much: Float, isPale: Bool }
         private var puffs: [Puff] = []
         private let around: Float, size: Float, strength: Float, seed: Int
 
@@ -113,33 +119,34 @@ enum Sky {
                     // Towards its ends a cloud gets lower and thinner, and frays: an upright end would look like an edge.
                     let t = Float(k) / 8 - 1, arch = max(0, 1 - t * t), soft = size * 0.06 + 2
                     puffs.append(Puff(x: x + t * long * 0.6 + (any(k + 20) - 0.5) * soft, y: down - arch * high * (0.1 + any(k + 40) * 1.05) + (any(k + 80) - 0.5) * soft, r: soft + arch * high * (0.5 + any(k + 60) * 0.55),
-                                      much: 0.22 + arch * 0.7))
+                                      much: 0.22 + arch * 0.7, isPale: i % 2 == 0))
                 }
             }
         }
 
-        private func thick(_ x: Float, _ y: Float) -> Float {
-            var sum: Float = 0
+        /// How thick it is there, and how much of that is a pale cloud.
+        private func thick(_ x: Float, _ y: Float) -> (Float, Float) {
+            var sum: Float = 0, pale: Float = 0
             for p in puffs {
                 var dx = abs(x - p.x)
                 dx = min(dx, around - dx)
                 let dy = y - p.y, d = (dx * dx * 0.7 + dy * dy) / (p.r * p.r * 3.2)
-                if d < 1 { sum += (1 - d) * (1 - d) * p.much }
+                if d < 1 { let k = (1 - d) * (1 - d) * p.much; sum += k; if p.isPale { pale += k } }
             }
-            return sum
+            return (sum, pale)
         }
 
         @Sendable func at(_ x: Float, _ y: Float) -> SIMD4<Float> {
             // Candy floss has no clean edge. It is pushed about less than the push itself is wide, or its edge folds into a straight line.
             let wide = max(24, size * 0.45)
             let u = x + (cloud(x, y, around, scale: wide, flat: 1, sizes: 4, seed: seed + 70) - 0.5) * wide * 0.7, v = y + (cloud(x, y, around, scale: wide, flat: 1, sizes: 4, seed: seed + 80) - 0.5) * wide * 0.55
-            let here = thick(u, v)
+            let (here, pale) = thick(u, v)
             guard here > 0 else { return .zero }
-            let light = max(-1, min(1, (here - thick(u, v - 3 - size * 0.04)) * 0.8))
+            let light = max(-1, min(1, (here - thick(u, v - 3 - size * 0.04).0) * 0.8))
             // Worn thin in places, down to a veil that the window shows through.
             let thin = 0.25 + smooth(0.30, 0.62, cloud(x, y, around, scale: max(50, size * 0.6), flat: 1.3, sizes: 3, seed: seed + 90)) * 0.75
             let much = smooth(0, 1.9, here) * strength * thin
-            return SIMD4(max(0, light) * much, max(0, -light) * much, 0, much)
+            return SIMD4(max(0, light) * much, max(0, -light) * much, pale / here * much, much)
         }
     }
 
@@ -238,7 +245,7 @@ struct MakerLine: View {
             }
         }
         .font(.system(size: 12)).foregroundStyle(isOver ? onSky : Ink.detail)
-        .shadow(color: .black.opacity(isOver && isEvening ? 0.45 : 0), radius: 2.5)
+        .shadow(color: .black.opacity(isOver && isEvening ? 0.8 : 0), radius: 3)
         .animation(.easeOut(duration: 0.3), value: isOver)
         .padding(.horizontal, 22).padding(.vertical, 9)
         .background { sky(0..<Sky.behind) }

@@ -465,16 +465,17 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 
 **The colour isn't the clouds' own: it is a light behind them, and it moves.** Warm where the light stands, then pink, lilac and aqua the farther away. It shows only through the clouds, never in the gaps. It is subtle (his word): once around in 110 s, over 900 points, the other way than the clouds. Nobody sees it go, but a cloud that was pink has turned lilac by the time it leaves. Each layer is lit from another part of the sky, so that neighbours differ in colour.
 
-**There are two of them: day in light mode, evening in dark mode.** The same clouds in the same places. Light mode is how it was meant; dark mode is to feel the same. Pale colours laid thinly over a dark window turn grey and brown, so there they are deeper, more of the window comes through, and the words are light.
+**There are two of them: day in light mode, evening in dark mode.** In the evening aqua takes a third of the sky, or it all looks purple. The same clouds in the same places. Light mode is how it was meant; dark mode is to feel the same. Pale colours laid thinly over a dark window turn grey and brown, so there they are deeper, more of the window comes through, and the words are light.
 
 | | Day | Evening |
 |---|---|---|
-| Where the light stands | peach `#FFC78F` | rose `#FF8091` |
-| Then | pink `#FF99BD` | pink `#F56BAD` |
-| Then | lilac `#BDA8F7` | lilac `#9E80FA` |
-| Farthest | aqua `#80DBF5` | aqua `#4DADF0` |
+| Where the light stands | peach `#FFC78F` | peach `#FFA1A3` |
+| Then | pink `#FF99BD` | pink `#FF80BD` |
+| Then | lilac `#BDA8F7` | lilac `#A38FFF` |
+| Farthest | aqua `#80DBF5` | aqua `#4DC2FF` |
 | Strength at most | 86% | 54% |
-| The words | `#3D2E5C` | white 95%, with a soft dark shadow |
+| Pale clouds | all of them | every other one, up to 60% paler than its light (`#F2F5FF`), most of all the far ones and the front bank |
+| The words | `#3D2E5C` | white 95%, with a soft dark shadow (80%, 3) |
 | The heart | `#DB3D6B` | `#FF6B99` |
 
 | | |
