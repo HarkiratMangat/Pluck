@@ -7,7 +7,7 @@ struct WelcomeView: View {
 
     var close: () -> Void, skip: () -> Void
     @ObservedObject private var preferences = Preferences.shared
-    @StateObject private var permission = Permission()
+    @StateObject private var permission = Permission(asksFirst: true)
     @State private var step: Step
     @State private var startsAtLogin = LoginItem.isOn
     @State private var hasCaptured = false

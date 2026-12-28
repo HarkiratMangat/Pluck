@@ -13,7 +13,7 @@ struct BackdropPicker: View {
             Labelled("Window background", says)
             HStack(spacing: 12) {
                 ForEach(Backdrop.allCases) { b in
-                    Button { backdrop = b } label: { tile(b) }.buttonStyle(.plain)
+                    Button(b.title) { backdrop = b }.buttonStyle(Tile(backdrop: b, wallpaper: wallpaper, isOn: b == backdrop))
                         .accessibilityLabel(b.title).accessibilityHint(b.says).accessibilityAddTraits(b == backdrop ? .isSelected : [])
                 }
             }
@@ -28,16 +28,23 @@ struct BackdropPicker: View {
         if backdrop == .wallpaper, isFound == false { return "macOS doesn’t let Pluck read this wallpaper without asking, so it looks like Tinted for now." }
         return backdrop.says
     }
+}
 
-    private func tile(_ b: Backdrop) -> some View {
-        let isOn = b == backdrop, shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        return VStack(spacing: 5) {
-            MiniDesk(backdrop: b, wallpaper: wallpaper)
+/// Pressed, only the ring answers. The usual dimming thins every layer by itself, and the window behind shows through the one in front.
+private struct Tile: ButtonStyle {
+    var backdrop: Backdrop
+    var wallpaper: CGImage?
+    var isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous), ring = isOn ? 1 : configuration.isPressed ? 0.45 : 0
+        VStack(spacing: 5) {
+            MiniDesk(backdrop: backdrop, wallpaper: wallpaper)
                 .frame(height: 66)
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
-                .overlay(shape.inset(by: -2.5).stroke(Color.accentColor, lineWidth: 2).opacity(isOn ? 1 : 0))
-            Text(b.title).font(.system(size: 11, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? .primary : Ink.detail)
+                .overlay(shape.inset(by: -2.5).stroke(Color.accentColor, lineWidth: 2).opacity(ring).animation(.easeOut(duration: 0.12), value: ring))
+            configuration.label.font(.system(size: 11, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? .primary : Ink.detail)
         }
         .contentShape(Rectangle())
     }
@@ -52,7 +59,8 @@ private struct MiniDesk: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, window = CGRect(x: w * 0.30, y: h * 0.26, width: w * 0.58, height: h * 0.60), shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
             ZStack(alignment: .topLeading) {
-                desk(w, h, other: true)
+                desk(w, h)
+                other(w, h)
                 ground(w, h)
                     .mask(alignment: .topLeading) { shape.frame(width: window.width, height: window.height).offset(x: window.minX, y: window.minY) }
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
@@ -63,20 +71,27 @@ private struct MiniDesk: View {
         }
     }
 
-    /// The wallpaper, and on it a window of another app.
-    @ViewBuilder private func desk(_ w: CGFloat, _ h: CGFloat, other: Bool) -> some View {
-        ZStack(alignment: .topLeading) {
-            if let wallpaper { Image(decorative: wallpaper, scale: 1).resizable().scaledToFill().frame(width: w, height: h).clipped() }
-            else { Color(white: scheme == .dark ? 0.30 : 0.74) }
-            if other { RoundedRectangle(cornerRadius: 4).fill(Color(red: 1, green: 0.62, blue: 0.26)).frame(width: w * 0.46, height: h * 0.50).offset(x: w * 0.08, y: h * 0.14) }
-        }
+    @ViewBuilder private func desk(_ w: CGFloat, _ h: CGFloat) -> some View {
+        if let wallpaper { Image(decorative: wallpaper, scale: 1).resizable().scaledToFill().frame(width: w, height: h).clipped() }
+        else { Color(white: scheme == .dark ? 0.30 : 0.74) }
+    }
+
+    /// A window of another app.
+    private func other(_ w: CGFloat, _ h: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 4).fill(Color(red: 1, green: 0.62, blue: 0.26)).frame(width: w * 0.46, height: h * 0.50).offset(x: w * 0.08, y: h * 0.14)
     }
 
     @ViewBuilder private func ground(_ w: CGFloat, _ h: CGFloat) -> some View {
-        let tint = scheme == .dark ? Color(white: 0.11).opacity(0.62) : Color.white.opacity(0.62)
+        let isDark = scheme == .dark
         switch backdrop {
-        case .wallpaper: desk(w, h, other: false).overlay(tint)
-        case .seeThrough: desk(w, h, other: true).blur(radius: 6, opaque: true).overlay(tint)
+        case .wallpaper: desk(w, h).overlay(isDark ? Color(white: 0.11).opacity(0.62) : Color.white.opacity(0.62))
+        case .seeThrough:
+            // Measured on a real window with an orange one behind it: this much of the colour comes through, and its edge is lost.
+            ZStack(alignment: .topLeading) {
+                desk(w, h).blur(radius: 6, opaque: true)
+                other(w, h).blur(radius: 4)
+            }
+            .overlay(isDark ? Color(red: 0.14, green: 0.133, blue: 0.145).opacity(0.76) : Color(white: 0.88).opacity(0.74))
         case .tinted:
             let mean = wallpaper.flatMap(Self.mean) ?? .gray
             Color(nsColor: .windowBackgroundColor).overlay(mean.opacity(0.16))

@@ -62,7 +62,7 @@ A mark is **three squares long**. Where the marks themselves lead, in the pointe
 - The pointer turns into the selection by going from Large to Medium.
 - One exception: in the app icon at 32 pixels and below the marks are thicker and shorter, to be seen at all.
 
-Colours: the ink of what they hold, at 65% round the open tab. White round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
+Colours: the ink of what they hold, at 65% round the open tab. White at 80% round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
 
 In the code there is one way to draw them, and it takes a size: small, medium or large. It takes no gap, length or thickness, so nothing can drift.
 
@@ -154,7 +154,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `pencil` | `#8CD9F5` | the same | the tint of the area being captured, and the ruling of the welcome picture. Never on a control |
+| `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
 | `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
@@ -221,7 +221,7 @@ Settings, History and the notification lie on the same sheet, `Glass`: what is b
 | Tinted | macOS's flat colour of the wallpaper (`windowBackground`), no tint of ours | nothing |
 | Plain | the solid window colour | nothing |
 
-It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
+It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. **Each shows what the window really does**: for See-Through the colours were measured on a real window with an orange one behind it, so 24% of what is behind comes through in dark and 26% in light, with its edge blurred by 4. Pressed, a tile answers with its ring at 45% and never dims: dimming thins each layer by itself, and the window behind showed through the one in front. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
 
 **Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so for as long as the button is down Pluck asks the window server with every picture the display shows, and lets the ground follow 0.05 s behind. It is not asked at any other time: in Mission Control it tells where the small picture of the window is, and the ground jumped there. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
 
@@ -297,9 +297,9 @@ One big row for the everyday action. Below it the other captures, then History, 
 - A row that can't work right now stays, and says what is missing.
 
 ### Selection
-The screen dims by 28%, and the area stays clear under a tint of `pencil` at 18%. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+The screen dims by 18%, and the area stays clear under a wash of the pointer's own `#0A86C8` at 10%. The marks round it are white at 80%. It was 28%, `pencil` at 18% and solid white until 2026-12-27, which looked like a white box laid on the page: "it feels a bit too solid white". `pencil` is so pale that on white paper it is white, while the deeper blue tints a light page and a dark one alike. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
-**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the tint comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
+**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white (80%), while the wash comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
 
 **The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
 
@@ -427,7 +427,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
-| Better handwriting | Not there: "For what Pluck isn't sure of. Also reads Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Only used where Pluck isn't sure. Takes a few seconds there.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
+| Better handwriting | Not there: "Reads messy writing better. Adds Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
@@ -564,6 +564,7 @@ Under a quarter of a second. It shows where something came from or that somethin
 | A preview shows what changed | 0.7 s, fading, the one exception |
 
 - Nothing moves while an area is being drawn, except the frame itself.
+- **Nothing that is drawn waits for macOS to answer.** Whether Pluck starts at login and may record the screen is asked in the background, and a tab begins with the last answer. Asked first, they held General back by 0.1 s.
 - Nothing in a pane moves when the tab changes. Only the highlight travels.
 - With Reduce Motion the notification only fades, and everything else changes at once.
 - Nothing runs while Pluck rests.

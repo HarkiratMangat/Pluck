@@ -171,7 +171,14 @@ final class Windows: NSObject, NSWindowDelegate {
 }
 
 enum LoginItem {
+    /// macOS takes a while to say, so nothing that is drawn waits for it.
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    /// What macOS said last.
+    @MainActor private(set) static var wasOn = false
+    @MainActor static func look() async -> Bool {
+        wasOn = await Task.detached(priority: .userInitiated) { isOn }.value
+        return wasOn
+    }
     static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
     static func set(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
 }
@@ -179,24 +186,44 @@ enum LoginItem {
 /// Screen recording is granted in System Settings and noticed here.
 @MainActor
 final class Permission: ObservableObject {
-    @Published private(set) var isGranted = ScreenGrabber.isAllowed
+    @Published private(set) var isGranted: Bool
     /// Granted, but only a fresh start of the app will feel it.
     @Published private(set) var needsRestart = false
     private var timer: Timer?
-    private var checking = false
+    private var checking = false, isWatching = false
+    /// What macOS said last. A tab of Settings starts from that and asks in the background, since the answer takes 10 ms or more.
+    private static var last: Bool?
 
-    func watch() {
-        check()
-        guard timer == nil, !isGranted else { return }
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+    init(asksFirst: Bool = false) {
+        let known = asksFirst ? nil : Self.last
+        isGranted = known ?? ScreenGrabber.isAllowed
+        Self.last = isGranted
     }
 
-    func stop() { timer?.invalidate(); timer = nil }
+    func watch() {
+        isWatching = true
+        look()
+    }
 
-    private func check() {
-        if ScreenGrabber.isAllowed { isGranted = true; needsRestart = false; return stop() }
+    func stop() { isWatching = false; timer?.invalidate(); timer = nil }
+
+    private func look() {
+        Task { [weak self] in
+            let isAllowed = await Task.detached(priority: .userInitiated) { ScreenGrabber.isAllowed }.value
+            Self.last = isAllowed
+            self?.heard(isAllowed)
+        }
+    }
+
+    private func heard(_ isAllowed: Bool) {
+        guard isWatching else { return }
+        if isGranted != isAllowed { isGranted = isAllowed }
+        if isAllowed { needsRestart = false; return stop() }
+        if timer == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
         guard !checking, let me = Bundle.main.executableURL else { return }
         checking = true
         let probe = Process()

@@ -33,7 +33,7 @@ Pluck goes online in exactly two cases: when you press **Check for Updates**, an
 1. Download `Pluck-<version>.zip` from the [latest release](https://github.com/HarkiratMangat/Pluck/releases/latest), open it, and drag **Pluck** into Applications.
 2. Open it. macOS will refuse the first time, because Pluck is signed with a free certificate and not Apple's $99-a-year one.
 3. Go to **System Settings, Privacy & Security**, scroll down and press **Open Anyway**. You only do this once.
-4. Allow screen recording when Pluck asks. macOS wants it restarted after that, and the welcome goes on from there.
+4. Allow screen recording when Pluck asks. macOS wants it restarted after that, and the welcome goes on from there. Now and then macOS asks again whether Pluck may "bypass the system private window picker". It asks that of every app that can see the screen, and **Allow** is the answer that keeps Pluck working.
 
 Prefer Terminal? This replaces step 3:
 

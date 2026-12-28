@@ -562,6 +562,28 @@ enum Rehearsal {
             await watch("out", 240) { ink.ink.fades.stage }
             print("lifted \(isDone)")
             ink.orderOut(nil)
+        case "switching": // switching: how long each tab of Settings takes to be there, the first time and again, without a window on screen
+            let place = SettingsPlace(), host = NSHostingView(rootView: SettingsView(place: place)), window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.usual), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            if words.count > 1 {  // switching general: only that one and About in turn, for ten seconds, to be looked into with `sample`
+                let end = Date().addingTimeInterval(10)
+                while Date() < end { for pane in [SettingsPane.general, .about] { place.pane = pane; host.layoutSubtreeIfNeeded(); CATransaction.flush(); try? await Task.sleep(for: .milliseconds(20)) } }
+                return
+            }
+            for round in ["first", "again"] {
+                var times: [String] = []
+                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .about, .general] {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    let t = CFAbsoluteTimeGetCurrent()
+                    place.pane = pane
+                    host.layoutSubtreeIfNeeded()
+                    CATransaction.flush()
+                    times.append("\(pane) \(Int((CFAbsoluteTimeGetCurrent() - t) * 1000))")
+                }
+                print("switching, \(round), ms:", times.joined(separator: ", "))
+            }
         case "render": // render pane file [dark|light] [width height]: Settings as a picture, without a window on screen
             let place = SettingsPlace(), size = words.count > 5 ? NSSize(width: Double(words[4])!, height: Double(words[5])!) : SettingsView.usual
             place.pane = SettingsPane(rawValue: Int(words[1])!)!

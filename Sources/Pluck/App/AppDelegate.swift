@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Windows.shared.showWelcome()
             #endif
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm(); Task { _ = await LoginItem.look() } }
         if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", .done, Ink.green), near: nil) }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.6) { Icon.warm() }
         EmojiTable.folder = History.folder

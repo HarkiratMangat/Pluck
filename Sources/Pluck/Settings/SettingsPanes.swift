@@ -31,7 +31,7 @@ private struct StaySlider: View {
 struct GeneralPane: View {
     @ObservedObject private var preferences = Preferences.shared
     @StateObject private var permission = Permission()
-    @State private var startsAtLogin = LoginItem.isOn
+    @State private var startsAtLogin = LoginItem.wasOn
     @State private var loginProblem: String?
 
     var body: some View {
@@ -86,19 +86,20 @@ struct GeneralPane: View {
                 }
             }
         }
-        .onAppear { permission.watch(); startsAtLogin = LoginItem.isOn }
+        .onAppear { permission.watch() }
+        .task { startsAtLogin = await LoginItem.look() }
         .onDisappear { permission.stop() }
     }
 
     private func changeLogin(_ on: Bool) {
-        guard on != LoginItem.isOn else { return }
+        guard on != LoginItem.wasOn else { return }
         do {
             try LoginItem.set(on)
             loginProblem = LoginItem.needsApproval ? "Approve Pluck in System Settings, under Login Items." : nil
         } catch {
             loginProblem = "macOS refused: \(error.localizedDescription)"
-            startsAtLogin = LoginItem.isOn
         }
+        Task { startsAtLogin = await LoginItem.look() }
     }
 }
 
@@ -391,7 +392,8 @@ struct ShortcutField: View {
         HStack(spacing: 6) {
             Button { isRecording ? stop() : start() } label: {
                 Text(label)
-                    .foregroundStyle(isRecording || shortcut == nil ? .secondary : .primary)
+                    // Quieter than a shortcut that is set, but never as faint as a button that can't be used.
+                    .foregroundStyle(isRecording || shortcut == nil ? Ink.detail : .primary)
                     .frame(minWidth: 118)
             }
             .help(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
@@ -511,7 +513,7 @@ private struct HandwritingRow: View {
         switch download.state {
         case .absent:
             LabeledContent { Button("Download \(ReaderDownload.said(ReaderDownload.size))") { download.start() } } label: {
-                Labelled("Better handwriting", "For what Pluck isn’t sure of. Also reads Hebrew.")
+                Labelled("Better handwriting", "Reads messy writing better. Adds Hebrew.")
             }
         case .loading(let n):
             LabeledContent {
@@ -527,7 +529,7 @@ private struct HandwritingRow: View {
                 Button(n > 0 ? "Continue" : "Try Again") { download.start() }
             } label: { Labelled("Better handwriting", n > 0 ? "Stopped at \(ReaderDownload.said(n)). \(why)" : "The download didn’t start. \(why)") }
         case .ready:
-            Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Only used where Pluck isn’t sure. Takes a few seconds there.") }
+            Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
             LabeledContent { Button("Remove…") { isRemoving = true } } label: { Labelled("Extra reader", "\(ReaderDownload.said(ReaderDownload.size)) on this Mac.") }
                 .confirmationDialog("Remove the extra reader?", isPresented: $isRemoving) {
                     Button("Remove", role: .destructive) { download.remove() }

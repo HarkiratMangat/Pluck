@@ -235,8 +235,8 @@ final class InkView: NSView {
     private let tint = CALayer(), marks = CAShapeLayer()
     private let hint = HintLayer()
 
-    /// One level, from the shortcut to the release.
-    private static let dimness: Float = 0.28
+    /// One level, from the shortcut to the release. All three are low, so that the area never looks like a white box laid on the page.
+    private static let dimness: Float = 0.18, wash = 0.10, whiteness = 0.8
 
     override var isFlipped: Bool { true }
 
@@ -297,9 +297,9 @@ final class InkView: NSView {
         let from = CropMarks.Size.large, to = CropMarks.Size.medium, line = from.line + (to.line - from.line) * done
         marks.path = CropMarks.path(around: s, line: line, squares: from.squares + (to.squares - from.squares) * done)
         marks.lineWidth = line
-        marks.strokeColor = (Ink.pointer.blended(withFraction: done, of: .white) ?? .white).cgColor
+        marks.strokeColor = (Ink.pointer.blended(withFraction: done, of: .white.withAlphaComponent(Self.whiteness)) ?? .white).cgColor
         tint.frame = s
-        tint.backgroundColor = Ink.pencil.withAlphaComponent(0.18 * done).cgColor
+        tint.backgroundColor = Ink.pointer.withAlphaComponent(Self.wash * done).cgColor
         for l in [tint, marks] { l.isHidden = false }
     }
 

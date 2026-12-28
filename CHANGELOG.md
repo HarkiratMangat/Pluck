@@ -9,7 +9,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - **Tools for the text in History**: bold, italic, underline, strikethrough, highlight, links, lists, upper and lower case. Tidy joins broken lines, takes out blank lines and extra spaces, and applies your Clean Up settings. Copy as plain text, Markdown or one paragraph, or share. On a Mac with Apple Intelligence, Apple's Writing Tools are one click away. Formatting goes along when you copy, and captures without any copy exactly as before.
 - History's sidebar can be hidden, and comes out when the pointer goes to the left edge. The foot says how many words, characters and lines there are, and exactly when it was captured.
 - **The menu bar icon says what happened**: the icon of what was copied, or of what went wrong, in its colour. It used to show the same tick for everything.
-- The pointer for selecting is made of crop marks, and they become the corners of the selection as you drag.
+- The pointer for selecting is made of crop marks, and they become the corners of the selection as you drag. The selection itself is softer: less dimming round it, and a light wash of blue in place of near white.
 - **Click the menu bar icon to capture**, if you like: a new setting under General. The menu is then a right-click away.
 - Settings: the sidebar can be collapsed to icons. Text and Clean Up show what they do in a clearer preview. The language is chosen from a list you can search, by name. About shows which permissions Pluck has, and what each is for.
 - Settings and History always take their colours from your wallpaper, whatever other window lies behind them. They follow along when you choose another one, and with wallpapers that change with light and dark or through the day. In Settings, the crop marks close in on the tab you choose.
@@ -22,6 +22,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - **A new sound**, also called Pluck, is the default: a soft rise. The older sound of that name is now called String, and your own choice stays. When something goes wrong, or no text is found, you hear that too. None turns both off.
 - **The window buttons, switches, tabs and sliders have macOS's current look**, instead of the one of 2023. On macOS 26 and later, buttons and toolbars are real glass.
 - **The welcome teaches Pluck in five short steps**: the permissions, a first capture, the two keys, and where everything is. It goes on where it was after macOS has Pluck restart. Go back and forward with the arrows, or skip it.
+- General in Settings opens more than twice as fast.
 - **Choose what windows lie on**, under Appearance in General: your wallpaper, whatever is behind the window, one soft color, or plain light and dark.
 - **Use exact text from apps**, on for new people and off for everyone who updates. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Chrome and apps built like it, such as Discord, share theirs only when told to, so Pluck tells them while you capture and stops five minutes later. The first capture there may still be read the ordinary way. Where an app doesn't share its text, everything works as before.
 
