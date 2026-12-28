@@ -463,13 +463,17 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 | The words | | | |
 | A front bank | 130 | below the words, never over them | 54 |
 
+**The colour isn't the clouds' own: it is a light behind them, and it moves.** Warm where the light stands, then pink, lilac and aqua the farther away. It shows only through the clouds, never in the gaps. It is subtle (his word): once around in 110 s, over 900 points, the other way than the clouds. Nobody sees it go, but a cloud that was pink has turned lilac by the time it leaves. Each layer is lit from another part of the sky, so that neighbours differ in colour.
+
 **There are two of them: day in light mode, evening in dark mode.** The same clouds in the same places. Light mode is how it was meant; dark mode is to feel the same. Pale colours laid thinly over a dark window turn grey and brown, so there they are deeper, more of the window comes through, and the words are light.
 
 | | Day | Evening |
 |---|---|---|
-| Aqua, lilac | `#87DEF2` `#C2ADF5` | `#57B8F0` `#A88AFA` |
-| Pink, peach | `#FF9EC2` `#FFC299` | `#FA7AB8` `#FF878C` |
-| Strength at most | 80% | 52% |
+| Where the light stands | peach `#FFC78F` | rose `#FF8091` |
+| Then | pink `#FF99BD` | pink `#F56BAD` |
+| Then | lilac `#BDA8F7` | lilac `#9E80FA` |
+| Farthest | aqua `#80DBF5` | aqua `#4DADF0` |
+| Strength at most | 86% | 54% |
 | The words | `#3D2E5C` | white 95%, with a soft dark shadow |
 | The heart | `#DB3D6B` | `#FF6B99` |
 
@@ -482,9 +486,9 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
 - **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.
-- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, and out of sight nothing moves.
+- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, at 30 pictures a second, and out of sight nothing moves.
 - It is the one place in Pluck that is there for fun, and it stays the only one.
-- **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode.
+- **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode; a colour of its own for each cloud, which stood still; a light that crosses in 17 s, too much.
 
 ### Hints
 Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.

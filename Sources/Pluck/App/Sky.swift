@@ -5,44 +5,66 @@ import SwiftUI
 enum Sky {
     typealias Tone = SIMD3<Float>
 
-    /// The same clouds in the colours of the day and of the evening. A pale colour laid thinly over a dark window turns grey or brown,
-    /// so there they are deeper, and the words before them are light.
+    /// The same clouds by day and in the evening. A pale colour laid thinly over a dark window turns grey or brown, so there the light is
+    /// deeper, and the words before it are pale.
     struct Look: Sendable {
-        var aqua: Tone, lilac: Tone, pink: Tone, peach: Tone
-        /// Where the light falls on a cloud, its underside, and what it casts on the ones behind it.
-        var light: Tone, shade: Tone, shadow: Tone
-        var brightness: Float, darkness: Float, strength: Float
-        static let day = Look(aqua: Tone(0.53, 0.87, 0.95), lilac: Tone(0.76, 0.68, 0.96), pink: Tone(1.00, 0.62, 0.76), peach: Tone(1.00, 0.76, 0.60),
-                              light: Tone(1.00, 0.95, 0.93), shade: Tone(0.70, 0.60, 0.94), shadow: Tone(0.50, 0.42, 0.74), brightness: 0.55, darkness: 0.20, strength: 0.80)
-        static let evening = Look(aqua: Tone(0.34, 0.72, 0.94), lilac: Tone(0.66, 0.54, 0.98), pink: Tone(0.98, 0.48, 0.72), peach: Tone(1.00, 0.53, 0.55),
-                                  light: Tone(1.00, 0.76, 0.88), shade: Tone(0.44, 0.34, 0.84), shadow: Tone(0.06, 0.04, 0.12), brightness: 0.35, darkness: 0.36, strength: 0.52)
+        /// The light behind the clouds: `sun` where it stands, and what it goes over into on both sides of it, to the farthest.
+        var sun: Tone, near: Tone, far: Tone, farthest: Tone
+        /// The top of a cloud, its underside, and what it casts on the ones behind it.
+        var top: Tone, under: Tone, shadow: Tone
+        /// `dim` is what is left of the light at its farthest.
+        var brightness: Float, darkness: Float, strength: Float, dim: Float
+        static let day = Look(sun: Tone(1.00, 0.78, 0.56), near: Tone(1.00, 0.60, 0.74), far: Tone(0.74, 0.66, 0.97), farthest: Tone(0.50, 0.86, 0.96),
+                              top: Tone(1.00, 0.96, 0.94), under: Tone(0.66, 0.56, 0.94), shadow: Tone(0.50, 0.42, 0.74), brightness: 0.50, darkness: 0.20, strength: 0.86, dim: 0.80)
+        static let evening = Look(sun: Tone(1.00, 0.50, 0.57), near: Tone(0.96, 0.42, 0.68), far: Tone(0.62, 0.50, 0.98), farthest: Tone(0.30, 0.68, 0.94),
+                                  top: Tone(1.00, 0.80, 0.90), under: Tone(0.30, 0.22, 0.66), shadow: Tone(0.06, 0.04, 0.12), brightness: 0.14, darkness: 0.36, strength: 0.54, dim: 0.84)
     }
 
     /// What is seen of it.
     static let view = (width: 400, height: 92)
 
     /// One layer: a strip that shows the same at its end as at its beginning, so that it can go round for ever. One picture, and not
-    /// two side by side, whose edges would show as a line.
-    struct Band: @unchecked Sendable { var picture: CGImage, around: Int, seconds: Double }
-    static let day = bands(.day), evening = bands(.evening)
-    static func bands(_ isEvening: Bool) -> [Band]? { isEvening ? evening : day }
-    /// How many of them are behind the words. The last one passes before them, below the line.
+    /// two side by side, whose edges would show as a line. `cover` is how thick the clouds are, and lets the light through in their shape.
+    /// `relief` lies on top: their lit heads, their undersides and their shadows.
+    struct Band: @unchecked Sendable { var cover: CGImage, relief: CGImage, around: Int, seconds: Double }
+    /// `light` goes the other way, behind all of the layers.
+    struct Scene: @unchecked Sendable { var bands: [Band], light: CGImage, around: Int, seconds: Double }
+    static let day = scene(.day), evening = scene(.evening)
+    static func scene(_ isEvening: Bool) -> Scene? { isEvening ? evening : day }
+    /// How many of the layers are behind the words. The last one passes before them, below the line.
     static let behind = 4
 
     /// From the back to the front: what is far away is small, high up, pale and slow. What is near is large, low and quick.
-    private static func bands(_ look: Look) -> [Band]? {
-        let plans: [(around: Int, speed: Double, blur: Int, shadow: Float, tone: @Sendable (Float, Float) -> SIMD4<Float>)] = [
-            (560, 3, 0, 0, { haze($0, $1, 560, look) }),
-            (520, 6, 2, 0, Clouds(around: 520, count: 7, size: 40, foot: 0.28...0.50, tones: [look.lilac, look.aqua, look.lilac, look.peach], strength: 0.60, look: look, seed: 22).tone),
-            (700, 14, 2, 0.6, Clouds(around: 700, count: 5, size: 76, foot: 0.46...0.72, tones: [look.peach, look.lilac, look.aqua], strength: 0.85, look: look, seed: 5).tone),
-            (1000, 30, 1, 1, Clouds(around: 1000, count: 5, size: 118, foot: 0.70...0.86, tones: [look.pink, look.aqua, look.pink, look.lilac, look.pink], strength: 1, look: look, seed: 23).tone),
-            (1120, 54, 1, 1, below(Clouds(around: 1120, count: 5, size: 130, foot: 1.28...1.34, tones: [look.pink, look.lilac, look.peach], strength: 1, look: look, seed: 7).tone))]
+    private static func scene(_ look: Look) -> Scene? {
+        let plans: [(around: Int, speed: Double, blur: Int, shadow: Float, cloud: @Sendable (Float, Float) -> SIMD4<Float>)] = [
+            (560, 3, 0, 0, { haze($0, $1, 560) }),
+            (520, 6, 2, 0, Clouds(around: 520, count: 7, size: 40, foot: 0.28...0.50, strength: 0.60, seed: 22).at),
+            (700, 14, 2, 0.6, Clouds(around: 700, count: 5, size: 76, foot: 0.46...0.72, strength: 0.85, seed: 5).at),
+            (1000, 30, 1, 1, Clouds(around: 1000, count: 5, size: 118, foot: 0.70...0.86, strength: 1, seed: 23).at),
+            (1120, 54, 1, 1, below(Clouds(around: 1120, count: 5, size: 130, foot: 1.28...1.34, strength: 1, seed: 7).at))]
         let made = Made(plans.count)
         DispatchQueue.concurrentPerform(iterations: plans.count) { i in
-            let plan = plans[i]
-            if let picture = drawn(plan.around, plan.around + view.width, blur: plan.blur, shadow: (look.shadow, look.darkness * plan.shadow), plan.tone) { made.set(i, Band(picture: picture, around: plan.around, seconds: Double(plan.around) / plan.speed)) }
+            let plan = plans[i], h = view.height
+            var all = [SIMD4<Float>](repeating: .zero, count: plan.around * h)
+            for y in 0..<h { for x in 0..<plan.around { all[y * plan.around + x] = plan.cloud(Float(x), Float(y)) } }
+            if plan.blur > 0 { soften(&all, plan.around, h, plan.blur) }
+            // Each cloud casts a soft shadow a little below itself, which lifts it off what is behind.
+            var cast = all
+            if plan.shadow > 0 { soften(&cast, plan.around, h, 4) }
+            let relief = all.indices.map { n -> SIMD4<Float> in
+                let up = all[n].x * look.brightness * look.strength, down = all[n].y * 0.6 * look.strength
+                let shadow = plan.shadow > 0 ? cast[max(0, n / plan.around - 6) * plan.around + n % plan.around].w * plan.shadow * look.darkness * (1 - all[n].w) : 0
+                return SIMD4(look.top * up + look.under * down + look.shadow * shadow, up + down + shadow)
+            }
+            let wide = plan.around + view.width
+            if let cover = picture(all.map { SIMD4(repeating: $0.w * look.strength) }, plan.around, wide), let relief = picture(relief, plan.around, wide) {
+                made.set(i, Band(cover: cover, relief: relief, around: plan.around, seconds: Double(plan.around) / plan.speed))
+            }
         }
-        return made.all
+        // So wide and so slow that nobody sees it go: a cloud drifts through it and has turned from pink to lilac.
+        let around = 900
+        guard let bands = made.all, let light = picture((0..<around * view.height).map { light(Float($0 % around), Float($0 / around), Float(around), look) }, around, around + view.width) else { return nil }
+        return Scene(bands: bands, light: light, around: around, seconds: 110)
     }
     private final class Made: @unchecked Sendable {
         private var bands: [Band?], lock = NSLock()
@@ -51,25 +73,38 @@ enum Sky {
         var all: [Band]? { let b = bands.compactMap { $0 }; return b.count == bands.count ? b : nil }
     }
 
-    /// Never higher than the foot of the words, which stand at the middle: it passes before them.
-    private static func below(_ tone: @escaping @Sendable (Float, Float) -> SIMD4<Float>) -> @Sendable (Float, Float) -> SIMD4<Float> {
-        { x, y in var t = tone(x, y); t.w *= smooth(60, 74, y); return t }
+    /// The light behind them. From the sun outwards it cools and dims, slanting a little, and its borders wander.
+    private static func light(_ x: Float, _ y: Float, _ w: Float, _ look: Look) -> SIMD4<Float> {
+        let at = x / w + (y / Float(view.height) - 0.5) * 0.12 + (cloud(x, y, w, scale: 170, flat: 1.2, sizes: 3, seed: 51) - 0.5) * 0.30
+        // 0 at the sun, 1 at the farthest from it.
+        let away = abs((at - at.rounded(.down)) * 2 - 1)
+        let c = away < 0.36 ? mix(look.sun, look.near, smooth(0.10, 0.34, away)) : away < 0.66 ? mix(look.near, look.far, smooth(0.44, 0.64, away)) : mix(look.far, look.farthest, smooth(0.68, 0.84, away))
+        let a = 1 - (1 - look.dim) * smooth(0.10, 0.75, away)
+        return SIMD4(c * a, a)
     }
 
-    /// Far away: broad and thin, aqua going over into lilac, and open in places.
-    @Sendable private static func haze(_ x: Float, _ y: Float, _ w: Float, _ look: Look) -> SIMD4<Float> {
-        SIMD4(mix(look.aqua, look.lilac, smooth(0.38, 0.62, cloud(x, y, w, scale: 190, seed: 11))), smooth(0.40, 0.72, cloud(x, y, w, scale: 130, flat: 1.5, sizes: 3, seed: 3)) * 0.42 * look.strength)
+    /// Never higher than the foot of the words, which stand at the middle: it passes before them.
+    private static func below(_ cloud: @escaping @Sendable (Float, Float) -> SIMD4<Float>) -> @Sendable (Float, Float) -> SIMD4<Float> {
+        { x, y in cloud(x, y) * smooth(60, 74, y) }
+    }
+
+    /// How each of them is described, point by point: how much light falls on it from above, how much of it is underside, nothing, and how
+    /// thick it is. The first two are counted by the thickness already.
+
+    /// Far away: broad and thin, and open in places.
+    @Sendable private static func haze(_ x: Float, _ y: Float, _ w: Float) -> SIMD4<Float> {
+        SIMD4(0, 0, 0, smooth(0.40, 0.72, cloud(x, y, w, scale: 130, flat: 1.5, sizes: 3, seed: 3)) * 0.42)
     }
 
     /// Clouds as they are built: round puffs, large in the middle and small at the ends, on a flatter foot. Open sky lies between them.
     private struct Clouds: Sendable {
-        private struct Puff { var x: Float, y: Float, r: Float, much: Float, tone: Tone }
+        private struct Puff { var x: Float, y: Float, r: Float, much: Float }
         private var puffs: [Puff] = []
-        private let around: Float, size: Float, strength: Float, look: Look, seed: Int
+        private let around: Float, size: Float, strength: Float, seed: Int
 
         /// `foot` is how far down they stand, from the top of what is seen (0) to its bottom (1).
-        init(around: Int, count: Int, size: Float, foot: ClosedRange<Float>, tones: [Tone], strength: Float, look: Look, seed: Int) {
-            (self.around, self.size, self.strength, self.look, self.seed) = (Float(around), size, strength, look, seed)
+        init(around: Int, count: Int, size: Float, foot: ClosedRange<Float>, strength: Float, seed: Int) {
+            (self.around, self.size, self.strength, self.seed) = (Float(around), size, strength, seed)
             for i in 0..<count {
                 func any(_ k: Int) -> Float { hash(i, k, seed) }
                 let step = Float(around) / Float(count), long = size * (0.72 + any(1) * 0.56), high = long * 0.24
@@ -78,33 +113,33 @@ enum Sky {
                     // Towards its ends a cloud gets lower and thinner, and frays: an upright end would look like an edge.
                     let t = Float(k) / 8 - 1, arch = max(0, 1 - t * t), soft = size * 0.06 + 2
                     puffs.append(Puff(x: x + t * long * 0.6 + (any(k + 20) - 0.5) * soft, y: down - arch * high * (0.1 + any(k + 40) * 1.05) + (any(k + 80) - 0.5) * soft, r: soft + arch * high * (0.5 + any(k + 60) * 0.55),
-                                      much: 0.22 + arch * 0.7, tone: tones[i % tones.count]))
+                                      much: 0.22 + arch * 0.7))
                 }
             }
         }
 
-        /// How thick it is there, and in which colour.
-        private func thick(_ x: Float, _ y: Float) -> (Float, Tone) {
-            var sum: Float = 0, tone = Tone()
+        private func thick(_ x: Float, _ y: Float) -> Float {
+            var sum: Float = 0
             for p in puffs {
                 var dx = abs(x - p.x)
                 dx = min(dx, around - dx)
                 let dy = y - p.y, d = (dx * dx * 0.7 + dy * dy) / (p.r * p.r * 3.2)
-                if d < 1 { let k = (1 - d) * (1 - d) * p.much; sum += k; tone += p.tone * k }
+                if d < 1 { sum += (1 - d) * (1 - d) * p.much }
             }
-            return (sum, sum > 0 ? tone / sum : tone)
+            return sum
         }
 
-        @Sendable func tone(_ x: Float, _ y: Float) -> SIMD4<Float> {
+        @Sendable func at(_ x: Float, _ y: Float) -> SIMD4<Float> {
             // Candy floss has no clean edge. It is pushed about less than the push itself is wide, or its edge folds into a straight line.
             let wide = max(24, size * 0.45)
             let u = x + (cloud(x, y, around, scale: wide, flat: 1, sizes: 4, seed: seed + 70) - 0.5) * wide * 0.7, v = y + (cloud(x, y, around, scale: wide, flat: 1, sizes: 4, seed: seed + 80) - 0.5) * wide * 0.55
-            let (here, own) = thick(u, v)
-            guard here > 0 else { return SIMD4(look.light, 0) }
-            let light = max(-1, min(1, (here - thick(u, v - 3 - size * 0.04).0) * 0.8))
+            let here = thick(u, v)
+            guard here > 0 else { return .zero }
+            let light = max(-1, min(1, (here - thick(u, v - 3 - size * 0.04)) * 0.8))
             // Worn thin in places, down to a veil that the window shows through.
             let thin = 0.25 + smooth(0.30, 0.62, cloud(x, y, around, scale: max(50, size * 0.6), flat: 1.3, sizes: 3, seed: seed + 90)) * 0.75
-            return SIMD4(light > 0 ? mix(own, look.light, light * look.brightness) : mix(own, look.shade, -light * 0.6), smooth(0, 1.9, here) * strength * look.strength * thin)
+            let much = smooth(0, 1.9, here) * strength * thin
+            return SIMD4(max(0, light) * much, max(0, -light) * much, 0, much)
         }
     }
 
@@ -115,7 +150,7 @@ enum Sky {
     }
 
     /// The same as a picture to cut with.
-    static let mask: CGImage? = drawn(view.width, view.width) { SIMD4(1, 1, 1, rim($0, $1)) }
+    static let mask: CGImage? = picture((0..<view.width * view.height).map { SIMD4(repeating: rim(Float($0 % view.width), Float($0 / view.width))) }, view.width, view.width)
 
     // MARK: Noise
 
@@ -153,22 +188,9 @@ enum Sky {
     }
 
     /// Once around, and then as much of the beginning again as is seen at a time.
-    private static func drawn(_ around: Int, _ w: Int, blur: Int = 0, shadow: (tone: Tone, much: Float) = (Tone(), 0), _ tone: (Float, Float) -> SIMD4<Float>) -> CGImage? {
+    private static func picture(_ all: [SIMD4<Float>], _ around: Int, _ w: Int) -> CGImage? {
         let h = view.height
         guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let p = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        var all = [SIMD4<Float>](repeating: .zero, count: around * h)
-        for y in 0..<h {
-            for x in 0..<around { let t = tone(Float(x), Float(y)), a = max(0, min(1, t.w)); all[y * around + x] = SIMD4(t.x * a, t.y * a, t.z * a, a) }
-        }
-        if blur > 0 { soften(&all, around, h, blur) }
-        // Each cloud casts a soft shadow a little below itself, which lifts it off what is behind.
-        if shadow.much > 0 {
-            var cast = all
-            soften(&cast, around, h, 4)
-            for y in 0..<h {
-                for x in 0..<around { let a = cast[max(0, y - 6) * around + x].w * shadow.much, i = y * around + x; all[i] += SIMD4(shadow.tone * a, a) * (1 - all[i].w) }
-            }
-        }
         for y in 0..<h {
             for x in 0..<w { let t = all[y * around + x % around], i = (y * w + x) * 4; for k in 0..<4 { p[i + k] = UInt8(max(0, min(1, t[k])) * 255) } }
         }
@@ -223,7 +245,7 @@ struct MakerLine: View {
         .overlay { sky(Sky.behind..<Sky.behind + 1) }
         .contentShape(Rectangle()).onHover { isUnder = $0 }
         .task(id: isUnder) {
-            if isUnder { _ = await Task.detached(priority: .userInitiated) { [isEvening] in Sky.bands(isEvening) != nil && Sky.mask != nil }.value }
+            if isUnder { _ = await Task.detached(priority: .userInitiated) { [isEvening] in Sky.scene(isEvening) != nil && Sky.mask != nil }.value }
             if !Task.isCancelled { isOver = isUnder }
         }
         .task(id: isOver) { while isOver, !isCalm, !Task.isCancelled { beats += 1; try? await Task.sleep(for: .seconds(1.3)) } }
@@ -259,7 +281,7 @@ private struct SkyPatch: NSViewRepresentable {
         }
 
         private func open(isStill: Bool) {
-            guard let bands = Sky.bands(isEvening), let mask = Sky.mask else { return }
+            guard let scene = Sky.scene(isEvening), let mask = Sky.mask else { return }
             let size = CGSize(width: Sky.view.width, height: Sky.view.height)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -270,16 +292,18 @@ private struct SkyPatch: NSViewRepresentable {
                 (all.frame, rim.frame) = (CGRect(origin: .zero, size: size), CGRect(origin: .zero, size: size))
             }
             if all.sublayers == nil {
-                for band in bands[which] {
-                    let strip = CALayer()
-                    (strip.anchorPoint, strip.frame, strip.contents) = (.zero, CGRect(x: 0, y: 0, width: band.picture.width, height: band.picture.height), band.picture)
-                    all.addSublayer(strip)
-                    // Another piece of sky each time.
-                    let from = Double.random(in: 0..<1)
-                    guard !isStill else { strip.position.x = -(from * Double(band.around)).rounded(); continue }
-                    let drift = CABasicAnimation(keyPath: "position.x")
-                    (drift.fromValue, drift.toValue, drift.duration, drift.repeatCount, drift.timeOffset) = (0, -Double(band.around), band.seconds, .infinity, from * band.seconds)
-                    strip.add(drift, forKey: "drift")
+                for n in which {
+                    let band = scene.bands[n], from = Self.from + Double(n) * 0.37
+                    // The light, seen through the clouds of this layer. Each layer is lit from another part of the sky, so that they stand apart.
+                    let lit = CALayer(), light = CALayer(), cover = CALayer(), relief = CALayer()
+                    lit.frame = CGRect(origin: .zero, size: size)
+                    place(light, scene.light, around: scene.around, seconds: scene.seconds, from: Self.from * 3 + Double(n) * 0.29, isBackwards: true, isStill: isStill)
+                    place(cover, band.cover, around: band.around, seconds: band.seconds, from: from, isStill: isStill)
+                    place(relief, band.relief, around: band.around, seconds: band.seconds, from: from, isStill: isStill)
+                    lit.addSublayer(light)
+                    lit.mask = cover
+                    all.addSublayer(lit)
+                    all.addSublayer(relief)
                 }
             }
             CATransaction.commit()
@@ -289,6 +313,20 @@ private struct SkyPatch: NSViewRepresentable {
                 rim.add(puff, forKey: "puff")
             }
             fade(to: 1, over: 0.3) {}
+        }
+
+        /// Another piece of sky each time, and the same for the layers behind the words and before them.
+        private static var from: Double { (CACurrentMediaTime() / 7.3).rounded() * 0.381 }
+
+        private func place(_ strip: CALayer, _ picture: CGImage, around: Int, seconds: Double, from: Double, isBackwards: Bool = false, isStill: Bool) {
+            let from = from - from.rounded(.down), all = Double(around)
+            (strip.anchorPoint, strip.frame, strip.contents) = (.zero, CGRect(x: 0, y: 0, width: picture.width, height: picture.height), picture)
+            guard !isStill else { return strip.position.x = -(from * all).rounded() }
+            let drift = CABasicAnimation(keyPath: "position.x")
+            (drift.fromValue, drift.toValue, drift.duration, drift.repeatCount, drift.timeOffset) = (isBackwards ? -all : 0, isBackwards ? 0 : -all, seconds, .infinity, from * seconds)
+            // Soft and slow as they are, more pictures a second would only cost more.
+            drift.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            strip.add(drift, forKey: "drift")
         }
 
         private func close() {
