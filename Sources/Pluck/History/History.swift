@@ -6,6 +6,9 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
     var id = UUID()
     var text: String
     var date = Date()
+    /// Both are missing in what older versions saved.
+    var pinned: Bool?, looks: [Look]?
+    var isPinned: Bool { pinned == true }
 
     /// One tidy run of text for menus and cards.
     var preview: String {
@@ -66,7 +69,7 @@ final class History: ObservableObject {
         storage = .ready
         trim()
         if isNew { save() }
-        if lost { ResultCard.shared.show(.note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", symbol: "exclamationmark", Ink.red), near: nil) }
+        if lost { ResultCard.shared.show(.note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red), near: nil) }
     }
 
     nonisolated private static func read(_ folder: URL, _ key: SymmetricKey) -> (entries: [Entry], lost: Bool) {
@@ -114,30 +117,83 @@ final class History: ObservableObject {
         guard Preferences.shared.historyLimit > 0 else { return entry }
         if storage == .paused, lastTry.timeIntervalSinceNow < -60 { open() }
         // The same capture twice in a row is one entry with a newer time.
-        if entries.first?.text == text { entries.removeFirst() }
+        if var same = entries.first, same.text == text {
+            same.date = entry.date
+            entries[0] = same
+            save()
+            return same
+        }
         entries.insert(entry, at: 0)
         trim()
         save()
         return entry
     }
 
-    func update(_ id: UUID, text: String) {
-        guard let i = entries.firstIndex(where: { $0.id == id }), entries[i].text != text else { return }
+    func update(_ id: UUID, text: String, looks: [Look]? = nil) {
+        guard let i = entries.firstIndex(where: { $0.id == id }), entries[i].text != text || entries[i].looks != looks else { return }
         entries[i].text = text
+        entries[i].looks = looks
+        saveSoon()
+    }
+
+    func pin(_ ids: Set<UUID>, _ on: Bool) {
+        for i in entries.indices where ids.contains(entries[i].id) { entries[i].pinned = on ? true : nil }
+        save()
+        if !on { trim() }
+    }
+
+    /// Gives back what it took and from where, for whoever wants to undo it.
+    @discardableResult
+    func remove(_ ids: Set<UUID>) -> [(place: Int, entry: Entry)] {
+        let gone = entries.enumerated().filter { ids.contains($0.element.id) }.map { (place: $0.offset, entry: $0.element) }
+        entries.removeAll { ids.contains($0.id) }
+        save()
+        return gone
+    }
+    func restore(_ gone: [(place: Int, entry: Entry)]) {
+        for (place, entry) in gone where !entries.contains(where: { $0.id == entry.id }) { entries.insert(entry, at: min(place, entries.count)) }
         save()
     }
 
-    func remove(_ ids: Set<UUID>) { entries.removeAll { ids.contains($0.id) }; save() }
-    func clear() { entries = []; save() }
+    func clear(pinnedToo: Bool = false) { entries = pinnedToo ? [] : entries.filter(\.isPinned); save() }
 
+    /// Pinned captures are never removed by a limit, and don't count for it.
     func trim() {
         let limit = Preferences.shared.historyLimit, days = Preferences.shared.historyDays, before = entries.count
-        if days > 0 { let oldest = Date(timeIntervalSinceNow: -Double(days) * 86_400); entries.removeAll { $0.date < oldest } }
-        if entries.count > limit { entries = Array(entries.prefix(limit)) }
+        if days > 0 { let oldest = Date(timeIntervalSinceNow: -Double(days) * 86_400); entries.removeAll { !$0.isPinned && $0.date < oldest } }
+        var left = limit
+        if entries.count > limit { entries.removeAll { e in if e.isPinned { return false }; left -= 1; return left < 0 } }
         if entries.count != before { save() }
     }
 
+    /// Asks first. The same question in History and in Settings.
+    func askToClear(in window: NSWindow?, then done: @escaping () -> Void = {}) {
+        let pins = entries.filter(\.isPinned).count, hasBoth = pins > 0 && pins < entries.count, alert = NSAlert(), box = NSButton(checkboxWithTitle: "Clear pinned captures too", target: nil, action: nil)
+        alert.messageText = "Clear all saved captures?"
+        alert.informativeText = "This can’t be undone." + (hasBoth ? " Pinned captures stay." : "")
+        if hasBoth { box.sizeToFit(); alert.accessoryView = box }
+        alert.addButton(withTitle: "Clear History").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        let answer: (NSApplication.ModalResponse) -> Void = { [self] in
+            guard $0 == .alertFirstButtonReturn else { return }
+            clear(pinnedToo: !hasBoth || box.state == .on)
+            done()
+        }
+        if let window { alert.beginSheetModal(for: window, completionHandler: answer) } else { answer(alert.runModal()) }
+    }
+
+    /// While someone types, one write after a short rest is enough.
+    private var waiting: DispatchWorkItem?
+    private func saveSoon() {
+        waiting?.cancel()
+        let work = DispatchWorkItem { MainActor.assumeIsolated { self.save() } }
+        waiting = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
     private func save() {
+        waiting?.cancel()
+        waiting = nil
         // Without the key, what is on disk stays as it is.
         guard let key else { return }
         let snapshot = entries, file = folder.appendingPathComponent("history.pluck")
@@ -145,109 +201,8 @@ final class History: ObservableObject {
     }
 
     /// Lets the last write land before the app quits.
-    func flush() { queue.sync {} }
+    func flush() { if waiting != nil { save() }; queue.sync {} }
 }
-
-struct HistoryView: View {
-    @ObservedObject private var history = History.shared
-    @ObservedObject private var preferences = Preferences.shared
-    @ObservedObject var selection: HistorySelection
-    @State private var search = ""
-    @State private var justCopied = false
-
-    private var found: [Entry] {
-        search.isEmpty ? history.entries : history.entries.filter { $0.text.localizedCaseInsensitiveContains(search) }
-    }
-    private var current: Entry? { selection.ids.count == 1 ? history.entries.first { selection.ids.contains($0.id) } : nil }
-
-    var body: some View {
-        NavigationSplitView {
-            List(selection: $selection.ids) {
-                ForEach(found) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.preview.isEmpty ? "Empty" : entry.preview).lineLimit(2).foregroundStyle(entry.preview.isEmpty ? .secondary : .primary)
-                        TimelineView(.periodic(from: entry.date, by: 60)) { now in
-                            // Counted in minutes, so it is never out of date.
-                            Group { if now.date.timeIntervalSince(entry.date) < 60 { Text("Just now") } else { Text(entry.date, format: .relative(presentation: .named)) } }
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 3)
-                    .tag(entry.id)
-                }
-            }
-            .contextMenu(forSelectionType: UUID.self) { ids in
-                Button("Copy") { copy(ids) }
-                Button("Delete", role: .destructive) { delete(ids) }
-            } primaryAction: { copy($0) }
-            .onDeleteCommand { delete(selection.ids) }
-            .onCopyCommand { [NSItemProvider(object: text(of: selection.ids) as NSString)] }
-            .searchable(text: $search, placement: .sidebar, prompt: "Search")
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
-            .overlay { empty }
-        } detail: {
-            if let current {
-                EntryEditor(entry: current).id(current.id)
-            } else {
-                Text(selection.ids.count > 1 ? "\(selection.ids.count) captures selected" : "Select a capture to read or correct it.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        // Always there, or the window would change shape whenever nothing is selected.
-        .toolbar {
-            ToolbarItem {
-                Button("Delete", systemImage: "trash") { delete(selection.ids) }.help("Delete").disabled(selection.ids.isEmpty)
-            }
-            if let link = current?.link {
-                ToolbarItem { Button("Open Link", systemImage: "safari") { NSWorkspace.shared.open(link) }.help("Open this link") }
-            }
-            ToolbarItem {
-                Button(justCopied ? "Copied" : "Copy", systemImage: justCopied ? "checkmark" : "doc.on.doc") {
-                    copy(selection.ids)
-                    justCopied = true
-                }
-                .help("Copy all of the text").keyboardShortcut("c", modifiers: [.command, .shift]).disabled(selection.ids.isEmpty)
-            }
-        }
-        .onChange(of: selection.ids) { justCopied = false }
-        .onChange(of: current?.text) { justCopied = false }
-        .task(id: justCopied) {
-            guard justCopied else { return }
-            try? await Task.sleep(for: .seconds(1.6))
-            if !Task.isCancelled { justCopied = false }
-        }
-        .frame(minWidth: 620, minHeight: 360)
-        .onChange(of: found.map(\.id)) { _, ids in
-            if !selection.ids.isEmpty, selection.ids.isDisjoint(with: ids) { selection.ids = [] }
-        }
-    }
-
-    @ViewBuilder private var empty: some View {
-        if history.entries.isEmpty {
-            VStack(spacing: 6) {
-                Text(preferences.historyLimit == 0 ? "History is off" : "Nothing captured yet").fontWeight(.medium)
-                Text(preferences.historyLimit == 0 ? "Turn it on in Settings to keep your captures." : preferences.shortcuts[.capture].map { "Press \($0.symbols.joined()) and drag across some text." } ?? "Choose Capture Text from the menu bar.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            .padding(24)
-        } else if found.isEmpty {
-            Text("No captures contain “\(search)”").foregroundStyle(.secondary).multilineTextAlignment(.center).padding(24)
-        }
-    }
-
-    private func text(of ids: Set<UUID>) -> String { history.entries.filter { ids.contains($0.id) }.map(\.text).joined(separator: "\n") }
-    private func copy(_ ids: Set<UUID>) { Clipboard.copy(text(of: ids)) }
-    private func delete(_ ids: Set<UUID>) {
-        let order = found.map(\.id), last = order.lastIndex { ids.contains($0) }
-        history.remove(ids)
-        // Select the neighbour, so several can be deleted in a row.
-        let next = last.flatMap { i in order[(i + 1)...].first { !ids.contains($0) } ?? order[..<i].last { !ids.contains($0) } }
-        selection.ids = next.map { [$0] } ?? []
-    }
-}
-
-final class HistorySelection: ObservableObject { @Published var ids: Set<UUID> = [] }
 
 enum Clipboard {
     static func copy(_ text: String) {
@@ -255,26 +210,24 @@ enum Clipboard {
         Place.clipboard.clearContents()
         Place.clipboard.setString(text, forType: .string)
     }
-}
 
-private struct EntryEditor: View {
-    let entry: Entry
-    @State private var text: String
-
-    /// Indented lines only line up in a fixed-width font.
-    private var isCode: Bool { entry.text.contains("\n  ") }
-
-    init(entry: Entry) { self.entry = entry; _text = State(initialValue: entry.text) }
-
-    var body: some View {
-        TextEditor(text: $text)
-            .font(.system(size: isCode ? 13 : 14, design: isCode ? .monospaced : .default))
-            .lineSpacing(3)
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, 8)  // In line with the title.
-            .padding(.top, 8)
-            .onChange(of: text) { _, new in
-                History.shared.update(entry.id, text: new)
-            }
+    /// Several are joined with a new line. A formatted version goes along only when there is formatting.
+    @MainActor static func copy(_ entries: [Entry]) {
+        let text = entries.map(\.text).joined(separator: "\n")
+        guard !text.isEmpty else { return }
+        var looks: [Look] = [], at = 0
+        for e in entries {
+            looks += (e.looks ?? []).map { Look(kind: $0.kind, at: $0.at + at, count: $0.count, to: $0.to) }
+            at += (e.text as NSString).length + 1
+        }
+        let item = NSPasteboardItem()
+        item.setString(text, forType: .string)
+        if !looks.isEmpty {
+            let rich = Setting.formatted(text, looks)
+            if let rtf = rich.rtf { item.setData(rtf, forType: .rtf) }
+            item.setString(rich.html, forType: .html)
+        }
+        Place.clipboard.clearContents()
+        Place.clipboard.writeObjects([item])
     }
 }

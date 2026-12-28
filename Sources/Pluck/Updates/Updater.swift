@@ -2,7 +2,7 @@ import AppKit
 import CryptoKit
 import SwiftUI
 
-/// The only code in Pluck that goes online, and it runs only when someone presses Check for Updates.
+/// With ReaderDownload, the only code in Pluck that goes online. It runs only when someone presses Check for Updates.
 /// It asks GitHub for the newest release, and sends nothing about the person, the Mac or how Pluck is used.
 @MainActor
 final class Updater: ObservableObject {
@@ -34,7 +34,8 @@ final class Updater: ObservableObject {
     }
 
     /// Nothing is kept between requests: no cookies, no cache, no identifiers.
-    private static func session(_ delegate: URLSessionDelegate? = nil) -> URLSession {
+    private static func session(_ delegate: URLSessionDelegate? = nil) throws -> URLSession {
+        guard !Preferences.shared.blocksInternet else { throw Problem("Pluck is off the grid.") }
         let c = URLSessionConfiguration.ephemeral
         c.httpAdditionalHeaders = ["User-Agent": "Pluck", "Accept": "application/vnd.github+json", "Accept-Language": "en"]
         c.httpCookieAcceptPolicy = .never
@@ -45,6 +46,7 @@ final class Updater: ObservableObject {
     // MARK: Check
 
     func check() {
+        guard !Preferences.shared.blocksInternet else { return }
         switch state { case .checking, .downloading, .installing: return; default: break }
         state = .checking
         work = Task {
@@ -57,6 +59,8 @@ final class Updater: ObservableObject {
             } catch { fail(error) }
         }
     }
+
+    func stopForBlock() { switch state { case .checking, .downloading: cancel(); default: break } }
 
     func cancel() {
         work?.cancel()
@@ -127,7 +131,7 @@ final class Updater: ObservableObject {
             }
         }
         progress.expected = Int64(release.size)
-        let session = Self.session(progress)
+        let session = try Self.session(progress)
         defer { session.finishTasksAndInvalidate() }
         let temporary: URL = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { done in
@@ -233,36 +237,40 @@ final class Updater: ObservableObject {
 /// One row that says where things stand and offers the next step.
 struct UpdateRow: View {
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var preferences = Preferences.shared
     @State private var isGoingBack = false
 
     var body: some View {
         VStack(spacing: 8) {
             switch updater.state {
+            case _ where preferences.blocksInternet && !isInstalling:
+                Button("Check for Updates") {}.disabled(true).hint("Pluck is off the grid, so this can’t be used. Allow connections below.")
+                note("Pluck is off the grid.")
             case .idle:
-                Button("Check for Updates") { updater.check() }
+                Button("Check for Updates") { updater.check() }.hint(asks)
             case .checking:
                 Button("Checking…") {}.disabled(true)
             case .current:
-                Button("Check Again") { updater.check() }
+                Button("Check Again") { updater.check() }.hint(asks)
                 HStack(spacing: 4) {
                     note("Pluck is up to date.")
-                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout) }
+                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout).hint("Install the version before this one. Your settings and history stay.") }
                 }
             case .available(let release):
-                Button("Update to \(release.version)") { updater.install(release) }.buttonStyle(.borderedProminent)
+                Button("Update to \(release.version)") { updater.install(release) }.glassMain().hint("Download it, check that it’s genuine, and reopen Pluck.")
                 HStack(spacing: 4) {
                     note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
-                    Link("What’s new", destination: release.page).font(.callout)
+                    Link("What’s new", destination: release.page).font(.callout).hint("Read about this version in your browser.")
                 }
             case .downloading(_, let fraction):
-                Button("Cancel") { updater.cancel() }
+                Button("Cancel") { updater.cancel() }.hint("Stop the download. Nothing is changed.")
                 ProgressView(value: fraction).frame(width: 180).accessibilityLabel("Downloading the update")
             case .installing:
                 Button("Installing…") {}.disabled(true)
             case .failed(let reason):
-                Button("Try Again") { updater.check() }
+                Button("Try Again") { updater.check() }.hint(asks)
                 note(reason)
-                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout)
+                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout).hint("Get the newest version yourself, in your browser.")
             }
         }
         .frame(minHeight: 52, alignment: .top)
@@ -272,6 +280,9 @@ struct UpdateRow: View {
             Text(updater.isRiskyToGoBack ? "This version fixed a security problem, and going back brings it back. Your settings and history stay." : "For when the update broke something. Your settings and history stay, and you can update again at any time.")
         }
     }
+
+    private var asks: String { "Ask GitHub for the newest version. Nothing about you is sent." }
+    private var isInstalling: Bool { if case .installing = updater.state { true } else { false } }
 
     private func note(_ text: String) -> some View {
         Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

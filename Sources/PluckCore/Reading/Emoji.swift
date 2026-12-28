@@ -305,6 +305,12 @@ final class EmojiReader: @unchecked Sendable {
         // Greyish pictures, a mouse or a moon, are close to any round letter on a grey tint. They have to match exactly.
         if let (i, d) = winner, d > 0.06, colourless[i] { return nil }
         guard let (i, d) = winner, d < (r.height < 16 && aspect > 1.2 ? 0.165 : r.height < 24 ? 0.135 : 0.118) else { return nil }
+        // In a photo there are dull patches everywhere, and on them a pale picture such as a cobweb is never far off. A real one has
+        // to fit better than one flat colour would. Measured: all of 779 invented ones went, and 4 in 1000 real ones.
+        var mean = SIMD3<Float>(), spread: Float = 0
+        for k in 0..<n { mean += SIMD3(seen[k * 4], seen[k * 4 + 1], seen[k * 4 + 2]) / Float(n) }
+        for k in 0..<n { let off = SIMD3(seen[k * 4], seen[k * 4 + 1], seen[k * 4 + 2]) - mean; spread += (off * off).sum() }
+        guard d < 0.9 * (spread / Float(n * 3)).squareRoot() else { return nil }
         return Match(text: texts[i], rect: r, distance: d, before: spot.before, after: spot.after)
     }
     // The same picture scores about 0.03, or 0.1 when it is only 16 pixels tall. Anything else scores 0.15 and up.

@@ -43,8 +43,30 @@ public final class Engine {
 
     /// `isCancelled` is asked before every line.
     public func read(_ image: CGImage, language: Language = .automatic, isCancelled: @escaping () -> Bool = { false }) throws -> Page {
+        guard let pixels = PixelImage(image) else { return Page([]) }
+        return try read(Settled(image: pixels), language, isCancelled)
+    }
+
+    /// Reads one area of a picture that shows a little more than that, so that a letter cut by the edge can be seen whole.
+    /// `shift` is how far the page's own corner lies outside the area.
+    public func read(_ image: CGImage, area: CGRect, language: Language = .automatic, isCancelled: @escaping () -> Bool = { false }) throws -> (page: Page, shift: CGPoint) {
+        guard let pixels = PixelImage(image), let settled = pixels.settled(in: area) else { return (Page([]), .zero) }
+        return (try read(settled, language, isCancelled), settled.shift)
+    }
+
+    /// What is left to read of an area once its edges are settled. For measurement only.
+    public static func settledPicture(_ image: CGImage, area: CGRect) -> (picture: CGImage, cuts: String)? {
+        guard let s = PixelImage(image)?.settled(in: area) else { return nil }
+        var pixels = s.image.pixels
+        let context = pixels.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: s.image.width, height: s.image.height, bitsPerComponent: 8, bytesPerRow: s.image.rowBytes, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }
+        return context.map { ($0, s.cut.map { "\($0.isLeft ? "left" : "right") \(Int($0.share * 100))% beyond \(Int($0.beyond))" }.joined(separator: ", ")) }
+    }
+
+    private func read(_ settled: Settled, _ language: Language, _ isCancelled: @escaping () -> Bool) throws -> Page {
         // Text that touches the edge of a tight selection is easily missed, so give it a margin to stand on.
-        guard var pixels = PixelImage(image)?.padded(by: Self.margin) else { return Page([]) }
+        let image = settled.image
+        var pixels = image.padded(by: Self.margin)
         recognizer.isCancelled = isCancelled
         readers.values.forEach { $0.isCancelled = isCancelled }
         defer {
@@ -59,6 +81,7 @@ public final class Engine {
         let emoji = readsEmoji ? EmojiReader.shared.find(in: pixels, near: boxes) : []
         for e in emoji { pixels.erase(e.rect) }
         var readings = try read(boxes, in: pixels, language)
+        for (i, box) in boxes.enumerated() where box.angle == 0 { settled.dropCutMarks(from: &readings[i], at: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin))) }
         var loose: [TextLine] = []
         for e in emoji.sorted(by: { abs($0.rect.midY - $1.rect.midY) < $0.rect.height / 2 ? $0.rect.minX < $1.rect.minX : $0.rect.midY < $1.rect.midY }) {
             let point = CGPoint(x: e.rect.midX, y: e.rect.midY)

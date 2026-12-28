@@ -2,15 +2,18 @@ import AppKit
 
 /// The sound of a copy that worked.
 enum Sound: String, CaseIterable, Identifiable {
-    case none, drop, shutter, wood, musicBox, paper, glow, pluck, twoNotes, tink, pop, glass, bottle, purr
+    /// `pluck` is the older plucked string, called String now, and `rise` is the one called Pluck. Nobody's choice changed with the names.
+    case none, rise, drop, shutter, wood, musicBox, paper, glow, pluck, twoNotes, tink, pop, glass, bottle, purr
     var id: String { rawValue }
 
-    static let standard = Sound.drop
-    static let own: [Sound] = [.drop, .shutter, .wood, .musicBox, .paper, .glow, .pluck, .twoNotes]
+    static let standard = Sound.rise
+    static let own: [Sound] = [.rise, .drop, .shutter, .wood, .musicBox, .paper, .glow, .pluck, .twoNotes]
     static let fromMacOS: [Sound] = [.tink, .pop, .glass, .bottle, .purr]
 
     var title: String {
         switch self {
+        case .rise: "Pluck"
+        case .pluck: "String"
         case .musicBox: "Music Box"
         case .twoNotes: "Two Notes"
         default: rawValue.capitalized
@@ -22,6 +25,8 @@ enum Sound: String, CaseIterable, Identifiable {
 
     private var samples: [Float]? {
         switch self {
+        case .rise:  // A breath of air and one round tone, both of which swell in. Nothing starts all at once.
+            Synth.swelling([Tone(250, to: 620, slide: 0.19, attack: 0.12, decay: 13), Tone(500, to: 1240, slide: 0.19, attack: 0.12, decay: 13, gain: 0.1)], gust: (from: 200, to: 1100, q: 0.8, length: 0.15, gain: 0.16), length: 0.42, peak: 0.0742)
         case .drop:
             Synth.samples([Tone(480, to: 1180, slide: 0.075, attack: 0.004, decay: 24), Tone(960, to: 2360, slide: 0.075, attack: 0.004, decay: 45, gain: 0.12)],
                           length: 0.24, peak: 0.1134)
@@ -67,6 +72,23 @@ enum Chime {
         warm(sound)
         ready?.player?.stop()
         ready?.player?.play()
+        note(sound.rawValue)
+    }
+
+    /// The same for every problem, and when nothing was found. Without a sound for successes this one is off too.
+    static func fail() {
+        guard Preferences.shared.sound != .none else { return }
+        failed = failed ?? Bundle.main.url(forResource: "Failed", withExtension: "flac").flatMap { NSSound(contentsOf: $0, byReference: false) }
+        ready?.player?.stop()
+        failed?.stop()
+        if failed?.play() == true { note("failed") }
+    }
+    private static var failed: NSSound?
+
+    private static func note(_ name: String) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { print("heard: \(name)") }
+        #endif
     }
 }
 
@@ -122,6 +144,28 @@ private enum Synth {
         }
         // Ends in silence rather than in a click.
         for i in out.indices { out[i] *= min(1, Double(out.count - i) / (0.05 * rate)) }
+        let top = out.map(abs).max() ?? 1
+        return out.map { Float($0 / max(top, 0.001) * peak) }
+    }
+
+    /// Tones that come in slowly and only then begin to fade, over a gust of air that grows and is let go.
+    static func swelling(_ tones: [Tone], gust g: (from: Double, to: Double, q: Double, length: Double, gain: Double), length: Double, peak: Double) -> [Float] {
+        var out = [Double](repeating: 0, count: Int(length * rate)), noise = Noise(), low = 0.0, band = 0.0
+        for i in 0..<Int(g.length * rate) {
+            let t = Double(i) / rate, k = t / g.length, f = 2 * sin(.pi * g.from * pow(g.to / g.from, k) / rate)
+            low += f * band
+            band += f * (noise.next() - low - band / g.q)
+            out[i] = band * pow(k, 1.8) * min(1, (g.length - t) / 0.006) * g.gain
+        }
+        for v in tones {
+            var phase = 0.0
+            for i in out.indices {
+                let t = Double(i) / rate
+                phase += 2 * .pi * v.from * pow(v.to / v.from, ease(t / v.slide)) / rate
+                out[i] += sin(phase) * ease(t / v.attack) * exp(-max(0, t - v.attack) * v.decay) * min(1, (length - t) / 0.06) * v.gain
+            }
+        }
+        for i in out.indices { out[i] *= min(1, Double(out.count - i) / (0.03 * rate)) }
         let top = out.map(abs).max() ?? 1
         return out.map { Float($0 / max(top, 0.001) * peak) }
     }

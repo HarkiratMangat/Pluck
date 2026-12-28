@@ -44,6 +44,25 @@ func check(_ engine: Engine) throws {
     expect("empty cells keep their place between tabs", gapped.contains("Hallan\t\t11:40"), gapped)
     let wrapped = try text(wrappedTableScene()) { $0.tables = .csv }
     expect("wrapped cells stay in their row", wrapped == "Day,Plan,Who\nMonday,Fix the harbour gate and paint the benches,Ana\nTuesday,Rest,Everyone\nFriday,Market in the morning then fish by the boats,Ben", wrapped)
+    func line(_ text: String, _ sure: Float, _ y: CGFloat) -> TextLine { TextLine(text: text, confidence: sure, bounds: CGRect(x: 10, y: y, width: 300, height: 20)) }
+    func seen(_ text: String, _ y: CGFloat? = nil, _ sure: Float = 1) -> Sighting { Sighting(text, confidence: sure, bounds: y.map { CGRect(x: 12, y: $0, width: 290, height: 18) }) }
+    let mixed = Page([line("Ferry to Hallan", 0.99, 10), line("bat t h hey arerer", 0.6, 50), line("⌘ Paste", 0.7, 90), line("|| .:", 0.3, 130)])
+    let placed = mixed.joined(with: [seen("Ferrv to Hallan", 11), seen("but to a child they are", 51), seen("# Paste", 91), seen("Gate four", 171), seen("%x", 211, 0.3)]).text().replacingOccurrences(of: "\n\n", with: "\n")
+    expect("macOS counts only for lines in doubt, and for ones nobody saw", placed == "Ferry to Hallan\nbut to a child they are\n⌘ Paste\nGate four", placed)
+    let unplaced = Page([line("Ferry to Hallan at nine", 0.99, 10)]).joined(with: [seen("Ferrv to Hallan at nine"), seen("Harbour market")]).text()
+    expect("without places, only what is missing is added", unplaced.hasPrefix("Ferry to Hallan at nine") && unplaced.contains("Harbour market") && !unplaced.contains("Ferrv"), unplaced)
+    let greek = Page([line("Καλημέρα σε όλους", 0.6, 10)]).joined(with: [seen("KaAnuepa oe oAouc", 10)]).text()
+    expect("another script stays as Pluck read it", greek == "Καλημέρα σε όλους", greek)
+    let arabic = Page([line("تم نقل الاجتماع إلى الساعة", 0.95, 10)]).joined(with: [seen("تم نقل الاجتماع إلى الساعة 3", 10)]).text()
+    expect("Arabic is macOS's", arabic.contains("3"), arabic)
+    let doubt: Float = CommandLine.arguments[1].hasSuffix("fast") ? 0.88 : 0.95
+    let read = try specimens().map { try engine.read($0.render()) }, sure = read.filter { $0.isDoubtful || $0.wantsExtraReader(below: doubt) }.count
+    expect("ordinary text never asks macOS or the extra reader", sure == 0, "\(sure) specimens do")
+    let letter = Page([line("hid did our forbears home from", 0.8, 10), line("the chase we giv him the", 0.85, 40)]), sign = Page([line("GEOX", 0.6, 10), line("NGEE ANN", 0.6, 40)])
+    expect("handwriting goes to the extra reader, a sign doesn't", letter.wantsExtraReader(below: 0.95) && !sign.wantsExtraReader(below: 0.95) && !Page([]).wantsExtraReader(below: 0.95) && !Page([line("تم نقل الاجتماع إلى الساعة", 0.9, 10)]).wantsExtraReader(below: 0.95))
+    let better = letter.replaced(by: "# A letter\n\nhide, did our forebears\nhome from the chase")?.text() ?? "nothing"
+    expect("its lines and paragraphs stay, its Markdown goes", better == "A letter\n\nhide, did our forebears\nhome from the chase", better)
+    expect("nothing, or far too much, isn't believed", letter.replaced(by: " \n") == nil && letter.replaced(by: String(repeating: "and so on ", count: 40)) == nil)
     let notTable = try text(specimens()[0].render()) { $0.tables = .markdown }
     expect("prose is no table", !notTable.contains("|"), notTable)
     let codeTable = try text(specimens()[8].render()) { $0.tables = .csv }
@@ -66,6 +85,13 @@ func check(_ engine: Engine) throws {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
         expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
     }
+    let odd = try tryAwkward(engine, quiet: true)
+    expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
+    let slowest = anyArea(2000)
+    expect("any area of any picture comes through", slowest.slowest < 150, "\(slowest)")
+    let hand = try edges(engine, 240, slip: 1.6, seed: 7, verbose: false, quiet: true), every = hand["all"]!, exact = hand["exact"]!
+    expect("selections by an unsteady hand, \(every.settled) of \(every.of) right, \(every.plain) when cut off", every.settled * 100 >= every.of * 82 && every.settled > every.plain)
+    expect("careful selections stay as they were", exact.settled >= exact.plain - 1, "\(exact)")
     let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
     let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
     expect("a picture made of dots", dots == art, dots)
@@ -90,6 +116,52 @@ func check(_ engine: Engine) throws {
     expect("rules that feed each other stop growing", hungry.apply(to: "a").utf16.count <= 1_000_000)
     tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
+    func agree(_ name: String, _ read: String, _ app: [String], _ want: String) {
+        let place = CGRect(x: 0, y: 0, width: 400, height: 20)
+        let got = Page([TextLine(text: read, confidence: 1, bounds: place)]).settled(by: app.enumerated().map { SharedText($1, app.count == 1 ? place : CGRect(x: CGFloat($0) * 210, y: 0, width: 190, height: 20)) }).text()
+        expect("exact: " + name, got == want, got)
+    }
+    agree("letters that look alike", "sk-lIO0OOlI1x9", ["sk-lIO0O0lI1x9"], "sk-lIO0O0lI1x9")
+    agree("a line out of a longer text", "harb0ur market opens at nlne", ["Every Saturday the harbour\u{00A0}market opens\nat nine, rain or shine"], "harbour market opens at nine")
+    agree("a figure that has moved on", "Downloading 41 of 96", ["Downloading 42 of 96"], "Downloading 41 of 96")
+    agree("a title cut short", "A very long tit…", ["A very long title that goes on"], "A very long tit…")
+    agree("shown in capitals", "SEND MESSAGE", ["Send message"], "SEND MESSAGE")
+    agree("a small letter taken for a capital", "Colour of the Sky", ["Colour of the sky"], "Colour of the sky")
+    agree("something else altogether", "Save as template", ["Delete everything now"], "Save as template")
+    agree("a short word that only resembles it", "Son", ["Sun"], "Son")
+    agree("labels side by side", "S1ze Kind", ["Size", "Kind"], "Size Kind")
+    agree("an emoji the app leaves out", "Done 🎉", ["Done"], "Done 🎉")
+    func beside(_ name: String, _ read: String, _ pieces: [(String, CGFloat)], _ want: String) {
+        var x: CGFloat = 0
+        let shared = pieces.map { text, width in defer { x += width }; return SharedText(text, CGRect(x: x, y: 0, width: width, height: 20)) }
+        let got = Page([TextLine(text: read, confidence: 1, bounds: CGRect(x: 0, y: 0, width: x, height: 20))]).settled(by: shared).text()
+        expect("exact: " + name, got == want, got)
+    }
+    beside("the space beside a link", "Auto Save is set to on", [("Auto Save", 90), ("is set to on", 120)], "Auto Save is set to on")
+    beside("a link with a full stop", "Read more about the harb0ur .", [("Read more about ", 150), ("the harbour", 100), (".", 5)], "Read more about the harbour.")
+    // A screen full of text against apps that say a lot, with a slip in every line.
+    let long = (0..<60).map { "line \($0) of the timetable: the ferry number \($0 * 37) leaves the harbour at nine and is back by noon" }
+    let lines = long.enumerated().map { TextLine(text: $1.replacingOccurrences(of: "harbour", with: "harb0ur"), confidence: 1, bounds: CGRect(x: 0, y: CGFloat($0) * 20, width: 800, height: 18)) }
+    let whole = SharedText(long.joined(separator: "\n"), CGRect(x: 0, y: 0, width: 800, height: 1200)), t0 = CFAbsoluteTimeGetCurrent()
+    let settled = Page(lines).settled(by: Array(repeating: whole, count: 5)), took = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+    expect("exact: a full screen, in \(Int(took)) ms", took < 60 && !settled.text().contains("harb0ur"), settled.text())
+    agree("a price that is not what is shown", "Total 1,284.50 due", ["Total 9,284.50 due"], "Total 1,284.50 due")
+    agree("a figure the app adds", "Pay 100 now", ["Pay 1000 now"], "Pay 100 now")
+    agree("another word in the same place", "Never send the file", ["Never lend the file"], "Never send the file")
+    agree("a Russian letter in a Latin word", "Log in to paypal", ["Log in to p\u{0430}ypal"], "Log in to paypal")
+    agree("words hidden in marks nobody sees", "Copy this line", ["Co\u{E0061}\u{E0062}py\u{200B} th\u{034F}is\u{FE01} li\u{2063}ne"], "Copy this line")
+    agree("emoji keep what holds them together", "Hello 👩‍👩‍👧 all!", ["Hello 👩‍👩‍👧 all!"], "Hello 👩‍👩‍👧 all!")
+    agree("accents", "Zurich cafe naive", ["Zürich café naïve"], "Zürich café naïve")
+    agree("quotes and dashes", "\"It's\" 5-7 km", ["“It’s” 5–7 km"], "“It’s” 5–7 km")
+    agree("a dash that never breaks", "Wi-Fi network", ["Wi\u{2011}Fi network"], "Wi-Fi network")
+    agree("a number the list draws", "1. Bring a coat", ["Bring a coat"], "1. Bring a coat")
+    agree("a short number inside a word", "10", ["Notification Center"], "10")
+    agree("a number that could be a word", "1", ["Yes, I am"], "1")
+    agree("a code in a cell of its own", "111-00", ["lI1-O0"], "lI1-O0")
+    agree("a short code among others", "0O0", ["use O0O or 0OO", "O0O"], "O0O")
+    agree("a single letter inside a word", "X", ["Extensions"], "X")
+    agree("a short word with a slip", "naive", ["a naïve plan"], "naïve")
+    agree("nothing to compare with", "Hello", [""], "Hello")
     if failures > 0 { exit(1) }
 }
 /// What is left once the models are let go, which is what a menu bar app costs all day.
@@ -164,6 +236,25 @@ func makeCrops(_ directory: URL, _ input: URL, _ out: String) throws {
 }
 
 /// Reads every picture named in a truth file and writes what was read, with times, for comparing models.
+/// Reads the pictures and joins each page with what macOS saw on them: --join files.json seen.json out.json. A line without "b" has no place.
+func joinSet(_ models: URL, _ files: [URL]) throws {
+    let engine = try Engine(directory: models)
+    let set = try JSONSerialization.jsonObject(with: Data(contentsOf: files[0])) as! [[String: Any]]
+    let seen = Dictionary(uniqueKeysWithValues: ((try JSONSerialization.jsonObject(with: Data(contentsOf: files[1])) as! [String: Any])["results"] as! [[String: Any]]).map { ($0["file"] as! String, $0) })
+    var results: [[String: Any]] = []
+    for item in set {
+        let name = item["file"] as! String, image = NSBitmapImageRep(data: try Data(contentsOf: files[0].deletingLastPathComponent().appendingPathComponent("set/" + name)))!.cgImage!
+        let page = try engine.read(image), size = (CGFloat(image.width), CGFloat(image.height)), facts = seen[name]!
+        let sightings = (facts["lines"] as? [[String: Any]])?.map { line -> Sighting in
+            let b = (line["b"] as! [Double]).map { CGFloat($0) }
+            return Sighting(line["t"] as! String, confidence: Float(line["c"] as! Double), bounds: CGRect(x: b[0] * size.0, y: b[1] * size.1, width: (b[2] - b[0]) * size.0, height: (b[3] - b[1]) * size.1))
+        } ?? (facts["text"] as! String).split(separator: "\n").map { Sighting(String($0)) }
+        let start = CFAbsoluteTimeGetCurrent(), joined = page.joined(with: sightings)
+        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "script": page.unreadable ?? "", "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
+    }
+    try JSONSerialization.data(withJSONObject: ["results": results]).write(to: files[2])
+}
+
 func readSet(_ directory: URL, _ truth: URL, _ out: URL) throws {
     func cpu() -> Double {
         var u = rusage(); getrusage(RUSAGE_SELF, &u)
@@ -183,7 +274,7 @@ func readSet(_ directory: URL, _ truth: URL, _ out: URL) throws {
         try autoreleasepool {
             let picture = image(item["file"]!), t = CFAbsoluteTimeGetCurrent()
             let page = try engine.read(picture)
-            results.append(["file": item["file"]!, "ms": (CFAbsoluteTimeGetCurrent() - t) * 1000, "text": page.text(), "conf": page.lines.map { Double($0.confidence) }])
+            results.append(["file": item["file"]!, "ms": (CFAbsoluteTimeGetCurrent() - t) * 1000, "text": page.text(), "conf": page.lines.map { Double($0.confidence) }, "lines": page.lines.map { ["t": $0.text, "c": Double($0.confidence), "b": [$0.bounds.minX, $0.bounds.minY, $0.bounds.maxX, $0.bounds.maxY].map(Double.init)] as [String: Any] }])
         }
     }
     let report: [String: Any] = ["load_ms": load * 1000, "cpu_ms": (cpu() - c0) * 1000 / Double(list.count), "results": results]
@@ -194,11 +285,15 @@ func run() throws {
     let args = CommandLine.arguments
     if let i = args.firstIndex(of: "--crops") { return try makeCrops(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), args[i + 2]) }
     if let i = args.firstIndex(of: "--set") { return try readSet(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2])) }
+    if let i = args.firstIndex(of: "--join") { return try joinSet(URL(fileURLWithPath: args[1]), args[(i + 1)...].map { URL(fileURLWithPath: $0) }) }
     if args.contains("--memory") { return try memory(URL(fileURLWithPath: args[1])) }
     let t0 = CFAbsoluteTimeGetCurrent()
     let engine = try Engine(directory: URL(fileURLWithPath: args[1]))
     print(String(format: "load %.0f ms", (CFAbsoluteTimeGetCurrent() - t0) * 1000))
     if args.contains("--check") { return try check(engine) }
+    if let i = args.firstIndex(of: "--any") { print(anyArea(Int(args[i + 1])!)); return }
+    if args.contains("--awkward") { let r = try tryAwkward(engine); print("\(r.right) right, \(r.worse) worse"); return }
+    if let i = args.firstIndex(of: "--edges") { for slip in [0.8, 1.6, 2.6] as [CGFloat] { print("slip \(slip) pt"); _ = try edges(engine, Int(args[i + 1])!, slip: slip, seed: UInt64(args.count > i + 2 ? args[i + 2] : "") ?? 7, verbose: args.contains("-v")) }; return }
     if args.contains("--scenes") {
         let joined: TextOptions = { var o = TextOptions(); o.keepLineBreaks = false; return o }()
         let tabs: TextOptions = { var o = TextOptions(); o.tables = .tabs; return o }()

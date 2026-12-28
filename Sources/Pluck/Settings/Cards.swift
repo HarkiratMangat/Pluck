@@ -1,0 +1,207 @@
+import SwiftUI
+
+/// The parts of a settings pane. A grouped Form draws its boxes and lines itself, in greys that get lost on see-through ground
+/// and that nothing can change, so these are Pluck's own.
+struct Pane<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) { content }
+                .labeledContentStyle(RowStyle()).toggleStyle(RowSwitch()).textFieldStyle(.roundedBorder).glassButtons()
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// Rows in a box, with a line between each two.
+struct Card<Rows: View, Foot: View>: View {
+    var title: String?, detail: String?
+    var rows: Rows, foot: Foot
+    init(_ title: String? = nil, _ detail: String? = nil, @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Foot = { EmptyView() }) {
+        (self.title, self.detail, self.rows, foot) = (title, detail, rows(), footer())
+    }
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), isDark = scheme == .dark, more = contrast == .increased ? 3.0 : 1
+        VStack(alignment: .leading, spacing: 7) {
+            if let title {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.heading)).accessibilityAddTraits(.isHeader)
+                    if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(Ink.detail) }
+                }
+                .padding(.horizontal, 12)
+            }
+            VStack(spacing: 0) { Lined(line: isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more)) { rows } }
+                .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5)))
+                .overlay(shape.strokeBorder(isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
+            foot
+        }
+    }
+}
+
+/// What the settings beside it do to an example: what is on the screen, held in crop marks, and the slip that comes out.
+/// A recess, and not one more box of rows.
+struct Preview<Before: View, After: View, Side: View>: View {
+    /// Lights the slip up when it changes.
+    var result: String
+    @ViewBuilder var before: Before
+    @ViewBuilder var after: After
+    @ViewBuilder var side: Side
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var light = 0.0
+
+    var body: some View {
+        let isDark = scheme == .dark, more = contrast == .increased ? 3.0 : 1, well = RoundedRectangle(cornerRadius: 10, style: .continuous), slip = RoundedRectangle(cornerRadius: 2)
+        let edge: Color = isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), cyan = Color(nsColor: Ink.cyan)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .bottom, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Preview").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.heading)).accessibilityAddTraits(.isHeader)
+                    Text("What these settings do.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                }
+                Spacer(minLength: 0)
+                side
+            }
+            .padding(.leading, 12)
+            HStack(spacing: 16) {
+                column("On screen") { before.background(cyan.opacity(0.13)).overlay { CropMarks(.medium).foregroundStyle(cyan) } }
+                ControlIcon(.becomes).foregroundStyle(Ink.detail).frame(width: 14).offset(y: 12)
+                column("Copied") {
+                    after.background {
+                        slip.fill(isDark ? .white.opacity(0.13) : .white).overlay(slip.fill(cyan.opacity(0.26 * light)))
+                            .shadow(color: .black.opacity(isDark ? 0 : 0.22), radius: 2, y: 1)
+                    }
+                    .overlay(slip.strokeBorder(edge, lineWidth: 0.5).allowsHitTesting(false))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 18)
+            .background(well.fill(.black.opacity(isDark ? 0.22 : 0.06).shadow(.inner(color: .black.opacity(0.18), radius: 1.5, y: 1))))
+            .overlay(well.strokeBorder(edge, lineWidth: 0.5).allowsHitTesting(false))
+        }
+        .onChange(of: result) { _, _ in
+            guard !reduceMotion else { return }
+            light = 1
+            withAnimation(.easeOut(duration: 0.7)) { light = 0 }
+        }
+    }
+
+    private func column(_ title: String, @ViewBuilder _ text: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail)
+            text()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Lined<Rows: View>: View {
+    var line: Color
+    @ViewBuilder var rows: Rows
+
+    var body: some View {
+        if #available(macOS 15, *) {
+            Group(subviews: rows) { all in
+                ForEach(all) { row in
+                    if row.id != all.first?.id { line.frame(height: 1) }
+                    Self.fit(row)
+                }
+            }
+        } else {
+            _VariadicView.Tree(Old(line: line)) { rows }
+        }
+    }
+    static func fit(_ row: some View) -> some View {
+        row.frame(maxWidth: .infinity, minHeight: 20, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 8)
+    }
+    /// The same for macOS 14, which has no other way to go through the rows.
+    private struct Old: _VariadicView_MultiViewRoot {
+        var line: Color
+        func body(children: _VariadicView.Children) -> some View {
+            ForEach(children) { row in
+                if row.id != children.first?.id { line.frame(height: 1) }
+                Lined.fit(row)
+            }
+        }
+    }
+}
+
+/// Words on the left, which may take a second line, and what they are about on the right, which never gives way.
+private struct Row<Words: View, Thing: View>: View {
+    @ViewBuilder var words: Words
+    @ViewBuilder var thing: Thing
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) { words }.font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) { thing }.layoutPriority(1)
+        }
+    }
+}
+
+private struct RowStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View { Row { configuration.label } thing: { configuration.content.foregroundStyle(Ink.detail) } }
+}
+
+private struct RowSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row { configuration.label } thing: {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+    }
+}
+
+/// A row that opens a list to choose from. One chevron says so, here and everywhere.
+struct Choice<Value: Hashable, Options: View, Words: View>: View {
+    @Binding var selection: Value
+    /// What is chosen now, in words.
+    var now: String
+    @ViewBuilder var options: Options
+    @ViewBuilder var label: Words
+    var body: some View {
+        Row { label } thing: {
+            Menu {
+                // macOS makes the rows of a menu from switches, and ours are not for menus.
+                Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
+            } label: { ListWords(now) }
+            // A button style of its own would reach the rows of the menu too.
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        }
+    }
+}
+extension Choice where Words == Text {
+    init(_ title: String, _ now: String, selection: Binding<Value>, @ViewBuilder options: () -> Options) { self.init(selection: selection, now: now, options: options) { Text(title) } }
+}
+/// The words that are chosen, and the chevron.
+struct ListWords: View {
+    var words: String
+    init(_ words: String) { self.words = words }
+    var body: some View {
+        HStack(spacing: 5) { Text(words).fontWeight(.medium).foregroundStyle(Color.primary); ControlIcon(.opensList).foregroundStyle(Ink.detail) }
+            .font(.system(size: 13)).lineLimit(1).frame(minHeight: 20).contentShape(Rectangle())
+    }
+}
+
+/// Takes something out of a list.
+struct RemoveButton: View {
+    var act: () -> Void
+    var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").hint("Remove", isSpoken: false) }
+}
+
+struct Labelled: View {
+    var title: String, detail: String
+    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(.system(size: 11)).foregroundStyle(Ink.detail)
+        }
+    }
+}

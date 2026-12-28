@@ -2,7 +2,8 @@
 # Builds Pluck.app into dist/. Usage: scripts/make-app.sh
 #   SIGN_IDENTITY="name"  sign with a certificate from your keychain, so macOS keeps the screen recording
 #                         permission when you rebuild. Without it the app is signed ad hoc.
-#   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data.
+#   REHEARSAL=1           a debug build with a test driver, kept apart from the real app and its data. Called Pluck Nightly,
+#                         with a dark icon.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${VERSION:-$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CHANGELOG.md | head -1)}"
@@ -16,24 +17,28 @@ if [ -n "${REHEARSAL:-}" ]; then
   log=$(mktemp)
   swift build --product Pluck -Xswiftc -O >"$log" 2>&1 || { sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'error' | sort -u | cut -c1-260 >&2; rm -f "$log"; exit 1; }
   rm -f "$log"
-  binary="$(swift build --show-bin-path 2>/dev/null)/Pluck"; app=.build/rehearsal/Pluck.app; id=app.pluck.rehearsal
+  binary="$(swift build --show-bin-path 2>/dev/null)/Pluck"; app=.build/rehearsal/Pluck.app; id=app.pluck.rehearsal; name="Pluck Nightly"; look=night; icon=.build/NightIcon.icns
 else
   scripts/build.sh Pluck
-  binary="$(swift build -c release --show-bin-path 2>/dev/null)/Pluck"; app=dist/Pluck.app; id=app.pluck.mac
+  binary="$(swift build -c release --show-bin-path 2>/dev/null)/Pluck"; app=dist/Pluck.app; id=app.pluck.mac; name=Pluck; look=paper; icon=Resources/AppIcon.icns
 fi
 
-if [ ! -f Resources/AppIcon.icns ] || [ scripts/icon.swift -nt Resources/AppIcon.icns ]; then
+scripts/build-scribe.sh
+
+if [ ! -f $icon ] || [ scripts/icon.swift -nt $icon ]; then
   set_dir=$(mktemp -d)/AppIcon.iconset
-  swift scripts/icon.swift "$set_dir"
-  iconutil -c icns "$set_dir" -o Resources/AppIcon.icns
+  swift scripts/icon.swift "$set_dir" $look
+  if command -v pngquant >/dev/null; then scripts/pack-icon.py "$set_dir" $icon; else iconutil -c icns "$set_dir" -o $icon; fi
   rm -rf "$(dirname "$set_dir")"
 fi
 
 rm -rf "$app"
-mkdir -p "$app/Contents/"{MacOS,Resources/Models}
+mkdir -p "$app/Contents/"{MacOS,Helpers,Resources/Models}
+cp Vendor/scribe/scribe "$app/Contents/Helpers/scribe"
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
-cp Resources/AppIcon.icns "$app/Contents/Resources/"
+cp $icon "$app/Contents/Resources/AppIcon.icns"
+cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
 {
   echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
   echo "Source code: https://github.com/HarkiratMangat/Pluck"
@@ -43,6 +48,10 @@ cp Resources/AppIcon.icns "$app/Contents/Resources/"
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
+  echo; echo "llama.cpp, copyright 2023-2026 The ggml authors, MIT License. It runs the extra reader for handwriting. The reader itself,"
+  echo "PaddleOCR-VL, copyright PaddlePaddle Authors, Apache License 2.0, isn't part of Pluck. Pluck downloads it when you ask for it."
+  echo; cat Vendor/scribe/LICENSE
+  echo; echo "The sound for a problem is made from \"UI click - bubble pop\" by Brukowskij."
 } > "$app/Contents/Resources/Licenses.txt"
 
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -50,8 +59,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>$id</string>
-  <key>CFBundleName</key><string>Pluck</string>
-  <key>CFBundleDisplayName</key><string>Pluck</string>
+  <key>CFBundleName</key><string>$name</string>
+  <key>CFBundleDisplayName</key><string>$name</string>
   <key>CFBundleExecutable</key><string>Pluck</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -83,6 +92,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 
 [ -n "${REHEARSAL:-}" ] || strip -x "$app/Contents/MacOS/Pluck"
+# With the Command Line Tools, SwiftPM writes down the oldest macOS Pluck runs on as the SDK it was built with, and macOS
+# then gives it the look of that year. This is the one it really was.
+built_with=$(/usr/libexec/PlistBuddy -c "Print :Version" "${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}/SDKSettings.plist")
+xcrun vtool -set-build-version macos 14.0 "$built_with" -replace -output "$app/Contents/MacOS/Pluck.new" "$app/Contents/MacOS/Pluck" 2>/dev/null
+mv "$app/Contents/MacOS/Pluck.new" "$app/Contents/MacOS/Pluck"
+[ "$(otool -l "$app/Contents/MacOS/Pluck" | awk '$1 == "sdk" { print $2; exit }')" = "$built_with" ] || { echo "The SDK could not be written into Pluck." >&2; exit 1; }
 identity="${SIGN_IDENTITY:--}"
 
 # The service that holds the key to history. Pluck's own releases all carry the same files, signed once, because the keychain
@@ -98,6 +113,7 @@ if [ "$identity" != "-" ]; then
   codesign --verify --strict "$app/Contents/XPCServices/$id.keeper.xpc"
 fi
 
+codesign --force --options runtime --sign "$identity" --identifier "$id.scribe" "$app/Contents/Helpers/scribe" 2>/dev/null
 codesign --force --options runtime --sign "$identity" --identifier "$id" "$app" 2>/dev/null
 codesign --verify --strict "$app"
 echo "$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

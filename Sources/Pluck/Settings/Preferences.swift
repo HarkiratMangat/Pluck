@@ -7,6 +7,9 @@ enum Model: String, CaseIterable, Identifiable {
 }
 
 extension Language {
+    /// One model reads all of these.
+    static let standardTitle = "English, Spanish, French… Chinese, Japanese"
+    var title: String { switch self { case .automatic: "Automatic"; case .standard: Self.standardTitle; case .script(let s): s.title } }
     var stored: String {
         switch self { case .automatic: "automatic"; case .standard: "standard"; case .script(let s): s.rawValue }
     }
@@ -84,18 +87,35 @@ final class Preferences: ObservableObject {
     @Published var tables: TableStyle { didSet { store.set(tables.rawValue, forKey: "tables"); store.set(tables == .tabs, forKey: "tabsBetweenColumns") } }
     /// Find and replace, as pairs.
     @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
+    /// Counts only once it has been downloaded.
+    /// Nothing in Pluck goes online while this is on, whatever is pressed.
+    @Published var blocksInternet: Bool {
+        didSet {
+            store.set(blocksInternet, forKey: "blocksInternet")
+            // What is on its way stops. Nothing new begins from here on: both ask this setting before every request.
+            if blocksInternet { Task { @MainActor in Updater.shared.stopForBlock(); ReaderDownload.shared.stopForBlock() } }
+        }
+    }
+    @Published var usesExtraReader: Bool { didSet { store.set(usesExtraReader, forKey: "usesExtraReader") } }
     @Published var readsCodes: Bool { didSet { store.set(readsCodes, forKey: "readsCodes") } }
+    /// Needs the Accessibility permission as well. Without it nothing is asked.
+    @Published var usesExactText: Bool { didSet { store.set(usesExactText, forKey: "usesExactText"); if !usesExactText { DispatchQueue.global().async { Sharing.shared.stop() } } } }
     @Published var joiner: Joiner { didSet { store.set(joiner.rawValue, forKey: "joiner") } }
     @Published var model: Model { didSet { store.set(model.rawValue, forKey: "model") } }
 
     @Published var language: Language { didSet { store.set(language.stored, forKey: "language") } }
+    /// The one that was picked. Several share a reader, and only its name tells them apart.
+    @Published var tongue: String? { didSet { store.set(tongue, forKey: "languageName") } }
 
     @Published var showsResult: Bool { didSet { store.set(showsResult, forKey: "showsResult") } }
     @Published var stay: Stay { didSet { store.set(stay.rawValue, forKey: "stay") } }
     /// Up to 1.0.1 this was only on or off, and still is after a step back.
     @Published var sound: Sound { didSet { store.set(sound.rawValue, forKey: "sound"); store.set(sound != .none, forKey: "playsSound") } }
+    @Published var backdrop: Backdrop { didSet { store.set(backdrop.rawValue, forKey: "backdrop") } }
     @Published var freezesScreen: Bool { didSet { store.set(freezesScreen, forKey: "freezesScreen") } }
     @Published var showsMenuIcon: Bool { didSet { store.set(showsMenuIcon, forKey: "showsMenuIcon") } }
+    /// Off by default, or people would not find the menu.
+    @Published var clicksToCapture: Bool { didSet { store.set(clicksToCapture, forKey: "clicksToCapture") } }
     /// Tidying of the copied text, kept as one setting per switch.
     @Published var polish: Polish { didSet { for x in Polish.switches { store.set(polish[keyPath: x.path], forKey: x.key) } } }
     @Published var historyDays: Int { didSet { store.set(historyDays, forKey: "historyDays") } }
@@ -115,6 +135,12 @@ final class Preferences: ObservableObject {
     var hasWelcomed: Bool {
         get { store.bool(forKey: "hasWelcomed") }
         set { store.set(newValue, forKey: "hasWelcomed") }
+    }
+
+    /// How far the welcome came, so that it goes on there after macOS made Pluck restart.
+    var welcomeStep: Int {
+        get { store.integer(forKey: "welcomeStep") }
+        set { store.set(newValue, forKey: "welcomeStep") }
     }
 
     /// The last captured area, in points from the top left of its display.
@@ -147,7 +173,7 @@ final class Preferences: ObservableObject {
 
     private init() {
         store.register(defaults: [
-            "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true,
+            "keepLineBreaks": true, "keepIndentation": true, "tabsBetweenColumns": false, "readsCodes": true, "usesExtraReader": true,
             "showsResult": true, "playsSound": true, "freezesScreen": false, "showsMenuIcon": true, "historyLimit": 50,
             "historyDays": 0, "skipsSecrets": true, "skipsCards": true, "skipsCodes": true, "hidesUnsaved": true,
         ])
@@ -155,15 +181,23 @@ final class Preferences: ObservableObject {
         keepIndentation = store.bool(forKey: "keepIndentation")
         tables = TableStyle(rawValue: store.string(forKey: "tables") ?? "") ?? (store.bool(forKey: "tabsBetweenColumns") ? .tabs : .text)
         replacements = Polish.Replacement.list(store.array(forKey: "replacements"))
+        blocksInternet = store.bool(forKey: "blocksInternet")
+        usesExtraReader = store.bool(forKey: "usesExtraReader")
         readsCodes = store.bool(forKey: "readsCodes")
+        // On from the start, and the welcome asks for its permission. Whoever had Pluck before was never asked, so for them it stays off.
+        if store.object(forKey: "usesExactText") == nil { store.set(!store.bool(forKey: "hasWelcomed"), forKey: "usesExactText") }
+        usesExactText = store.bool(forKey: "usesExactText")
         joiner = Joiner(rawValue: store.string(forKey: "joiner") ?? "") ?? .newLine
         model = Model(rawValue: store.string(forKey: "model") ?? "") ?? .balanced
         language = Language(stored: store.string(forKey: "language") ?? "")
+        tongue = store.string(forKey: "languageName")
         showsResult = store.bool(forKey: "showsResult")
         stay = Stay(rawValue: store.string(forKey: "stay") ?? "") ?? .normal
         sound = Sound(rawValue: store.string(forKey: "sound") ?? "") ?? (store.bool(forKey: "playsSound") ? .standard : .none)
+        backdrop = Backdrop(rawValue: store.string(forKey: "backdrop") ?? "") ?? .wallpaper
         freezesScreen = store.bool(forKey: "freezesScreen")
         showsMenuIcon = store.bool(forKey: "showsMenuIcon")
+        clicksToCapture = store.bool(forKey: "clicksToCapture")
         historyLimit = store.integer(forKey: "historyLimit")
         var tidy = Polish()
         for x in Polish.switches { tidy[keyPath: x.path] = store.bool(forKey: x.key) }

@@ -49,7 +49,10 @@ final class CaptureController: NSObject, OverlayDelegate {
         Reader.shared.prepare(Preferences.shared.model)
         ResultCard.shared.hide()
 
-        guard Preferences.shared.freezesScreen else { return present() }
+        guard Preferences.shared.freezesScreen else {
+            if Preferences.shared.usesExactText, SharedWords.isAllowed { SharedWords.wake() }
+            return present()
+        }
         isStarting = true
         let current = session, hidden = leftovers
         Task {
@@ -89,6 +92,8 @@ final class CaptureController: NSObject, OverlayDelegate {
         under?.makeKey()
         under?.makeFirstResponder(under?.surface)
         Ink.crosshair.set()
+        // Captures that were started to add or to join have their key already.
+        if !intent.addsToClipboard, !intent.joinsLines, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
         // Windows below may still be handing the pointer back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.panels.isEmpty == false { Ink.crosshair.set() } }
         if frozen.isEmpty {
@@ -115,6 +120,7 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     private func dismissPanels() {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        KeysTip.shared.hide()
         for panel in panels {
             // Until its shade has lifted it must not end up in a picture.
             let ink = panel.inkPanel
@@ -146,9 +152,9 @@ final class CaptureController: NSObject, OverlayDelegate {
         let result = resolved(modifiers)
         guard result != intent else { return nil }
         var parts: [String] = []
-        if result.joinsLines != intent.joinsLines { parts.append(result.joinsLines == Preferences.shared.keepLineBreaks ? "One paragraph" : "Keep line breaks") }
-        if result.addsToClipboard { parts.append("Add to clipboard") }
-        return parts.joined(separator: ", ")
+        if result.addsToClipboard { parts.append(HeldKeys.shift) }
+        if result.joinsLines != intent.joinsLines { parts.append(HeldKeys.option(joins: result.joinsLines == Preferences.shared.keepLineBreaks)) }
+        return parts.joined(separator: " · ")
     }
 
     private func resolved(_ modifiers: NSEvent.ModifierFlags) -> Intent {
@@ -186,18 +192,28 @@ final class CaptureController: NSObject, OverlayDelegate {
     // MARK: Reading
 
     /// What an earlier capture may still have on screen.
-    private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID].compactMap { $0 }) }
+    private var leftovers: Set<CGWindowID> { Set(fading.map { CGWindowID($0.windowNumber) } + [ResultCard.shared.windowID, KeysTip.shared.windowID].compactMap { $0 }) }
+
+    /// The picture shows this much more than the selection on every side, in points. A letter that the edge runs through
+    /// can then be seen whole. What lies out there is never read otherwise.
+    private static let around: CGFloat = 32
 
     private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat) -> Task<Result, Error> {
+        let more = rect.insetBy(dx: -Self.around, dy: -Self.around).intersection(CGRect(origin: .zero, size: CGDisplayBounds(display).size))
+        func pixels(_ r: CGRect) -> CGRect { CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale).integral }
+        let area = pixels(rect.offsetBy(dx: -more.minX, dy: -more.minY))
         let needsApps = Exclusions.shared.needsApps, frozenWindows = frozenWindows
         let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
         let still = frozen[display], content = content
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
+        let exact = Preferences.shared.usesExactText && SharedWords.isAllowed
         return Task {
             let image: CGImage, owners: Set<String>
+            // A frozen screen shows a moment that the apps have left behind.
+            let words = still == nil && exact ? SharedWords.ask(under: rect, on: display) : nil
+            defer { words?.cancel() }
             if let still {
-                let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
-                guard let crop = still.cropping(to: pixels) else { throw ScreenGrabber.GrabError.displayGone }
+                guard let crop = still.cropping(to: pixels(more)) else { throw ScreenGrabber.GrabError.displayGone }
                 image = crop
                 owners = needsApps ? Exclusions.owners(of: rect, on: display, in: frozenWindows) : []
             } else {
@@ -205,16 +221,38 @@ final class CaptureController: NSObject, OverlayDelegate {
                 if let content { found = try await content.value } else { found = try await ScreenGrabber.content() }
                 // Asked before and after, since a window can come or go around the moment of the picture.
                 let before = needsApps ? Exclusions.owners(of: rect, on: display) : []
-                image = try await ScreenGrabber.image(of: display, rect: rect, scale: scale, hiding: hidden, in: found)
+                image = try await ScreenGrabber.image(of: display, rect: more, scale: scale, hiding: hidden, in: found)
                 owners = needsApps ? before.union(Exclusions.owners(of: rect, on: display)) : []
             }
             Trace.mark("picture taken")
             try Task.checkCancellation()
-            var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+            var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
+            var isExact = false
+            if let words {
+                let answer = await SharedWords.answer(of: words, within: 0.05)
+                Trace.mark("apps answered")
+                result.settle(by: answer, at: rect.offsetBy(dx: CGDisplayBounds(display).minX, dy: CGDisplayBounds(display).minY).origin, scale: scale)
+                Trace.mark("words compared")
+                isExact = !answer.words.isEmpty
+            }
+            // Handwriting, a photo, Arabic. Ordinary text never gets here, so it never waits.
+            if !isExact, !result.page.isEmpty, result.page.isDoubtful || ExtraReader.isOn && result.page.wantsExtraReader(below: ExtraReader.limit), let part = image.cropping(to: area) {
+                await result.improve(with: part, seen: await MacReader.shared.look(at: part), from: result.shift)
+                Trace.mark("others asked")
+            }
             return result
         }
     }
+
+    #if DEBUG
+    /// Reads an area of a made-up screen, by the same way as a real one that was frozen.
+    func rehearse(_ screen: CGImage, _ rect: CGRect, scale: CGFloat) async -> Result? {
+        frozen = [CGMainDisplayID(): screen]
+        defer { frozen = [:] }
+        return try? await read(rect, display: CGMainDisplayID(), scale: scale).value
+    }
+    #endif
 
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
         let slow = Task {
@@ -279,21 +317,32 @@ final class CaptureController: NSObject, OverlayDelegate {
                 var results: [Result] = []
                 for page in pages {
                     guard let image = page() else { continue }
-                    results.append(try await Reader.shared.read(image, model: model, language: language, codes: codes))
+                    // A picture can show anything, so macOS is asked at the same time and not only in doubt.
+                    async let seen = MacReader.shared.look(at: image)
+                    var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+                    let found = await seen
+                    await result.improve(with: image, seen: found)
+                    results.append(result)
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
-                _ = Delivery.deliver(results.count == 1 ? first : Result(page: Page(joining: results.map(\.page))), intent: Intent(source: .image), near: nil, owners: nil)
+                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: Intent(source: .image), near: nil, owners: nil)
             }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
+    }
+
+    /// Several pages as one, and one after the other as they stood before.
+    private static func joined(_ pages: [Result]) -> Result {
+        let steps = pages.map(\.earlier.count).max() ?? 0
+        return Result(page: Page(joining: pages.map(\.page)), earlier: (0..<steps).map { k in Page(joining: pages.map { $0.earlier.indices.contains(k) ? $0.earlier[k] : $0.page }) })
     }
 
     func readClipboardImage() {
         let board = Place.clipboard
         if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
         for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
-        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first", symbol: "photo"), near: nil)
+        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil)
     }
 
     static var clipboardHasImage: Bool {
@@ -331,7 +380,7 @@ enum Delivery {
         let text = result.text(options)
         Trace.mark("laid out")
         if let script = result.page.unreadable, result.codes.isEmpty {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", "Settings lists the languages Pluck reads"), near: area)
+            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !ReaderDownload.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
             return false
         }
         guard !text.isEmpty else {
@@ -350,7 +399,9 @@ enum Delivery {
         // Judged as it stood on the screen too: a replacement or a table's bars could hide what makes it private.
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
-        let isPrivate = intent.isUnsaved || [text, options == untouched ? text : result.text(untouched)].contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
+        // And as it stood each time before an app, macOS or the extra reader had its say.
+        let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
+        let isPrivate = intent.isUnsaved || ([text, options == untouched ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
@@ -370,7 +421,8 @@ enum Delivery {
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
-        if preferences.showsResult { ResultCard.shared.show(.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0), near: area) } else { ResultCard.shared.hide() }
+        let message = ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
+        if preferences.showsResult { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])

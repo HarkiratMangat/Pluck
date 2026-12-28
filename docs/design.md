@@ -1,21 +1,762 @@
 # Design
 
-**World.** A paste-up desk: type held between printer's crop marks, ruled in the pale blue that cameras could not see.
+How Pluck looks, moves, sounds and speaks. Read it before changing anything people can see or hear, and change it in the same commit when the design changes. A decision about the design is settled only once it is written here, with its numbers and the reason. Where this page and the code differ, one of the two is a mistake.
 
-**Signature.** The crop marks. They frame the selection, the app icon, the menu bar icon and the welcome picture. They vanish the moment the button is up: reading happens out of sight, so nobody waits for it. When text is copied, the ones in the menu bar close on the letter and let go of a tick.
+| | |
+|---|---|
+| ![Clean Up in Settings, in light mode](images/clean-up.png) | ![General in Settings, in dark mode, with the pointer on another row](images/settings-dark.png) |
 
-**Colour.** `Ink.pencil` (non-photo blue) belongs to capturing and appears nowhere else. Controls keep the system accent, windows keep system materials, and the paper of the welcome picture is white in both appearances.
+## Where it stands
 
-**Type.** The system font throughout. The serif appears only as the specimen: the welcome line and the "a" of the icon.
+All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-**Notification.** One card, top centre under the menu bar or notch, on the display the text came from. It says what happened and never shows the text, which others may see. A link names its site, so that nobody opens it blindly. The crop marks hold the icon, in the ink of the menu row it came from: cyan for captures, yellow for pictures, magenta for what is kept out of history, red for problems, grey when nothing was found. The card is tracing paper: colours behind it come through, shapes do not, and the ink soaks in from the icon. With Reduce Transparency it is solid. It slides 10 pt and fades, never takes focus, waits while the pointer is on it, and a click opens the capture in history. When "Reading" turns into the answer, the old words leave, the card makes room, and the new words come. Successes can be turned off, problems cannot. How long it stays is one of four moments, never a number, and a problem never leaves early.
+Nothing in the design is open.
 
-**The screen while selecting.** One level of dimming, from the shortcut to the release. It comes in over 0.24 s and lifts in 0.2 s, starting fast. The mouse and keyboard are back with the app below before it has begun to lift.
+## The idea
 
-**Sound.** Drop by default, a quick rising blip. Eight sounds are worked out by the app itself, five are the Mac's. All the choices are about equally loud.
+**A paste-up desk.** Before computers, pages were put together by hand: strips of type on a sheet, held between printer's crop marks, ruled in a pale blue that cameras could not see. Pluck does the same with a screen. It marks an area, lifts out the text and gets out of the way.
 
-**Menu.** One big row for the everyday action. Below it the other captures, then the app itself, then the version and the way out. The capture rows have line icons in printing inks: cyan, magenta and yellow. The rest is grey. Up to macOS 15 the chosen row turns its icon white. The menu opens with nothing chosen. The phones under OCR an Image are macOS's own list, fetched only when that submenu opens.
+Everything follows from six rules:
 
-**Motion.** Under a quarter of a second, except the menu bar tick, which takes one, and the last area, which shows for 0.35 s so you can see what was captured again. Nothing moves while the area is drawn except the frame itself. With Reduce Motion the card only fades.
+1. **Out of the way first.** Pluck is on screen only while it is needed. Nothing waits for an animation, and nothing takes the keyboard without being asked.
+2. **One signature.** The crop marks are the only ornament. Each surface has one thing between crop marks: the thing that matters there.
+3. **A Mac app.** Standard switches, menus, buttons and keys, in the accent colour people chose. Pluck adds its own drawing only where macOS has nothing that fits.
+4. **Colour means something.** A colour says which part of Pluck this is, or that something went wrong. It never decorates.
+5. **Found without being told.** Everything Pluck can do has a place where someone who just installed it would come across it. A held key, a swipe or a right-click may be a faster way there, never the only one.
+6. **Light on its feet.** An effect that costs time, memory or processor use while Pluck rests is not worth having, however good it looks.
 
-**Words.** Sentence case for sentences and settings, title case for menus and buttons, as macOS does. Say what happened and what to do next. No apologies.
+## Crop marks
+
+At each corner of an area stand two short lines, one level and one upright. They **point outwards**, they **stop short of the corner**, and they **never touch each other**. The area inside is clean.
+
+```
+   ╵          ╵
+╴                ╶
+     the area
+╴                ╶
+   ╷          ╷
+```
+
+Square ends, straight lines. **A mark is a row of squares**, and a square is as wide as the mark is thick. The corner itself stays empty, so does the square after it, and then the mark begins:
+
+```
+            ■
+            ■
+            ■
+            □   empty
+■  ■  ■  □  □   corner
+```
+
+A mark is **three squares long**. Where the marks themselves lead, in the pointer and the logo, it is four. There are **three thicknesses**, ¼ point apart, which makes three sizes and nothing in between.
+
+| Size | Squares | One square | Length | For |
+|---|---|---|---|---|
+| Small | 3 | 1.25 | 3.75 | inside an icon: the menu bar, Capture Text in the menu |
+| Medium | 3 | 1.5 | 4.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection |
+| Large | 4 | 1.75 | 7 | alone: the pointer, the line in the welcome picture, and the app icon, where it is drawn 16 times larger |
+
+- **Choose a size, never a number.** A new place that fits none of the three is a reason to think again, not to add a fourth.
+- For drawing: measured from the point where the two marks would cross, a mark begins after 1½ squares.
+- Marks round a shape, such as a tab or a selection, cross exactly at its corners. Marks round a symbol leave it about one square of room, a little less in the menu bar, to the nearest ¼ point, so that they fall on whole pixels.
+- macOS gives a menu bar icon 22 points of height. Small marks round a box of 10.75 fill exactly that, so the symbol between them is 9. Two squares would leave room for a larger symbol, but look like dashes.
+- The pointer turns into the selection by going from Large to Medium.
+- One exception: in the app icon at 32 pixels and below the marks are thicker and shorter, to be seen at all.
+
+Colours: the ink of what they hold, at 65% round the open tab. White round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
+
+In the code there is one way to draw them, and it takes a size: small, medium or large. It takes no gap, length or thickness, so nothing can drift.
+
+- **Do** put them round one thing per surface.
+- **Don't** let two lines meet in a corner. That is a viewfinder or a scanner, not a crop mark.
+- **Don't** round them, fill them, or use them round a button, a heading or a group.
+- **Don't** put them round the name. They would compete with the thing that matters.
+
+## Icons
+
+Apple's symbols, in line style, and a few of Pluck's own where Apple has none. **Every icon is one drawing in two versions.** A place chooses a version, never a shape or a weight:
+
+| Version | Ink | Lines | Bars, as in text and plus | For |
+|---|---|---|---|---|
+| **Regular** | about 14.5 | 1.5 | 2 | nearly everywhere: the menu, Settings, the notification, History |
+| **Condensed** | about 9 | 1.25 | 1.5 | where there is little room: the menu bar, and Capture Text in the menu |
+
+Every icon has both, whether condensed is used yet or not. **An icon's lines are as thick as the crop marks beside it**, so they don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point.
+
+**Condensed is the same icon.** It only leaves out what nobody would see at its size:
+
+| Icon | Condensed |
+|---|---|
+| Last area | two dashes, not three |
+| Not saved | a shorter tail beyond the badge |
+| Picture | a little squarer, 10 by 9 instead of 16 by 13. Both mountains stay |
+| Table | four cells, not six. Regular has two across and three down, as in Apple's `tablecells`, with a header. In both the cells are equally large |
+| Clean Up | nothing: a hollow handle, a solid tip and three stars, drawn anew with a wider handle |
+| Shortcuts, Something went wrong | drawn anew, since Apple's heavy weights fill up or get squat |
+| Sidebar | no lines in the sidebar |
+| Copy | no folded corners |
+| Delete | no lines inside |
+| all others | the same parts |
+
+**Round arrows share one tip:** Last area, History, Not saved, Updates. It is a triangle with soft corners that lies along the ring, as in Apple's `arrow.triangle.2.circlepath`: 4.25 wide and 3 long in regular, 3.5 and 2.5 in condensed. It always points straight along an axis, never at a slant, or it looks like a hat. History and Time on screen have the same clock hands. **A tick has the same angles in both versions**, 57.3° for the long arm and 50.8° for the short one: those of Apple's heavier tick, which feel the most natural.
+
+A new icon:
+
+1. Draw it in outline as Regular. Then make Condensed from it: the same parts and proportions, without what is lost at 9 points.
+2. One of Apple's: draw it at 100 points and make it smaller. macOS stretches a small symbol to whole points, by up to an eighth of its size. Take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
+3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
+4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
+5. Look at both side by side, at the same height, and then at their real size.
+6. Where a line is broken, such as between a tip and its tail, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
+
+The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
+
+### Which icon means what
+
+One meaning, one icon, in every place it appears. Names are Apple's symbols, unless they are Pluck's own.
+
+| Meaning | Icon | Where |
+|---|---|---|
+| Text | three lines, the last one short *(own)* | Capture Text, "Text copied", Text in Settings |
+| The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
+| Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
+| A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
+| Added to the clipboard | a plus *(own)* | "Added to clipboard" |
+| Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
+| Link, email address | `link`, `at` | what was found |
+| History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
+| Nothing found | `magnifyingglass` | the notification |
+| A problem | `exclamationmark.triangle` | the notification |
+| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the notification |
+| Settings, General | `gearshape` | the menu, the sidebar |
+| Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
+| Tidy, in History | the Clean Up wand | History |
+| Pinned | `pin`, `pin.fill` | History |
+| Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
+| Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
+| Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
+
+In the menu only Capture Text stands between crop marks. It is the everyday action, and marks round the others would take that from it.
+
+## App icon
+
+A slip of white glass with four dark lines of text on it, lifted out from between its crop marks. It leaves a blue square where it lay, stands an eighth of that square to the right of it and three sixteenths above, and leans 10° to the right. About 30% of what is below shows through. The first three lines are equally long, the last one is short. Drawn by `scripts/icon.swift` the way macOS draws its own icons: a plain ground lit from above, layers of glass on it, light along their edges, soft shadows in their own colour, and the outline of Apple's icons (corner 212 of 824). At 32 pixels and below the marks are thicker, the slip is larger, and there are three lines, or two at 16.
+
+| Colour | For |
+|---|---|
+| Paper | Pluck |
+| Night | the test build, Pluck Nightly, so that nobody takes one for the other |
+
+The name beside it is always "Pluck" in the serif.
+
+## Colour
+
+All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is written anywhere else, apart from the paper of the welcome picture and the icon.
+
+| Token | Light | Dark | For |
+|---|---|---|---|
+| `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
+| `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
+| `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
+| `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
+| `green` | `#329950` | `#70DB8C` | a finished update, Clean Up |
+| `violet` | `#8972F6` | `#BAA3FF` | History, in the menu and in Settings |
+| `red` | `#E75643` | `#FF8C80` | something went wrong |
+| `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
+| `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
+| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill |
+| `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
+| `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
+| `marker` | `#FFCC47` at 35% | the same | Highlight, in the text of a capture |
+| `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
+
+- They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`. **On light ground every ink has a contrast of about 3.6 to 1 on white**, no more: enough to see a thin icon, and as fresh as it gets. Yellow has to turn brown for that. Grey is deeper, since it has no colour to be seen by.
+- Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`.
+- Switches, sliders, default buttons and chosen menu rows keep the system's accent colour.
+- The pointer has a blue of its own, `#0A86C8`, that shows on white and on black. It is used for nothing else.
+- Colour is never the only sign. There is always a word or a shape as well.
+
+## Type
+
+The system font, at these sizes. Weight and colour do more than size.
+
+| Role | Size, weight | Where |
+|---|---|---|
+| Name | 25 bold **serif**; 27 on About | "Pluck" in Settings |
+| Specimen | 30 medium **serif** | the line in the welcome picture |
+| Title | 19–20 semibold | the open pane, the welcome window |
+| Main action | 15 semibold | Capture Text in the menu |
+| Row | 13 | rows in Settings, titles in the notification |
+| Tab | 14; semibold when chosen | the sidebar |
+| Heading of a group | 12 semibold, `heading` | Settings |
+| Pill | 12 medium | Quit |
+| Description | 11, `detail` | under a row, in the notification, the version |
+| Captured text | 14, or 13 fixed-width for code | History |
+
+**The serif is Pluck's voice**, and it is only for the name and the welcome line. Rows, titles and buttons are never set in it.
+
+## Space, corners and lines
+
+| | |
+|---|---|
+| Corners | paper slip 1.5 to 2 · preview and tile 10 · hover in the menu by macOS · box in Settings 10 · notification 16 · pill fully round · windows by macOS |
+| Lines between rows | 1 pt, black or white at 10% |
+| Edge of a box | 0.5 pt, black or white at 12% |
+| Row in a box | 12 at the sides, 8 above and below, at least 36 high |
+| Between groups | 18; heading to box 7 |
+| Pane | 20 at the sides, 8 above, 22 below |
+| Sidebar | 168 wide, or 92 collapsed; rows 32 high, 6 apart, icons in a column of 20 |
+
+Things that are cut from paper have nearly square corners. Things that macOS would draw have macOS's round ones.
+
+## Glass
+
+Settings, History and the notification lie on the same sheet, `Glass`: what is behind it is blurred, so that colours come through and shapes do not, and a tint goes on top.
+
+**What windows lie on is chosen under General, Appearance.** `Backdrop` in `Glass.swift`; it holds for Settings and History.
+
+| Window background | What it is | Costs |
+|---|---|---|
+| **Wallpaper**, the default | the wallpaper alone, blurred by Pluck, as below | 35 ms once, 1 MB |
+| See-Through | whatever is behind the window, blurred by macOS (`popover`), under the same tint | nothing |
+| Tinted | macOS's flat colour of the wallpaper (`windowBackground`), no tint of ours | nothing |
+| Plain | the solid window colour | nothing |
+
+It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. **Each shows what the window really does**: for Wallpaper as much of it as the window lets through; for See-Through the colours were measured on a real window with an orange one behind it, so 24% of what is behind comes through in dark and 26% in light, with its edge blurred by 4. Pressed, a tile answers with its ring at 45% and never dims: dimming thins each layer by itself, and the window behind showed through the one in front. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
+
+**Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so for as long as the button is down Pluck asks the window server with every picture the display shows, and lets the ground follow 0.05 s behind. It is not asked at any other time: in Mission Control it tells where the small picture of the window is, and the ground jumped there. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
+
+| Wallpaper | What the windows take |
+|---|---|
+| A picture, or one plain colour | that picture |
+| One that changes with light and dark, with the clock or with the sun | the picture that macOS shows at that moment. Where the sun stands is worked out from the city of the time zone, so nobody is asked where they are |
+| "Light (Still)" or "Dark (Still)" in System Settings | that one |
+| A moving one | the still that macOS keeps of it, always the same one. This is how Pluck draws it, and meant so: the window belongs to the wallpaper and doesn't follow its movement. Of 78 compared at four moments each, in dark mode, 68 are at most a shade away from the desktop, and 10, such as Mac Blue and Tahiti Waves, can be further |
+| One that macOS draws itself, such as Tahoe, Sequoia and Macintosh | macOS's flat colour: there is no file |
+| A picture on the desktop, in Documents, Downloads or iCloud, or on another disk | macOS's flat colour: reading it would make macOS ask for permission |
+
+**The screen is never looked at for this**, though it would be exact for every kind: macOS shows its sign for a recorded screen each time, and a window with settings must not do that. **Behind the notification** it is whatever is there, since it only lies on top for a moment.
+
+| | Dark | Light |
+|---|---|---|
+| Blur, under a window | the wallpaper, under `#1A1A1A` at 42% | the wallpaper, under white at 64% |
+| Blur, under the notification | macOS's `popover` material | the same |
+| Tint | `#1F1F21` at 66% | white at 36% |
+| What is left of the wallpaper under a window | 20% | 23%. At 31% it was more colour than white, at 16% close to plain |
+| Ink that soaks in | none | the ink of the pane or icon, 18% at the corner or side, gone after 330 pt or 170 pt |
+| Settings side of the divider | black at 18% | white at 32% |
+| Boxes | white at 5% | white at 50% |
+
+- Dark gets the deeper tint. In light mode a deep tint is plain white, and nothing would show through.
+- With Reduce Transparency the sheet is the solid window colour.
+- Words have to be readable with a white page behind the window in dark mode, and a black one in light mode. Check both.
+- Menus use macOS's own material.
+
+## The parts
+
+### Menu bar icon
+**At rest** it is the app icon in one colour, which macOS picks: small crop marks round a box of 8.75, and a solid slip. As in the app icon, the slip is **large and lies on the top right marks**.
+
+| The slip | |
+|---|---|
+| Size | 10, corners 1.35 |
+| Middle | 1.5 to the right and 2 up from the middle of the marks |
+| Leans | 10° to the right |
+| Clear edge | 0.75 all round, cut out of the marks. One colour can't show otherwise what lies on what |
+
+It covers part of the two marks at the top right and touches no other. The blue square below and the lines of text are left out: at this size they are only noise.
+
+**After a capture** it says what happened: the notification's own symbol, condensed, between the marks and in the same ink. The colours follow the menu bar, not the windows: it can be dark while they are light.
+
+| Moment | What moves | Time |
+|---|---|---|
+| Caught | the marks close in by a square, and the slip straightens and shrinks to 8 to fit between them | 0.09 s |
+| Coloured | marks and slip take the ink | by 0.13 s |
+| Turned over | the slip turns like a card, and its other side is the symbol. The marks move out by a point to make room | by 0.28 s |
+| Held | a success 1.6 s; a problem, or nothing found, 3 s | |
+| Back | the same the other way round | 0.3 s |
+
+- Something copied from History shows the History clock in violet, for as long as a success. There is no notification then.
+- With Reduce Motion the symbol is simply there, and then it isn't.
+- Drawn on a canvas of 22, the most that macOS gives. The picture is a template at rest, and must not be one while it has a colour.
+
+**A click opens the menu.** Under General, "Click the icon to capture text" turns that round: a click captures, and a right-click or a Control-click opens the menu. It is off by default, because the menu would be hard to find otherwise. VoiceOver always gets a way to the menu.
+
+### Menu
+One big row for the everyday action. Below it the other captures, then History, which is not one, then the app itself, then the version and the way out.
+
+| Row | Icon ink | |
+|---|---|---|
+| Capture Text | cyan | the big row |
+| Capture Last Area | cyan | |
+| Capture Without Saving | magenta | not there while history is off |
+| OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
+| History | violet | the last eight captures, a click copies one; then Show History |
+| About Pluck, Check for Updates…, Settings… | grey | |
+
+- A row wears the ink that its subject has everywhere else. All icons are regular. Capture Text has the condensed one between small crop marks, exactly as in the menu bar.
+- It opens with **nothing chosen**. Up to macOS 15 the icon of the chosen row turns white, or its colour would be lost on the blue.
+- A row that can't work right now stays, and says what is missing.
+
+### Selection
+The screen dims by only 8%, and **the area is a little lighter than it was**: white at 10%. What shows the area is its edge: corners rounded by 4, a line of 1 inside it, white at 24%, and a soft shadow around it, black at 14%, blurred by 18 and 3 lower, none of which falls on the area. The marks round it are solid white and stand where a square corner would be. His own numbers, found by dragging on a page made for it (2026-12-28).
+
+It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks, and his first numbers from that page (`#BEE2FF` at 2%, the line at 10%, dimming by 24%). TextSniper and macOS do the opposite: no dimming, gray at 25% on the area, a white line around it. Any even tint with a hard edge looks like a slab laid on the page.
+
+While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+
+**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the edge and the shadow come in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
+
+**The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
+
+| Key | It says |
+|---|---|
+| ⇧ | Add to what you copied before |
+| ⌥ | Copy without line breaks. With Keep Line Breaks off: Keep the line breaks |
+
+- These words are the same everywhere: in the tip, on the label by the pointer, and under Shortcuts. They say what happens to the text. "Clipboard" and "join" were not understood.
+- It comes 0.4 s after the screen dims, over 0.18 s. Whoever drags sooner never sees it, and that doesn't count as one of the three.
+- It leaves in 0.1 s as the drag begins. The mouse goes through it, and it fades while the pointer is within 28 of it, so that text below can be selected.
+- Not when a capture was started by its own shortcut for adding or for joining, and not when notifications are turned off.
+
+What is read is what was meant, not what the frame happens to cut (`Sources/PluckCore/Reading/Edges.swift`):
+
+| The edge runs through | What happens |
+|---|---|
+| The first or last letter of a word that is inside | the whole letter is read, however little of it shows |
+| A letter in the middle of a word | read whole when a third of it shows, else left out |
+| The next word along | left out, unless most of its first letter shows |
+| A mark between words, such as / . - ( " | left out. One that is wholly inside stays |
+| The tops or tails of a line | the line is read whole. A line that barely shows is left out |
+| Anything else: a frame, a photograph, a pattern | cut where the edge is |
+
+Nothing beyond the edge is read otherwise, and a selection that cuts nothing is read exactly as it is.
+
+### Notification
+`ResultCard`. Top centre, under the menu bar or notch, on the display the text came from. A regular icon between medium crop marks round a box of 18.5, a title, and a description of at most three lines.
+
+| What happened | Icon ink | It says |
+|---|---|---|
+| Text, a table or a QR code copied | cyan | "Text copied", and how much |
+| A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
+| Text from a picture | yellow | "Image text copied", and how much |
+| Kept out of history | magenta | "Copied, not saved" |
+| Nothing found | grey | "No text found", and what to try |
+| A problem | red | what went wrong, and what to do |
+
+- It **never shows the text**. Someone else may be looking.
+- It never takes the keyboard. It waits while the pointer is on it, and a click opens the capture in History.
+- Successes can be turned off. Problems can't, and they never leave early.
+- How long it stays is one of four moments between Shorter and Longer. Never a number.
+
+### Settings
+A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, About.
+
+**The top of the sidebar.** The window's three buttons have the first line to themselves, with the button that collapses the sidebar at its right end. Icon and name stand below them.
+
+**A sidebar row** is a slip of paper, 22 high in a row of 32, with nearly square corners.
+
+| State | Looks like |
+|---|---|
+| At rest | icon in its ink, the name |
+| Pointer on it | medium crop marks in its ink at 65%, a little open. No tint |
+| Chosen | the marks, the slip in its ink at 10%, and the name semibold |
+| Reached with the keyboard | the marks at full strength |
+
+**The marks close in on a tab, the way a camera finds its focus.** Nothing travels from tab to tab.
+
+| Moment | The marks | The slip and the name |
+|---|---|---|
+| The pointer comes | appear in 0.08 s, coming in from 7 to the sides and 2.5 up and down, and stay a little open: 3 and 1 off the slip | nothing |
+| Pressed, which chooses it | close on the slip in one movement that slows down evenly, `smooth(duration: 0.22)`, without a bounce | the slip fades in on the same curve. The name is semibold at once |
+| Left | go out where they stand, in 0.06 s | the slip goes in the same time, the name is regular at once |
+
+- **Settling is one movement.** It starts when the button goes down, as in macOS's own sidebars, and marks, slip and ink share one curve (`SettingsPlace.settle`). At first the marks went halfway in on the press, the rest on letting go, and then a hair too far and back: "it feels like a 2 step animation" (2026-12-27).
+- **Leaving is quick and still.** At first the marks opened again as they faded, in 0.14 s: "that moment feels like it lingers too long" (2026-12-27).
+- They open mostly to the sides, since the marks of the next tab are close above and below.
+- With the arrow keys, where no pointer went before, the marks come in from the outside all the same.
+- The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
+- With Reduce Motion on, the marks don't move, they only fade.
+- **Turned down** (2026-12-27, "it still doesnt feel good/refined"): one highlight that slides to the next tab. The marks of the pointer were there already, so for a moment there were two sets; the slip lay across the names of the tabs on its way; it crept into place for half of its time; and the name, fading between two weights, looked doubled.
+
+The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
+
+**Collapsed**, the sidebar is 92 wide and shows icons only, on square slips of 44, one every 60. Icons are 1.45 times as large, and Pluck's own 1.28 times. Names, version and the word "Pluck" are gone; an icon says its name when the pointer rests on it, and to VoiceOver. The button moves to the left of the pane's title. It says Collapse Sidebar or Expand Sidebar and answers to ⌃⌘S, as in other Mac apps. The window keeps its width, unless the pane would get narrower than 516. The width never depends on the window's: the sidebar changes only when someone asks. Pluck remembers it, after quitting too.
+
+**A box** (`Card`) holds rows with a line between each two. It can have a heading, a description under the heading, and a footer. Pluck draws these itself, because macOS draws its grouped forms in greys that get lost on glass and that nothing can change.
+
+**A row** has words on the left and one thing on the right. The words may take a second line. The thing on the right never gives way.
+
+| For | Use |
+|---|---|
+| on or off | `Toggle` |
+| one of many | `Choice` |
+| one of two or three, worth seeing at once | a segmented `Picker` |
+| a few moments between two ends | a slider with a word at each end |
+| something that opens or does something | `LabeledContent` with a button, "…" when more is asked |
+| anything else | `LabeledContent` |
+
+**Sizes.** Never smaller than 684 by 526, or 608 by 526 with the sidebar collapsed (512 high before macOS 26, whose title bars are lower), and at that size **nothing may wrap** in English. The rows stop growing at 700, so that a switch never stands far from its words; a wider window gets empty space on both sides. Rows that scroll fade out over 8 pt below the title. Scroll bars are thin, unless macOS was told to always show them.
+
+**Show, don't explain.** An option that changes text has a **preview** beside it, the same in Text and in Clean Up, called "Preview" with "What these settings do." below. It is a recess, not one more box of rows: darker than the pane, with a soft shadow along its inner edge.
+
+- Left, **On screen**: the example under a tint of `cyan` at 13%, between medium crop marks. This is the area being captured.
+- An arrow.
+- Right, **Copied**: a slip of paper. It lights up for 0.7 s when a setting has changed it.
+- Both sides are as tall as the longer text. A setting that matters to one kind of text brings up that example.
+
+**The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
+
+**About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
+
+**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. A note says what the permission is for, see Hints. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
+
+| State | Shield and ink | The note says | A click |
+|---|---|---|---|
+| Allowed | tick, green | "Allowed", and what it is for | opens System Settings |
+| Missing | cross, red; yellow for Accessibility | "Not allowed yet", and what doesn't work without it | opens System Settings |
+| Allowed, but not in force yet | cross, yellow | "Allowed after a restart" | restarts Pluck |
+
+Until 2026-12-28 a missing one turned them all into a box of 408 with large shields: "i think we should just keep the design of the pills even when permissions are missing. since the hover hint already states the info".
+
+While screen recording is missing, or not in force yet, General says so too, in the same words, at its top: nothing works without it.
+
+#### Words that are settled
+
+| Row | Description |
+|---|---|
+| Show menu bar icon | If off, open Pluck again to get back to Settings. |
+| Click the icon to capture text | Off: "A click opens the menu." On: "Right-click it for the menu." |
+| Freeze the screen while selecting | none |
+| Show a pop-up notification | On: "Appears at the top of the screen." Off: "Appears only when something goes wrong." |
+| Adding to the clipboard *(heading)* | Hold ⇧ while selecting, and the new text is added to what you copied before. |
+| Put between them | New line, Blank line, Space |
+| Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
+| Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
+| Better handwriting | Not there: "Reads messy writing better. Adds Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
+| Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
+
+**Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
+
+### Connection pill
+In About, 10 below the permission pills and as wide as the two of them: 260 by 36. It shows a state as they do, so it looks like them: a capsule in its ink at 12%, 22% under the pointer at once, 30% pressed, and no glass. It has a second line, which says what the state means. A click turns it round, and its size never changes. His words, place and look (2026-12-28). Before that it was a pill at the foot of the sidebar, then a glass button with round corners below the sentence.
+
+| | Icon, regular | First line, 12 medium | Second line, 10 in `detail` | Ink |
+|---|---|---|---|---|
+| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads, when you ask." | `cyan` |
+| Off | Wi-Fi struck through | "Off the grid" | "Pluck can't go online, whatever you press." | `grey` |
+
+- **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
+- What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
+
+### Who makes it
+At the very foot of About, 26 from the edge, however tall the window is: "Made with ♡ by Up So High", 12 in `detail`, the name 13 semibold in New York like Pluck's own. Up So High is the name for a family of apps. It isn't a button.
+
+**Under the pointer a pastel sky opens around the words, with cotton candy clouds** (both are his names for it). It is never one solid cloud: the clouds are separate, with gaps between them and thin places, where the window shows through. His idea, after a photograph of an evening sky; the clouds are worked out, not taken from it (`App/Sky.swift`).
+
+**Depth comes from four things at once.** What is near is larger, lower, quicker and stronger than what is far away, and each near cloud casts a soft shadow on the ones behind it.
+
+| From the back to the front | Size | Stands | A second |
+|---|---|---|---|
+| Haze, thin | broad | everywhere | 3 points |
+| Far clouds, out of focus | 40 | high up | 6 |
+| Middle clouds, out of focus | 76 | around the words | 14 |
+| Near clouds | 118 | low | 30 |
+| The words | | | |
+| A front bank | 130 | below the words, never over them | 54 |
+
+**The colour isn't the clouds' own: it is a light behind them, and it moves.** Warm where the light stands, then pink, lilac and aqua the farther away. It shows only through the clouds, never in the gaps. It is subtle (his word): once around in 110 s, over 900 points, the other way than the clouds. Nobody sees it go, but a cloud that was pink has turned lilac by the time it leaves. Each layer is lit from another part of the sky, so that neighbours differ in colour.
+
+**There are two of them: day in light mode, evening in dark mode.** In the evening aqua takes a third of the sky, or it all looks purple. The same clouds in the same places. Light mode is how it was meant; dark mode is to feel the same. Pale colours laid thinly over a dark window turn grey and brown, so there they are deeper, more of the window comes through, and the words are light.
+
+| | Day | Evening |
+|---|---|---|
+| Where the light stands | peach `#FFC78F` | peach `#FFA1A3` |
+| Then | pink `#FF99BD` | pink `#FF80BD` |
+| Then | lilac `#BDA8F7` | lilac `#A38FFF` |
+| Farthest | aqua `#80DBF5` | aqua `#4DC2FF` |
+| Strength at most | 86% | 54% |
+| Pale clouds | all of them | every other one, up to 60% paler than its light (`#F2F5FF`), most of all the far ones and the front bank |
+| The words | `#3D2E5C` | white 95%, with a soft dark shadow (80%, 3) |
+| The heart, at rest too | the accent colour chosen in macOS; with Multicolour red `#E32133` | the same; red `#FF4A4F` |
+
+| | |
+|---|---|
+| Size | 400 by 92. Both ends thin out over a long way, top and bottom over a shorter one |
+| Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
+| The heart | an outline at rest. On the sky it fills from the middle in 0.35 s |
+| **One round, every 8.5 s** | bounce, echo, light, rest: slow, and one thing at a time |
+| 1. The bounce | swells to 126% in 0.42 s, back to 95%, 103%, and still after 1.7 s |
+| 2. The echo | two thin outlines, 0.4 s apart, leave the heart at the top of the bounce, grow to nearly three times its size and dissolve, gone after 2 s. They pass behind the words. In the evening a little brighter |
+| 3. The light | sets out at 1.6 s and takes 4.4 s at an even pace, 2 s of them from the first letter to the last. Easing made it rush across the letters |
+| 4. The rest | 2.5 s in which only the clouds move |
+| The light in the name | **a glow around the letters, not a colour in them**, as on the boost card of Motoko: in the evening pink `#FF4DA1`, blurred 9, 4 and 1.8; **by day white**, blurred 9, 6, 4, 3, 3 and 1.8, since a colour doesn't show between dark letters and pale clouds, falling off as a bell does with no edge anywhere, wider than half the name. It begins and ends at nothing. **There is only one set of letters, whose own colour changes**: pale ones laid over the dark ones showed a dark edge and flashed. In the evening the letters hardly change, white to `#FFD6F2`. By day they shine themselves: from `#3D2E5C` over `#9E66F2` to `#E4D4FF` in the middle of the light, nearly white with a breath of lilac. The same for everyone, never the heart's colour. Turned down for the day: pink, orange, violet and blue letters, pure white letters, which melt into the glow; dark letters that stay as they are |
+| The dark shadow of the evening | under the words only. Around everything it swallowed the glow and the echoes |
+
+- **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
+- **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.
+- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, at 60 pictures a second, and out of sight nothing moves.
+- It is the one place in Pluck that is there for fun, and it stays the only one.
+- **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode; a colour of its own for each cloud, which stood still; a light that crosses in 17 s, too much.
+
+### Hints
+Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
+
+**All of them are one bubble** (`App/Hint.swift`, `.hint` in place of `.help`). macOS's own slip comes up wherever the pointer happens to be, over the words next to it, and can't be placed.
+
+| | A sentence | A note, for a state |
+|---|---|---|
+| Where | the permission and connection pills have notes, everything else sentences | |
+| Ground | `bubble`, corners 8, 10 and 7 of room, shadow 22% | `bubble`, corners 10, 12 of room, shadow 28% |
+| Words | 11, at most 212 wide, and only as wide as the same number of lines needs, so that no word is left alone | 12 semibold with the state in its ink, 11, and what a click does in `detail`; 236 wide |
+
+- **It stands 7 from the button, in the middle of it**: above, where the hand doesn't cover it; below along the top of a window; to the right in the sidebar. Without room on the screen it goes to the other side.
+- It comes after 0.5 s, in 0.12 s, and leaves in 0.08 s. From one button to the next there is no second wait. A click, a key or scrolling ends it.
+- What can't be used has a hint too, and it says why.
+
+### Quit pill
+Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
+
+### In front of other windows
+Pluck has no Dock icon, so the menu bar isn't its own while a window of it is open: it still belongs to the app that was in front before. A click anywhere up there, on another app's icon too, makes macOS bring that app forward. **Pluck's windows then stay before it** (`Focus.holdPlace`). Whatever else opens, or is clicked, comes forward as usual.
+
+### History
+The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 720 by 360, so that the header always fits, with Open Link too. It opens at 758 by 586, his size (2026-12-28). The toolbar never changes shape: what can't be used is dimmed, not removed.
+
+**The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
+
+**Hidden, the sidebar is tucked away, not gone.** The writing area fills the whole window, with one ground from edge to edge and no strip or line of its own for the sidebar. All that is left is the edge of the panel, 11 wide with corners of 12, lying on the left side of the text. The text starts 44 from the window, and **the sidebar reacts only to the left of it**. The start of a line can be reached, and missed by a little, without anything moving.
+
+**One number moves the panel:** how much of it is in sight. A spring without bounce takes it from where it is, at the speed it has, to where it belongs, so it starts softly, never jumps, and never stops between two movements. Its ground, its shadow and its words come in with the same number.
+
+| | In sight | Spring |
+|---|---|---|
+| At rest | 11 | |
+| The pointer comes near, from 36 to 12 away | 11 to 25, following the hand | 16 |
+| Out: the pointer is within 12 of the edge, on the panel itself, for 0.13 s, someone clicks there, or ⌘F. Never while a button is down, since that is selecting text | 248, all of it: 8 from the left, 10 from the foot | 10.5, `smooth(duration: 0.6)` in SwiftUI |
+| Back: 0.22 s after the pointer has left it, a click on the text, or Escape | 11 | 11.5, `smooth(duration: 0.55)` |
+
+It never goes back while its search field is in use or one of its menus is open. Out, it is solid with a soft shadow.
+
+**The button is an answer to a click, so it is quick:** a spring of 19, `smooth(duration: 0.33)`; most of the way in a quarter of a second. Sidebar, line, ground, text and tools slide as one piece, and the sidebar keeps its shape. Only when it is gone does the edge of the panel look out. Pressed again halfway, it turns round without a stop. The text is laid out once, at the press, and only moved after that; laying it out anew in every frame is what makes it stutter.
+
+With Reduce Motion everything is simply there. Whether the sidebar is hidden is remembered, as in Settings.
+
+**The header** has four groups, each on a ground of its own (glass from macOS 26 on, see What macOS draws): Text at the left, then Copy, Pin and Delete at the right:
+
+| Group | Holds |
+|---|---|
+| **Text** | Bold ⌘B, Italic ⌘I, Underline ⌘U, then three menus, More, Lists and Tidy, and at the end Writing Tools: one icon, which opens Apple's own panel |
+| **Copy** ⇧⌘C | with a menu for other ways to copy |
+| **Pin** | the pin is filled when everything selected is pinned, and a click unpins |
+| **Delete** ⌫ | |
+
+| Menu | Holds |
+|---|---|
+| More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H, Link… ⌘K · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
+| Lists *(`list.bullet`)* | Bulleted ⇧⌘7, Numbered ⇧⌘9 · Indent ⌘], Outdent ⌘[ |
+| Tidy *(the Clean Up wand)* | Join Lines, Remove Blank Lines, Remove Extra Spaces, Use Plain Quotes and Dashes · Apply My Clean Up Settings |
+| Copy as | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
+
+Tidy is what makes this Pluck and not a notes app: it mends what text off a screen usually needs, with the code that Clean Up already has. A tool works on what is selected, or else on all of the text, and Undo takes it back. Tables and code keep their lines.
+
+| Part | Looks like |
+|---|---|
+| Group | corners 9, white at 8% (black at 5% in light mode), 2 of room inside, 10 between groups |
+| Button | 32 by 26, corners 7, a regular icon. With a menu 40 wide, with a small chevron |
+| Icon | the text colour at full strength. Never macOS's own shade for toolbars, which is 25% here and looks switched off (2.1 to 1) |
+| Pointer on it; pressed, menu open, or on where the cursor is | white at 12%; 20% (black at 8%; 14%) |
+| Just copied | the icon is a tick for 1.6 s |
+| Nothing selected | 35%. The only time they are dimmed |
+
+- **Writing Tools are Apple's own**, never something like them. The icon is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
+- **Link…** opens a small sheet below the header with one field and Add. The link goes on what is selected, or on the word at the cursor; with neither, the address is written out. "https://" is put in front when it is missing, and an email address becomes one that can be written to. On a link that is there already it offers Change and Remove. Links have the `link` ink and a line below; ⌘-click opens them. Copied as Markdown they are `[words](address)`, as plain text only the words.
+- Open Link, for a capture that is a link, stands beside Copy in its group.
+- **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
+- **Every row of a menu has an icon**, regular, at 85% of the text colour.
+
+**The list** is in groups: Pinned, Today, Yesterday, Last 7 days, Last 30 days, then by month. Each capture has the icon of what it is, in grey: text, link, email address, table. A pinned one has a small pin at its right. A click on that pin unpins it, and under the pointer it turns into a pin with a stroke through it. The others show nothing there.
+
+- **The icon copies.** Under the pointer it turns into the Copy icon on a small ground of 24 by 22, and after a click into a green tick for 1.6 s. It doesn't select the capture. While several are being selected its place is taken by the round box.
+- **Icon and text are lined up by eye, not by box:** the middle of the icon stands 9 below the top of the first line, halfway between the middle of the capitals (8.4) and of the small letters (9.6). Rows with one line are 30 high, with two 46.
+
+- **Right-click a capture** for Select, Copy, Pin and Delete. With several selected the rows say how many: "Copy 3 Captures". A double click and Return copy too. A capture that isn't selected becomes the selected one first.
+- **Select** is a pill like Quit, 24 high, on the ground of the header's groups, with a tick in a ring. It turns into **Done**, in the accent colour, since that is then the way out.
+
+ Pinned captures are never removed by the limits under History in Settings.
+
+- **Swipe a capture to the left** with two fingers, or drag it with the mouse: Copy (`#1A83B8`), Pin (`#7A62EA`) and Delete (`#D8453A`) come out from the right, 126 wide together. Past 45% they stay, else they go back. Only one row is open at a time. A swipe alone never deletes, however far.
+- **Several at once:** ⌘-click, ⇧-click, ⌘A, or Select, which gives every row a round box. The foot of the sidebar then says how many are selected, with All, Copy, Pin and Delete. Copied together, they are joined with a new line between them.
+- **Deleting can be undone** for 6 s, in a small note at the top right, and with ⌘Z.
+
+**The foot of the sidebar** says how many captures there are, and has **Clear History…** in small grey words: it is there, but never the first thing seen. It asks "Clear all saved captures?" and says that pinned ones stay, with a box to clear those too. The same in Settings.
+
+**The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
+
+### What macOS draws
+Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the window's own buttons are macOS's, in the look of the macOS that Pluck runs on: glass window buttons, blue tabs and wide switches from macOS 26 on, the older ones on 14 and 15. Decided 2026-12-27: "yeah the other changes are fine. i dont mind them".
+
+- macOS goes by the SDK that a program says it was built with. SwiftPM with the Command Line Tools writes down macOS 14 there, whatever it used, so `scripts/make-app.sh` puts in the true one. Without that step everything above falls back to the look of 2023.
+- **Everything small that can be pressed is macOS's glass**, from macOS 26 on (2026-12-27, chosen as "C" over glass for buttons and toolbars only, where glass and flat would have stood side by side). All of it goes through `Sources/Pluck/App/GlassParts.swift`; nothing else calls macOS's glass.
+
+| Part | Glass | On macOS 14 and 15 |
+|---|---|---|
+| Buttons in Settings, the welcome and the link sheet | `.glass`, and `.glassProminent` for the one that Return presses | macOS's own buttons |
+| The four groups of History's header | a capsule each, 30 high. The ground under a pressed or chosen tool has corners of 13 | corners 9, the greys in the table of the header |
+| The button that hides the sidebar | a circle of 28. With the sidebar hidden, its room begins 90 from the left in History, clear of the green button | 28 by 24, a ground only under the pointer |
+| Select, and Done in the accent colour | a capsule, 24 high | the pill |
+| Quit in Settings | a capsule, red at 22%, 36% under the pointer, 45% pressed | red at 15%, 30%, 40% |
+
+  Not glass: the crop marks and the tabs in the sidebar, which are Pluck's own; the arrows and Skip Welcome in the welcome, which are meant to be quiet; the small tools in the foot and the list of History; menus, which are glass as a whole.
+- The new tabs and buttons are wider. A row that has them gets short words: "What these settings do.", "About 0.1 seconds."
+
+### Welcome
+Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way between a chevron back and one forward, and at most two buttons. The blue one always goes on.
+
+| Step | On the sheet | Buttons |
+|---|---|---|
+| Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck. Gone back to when it is allowed: "Pluck can see the screen", Continue |
+| Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
+| Try it on the text above | the line again. After a capture it lies in `pencil` | Capture Text, then Continue. Without the first permission: Go to the First Step |
+| Two keys worth knowing | the whole way for each key, in three columns: You copied before, Now you select, On your clipboard. ⌥ has nothing in the first, since nothing is added to | Continue |
+| Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu with the very icons of the menu. Start Pluck at login below | Done |
+
+- **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
+- **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with a ground of 8% under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
+- **Below the paper lies the ground of the sidebar in Settings**: the wallpaper, or whatever is chosen under Window background, with `cyan` soaking in from the left. Never the lighter layer that the rows of Settings lie on (2026-12-27). Words in `detail`, as on every such ground.
+- It can be minimized, since the first step sends people to System Settings. No green button: the size never changes.
+- **Skip Welcome** in the corner across from the window's buttons, its middle on the same line, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
+- Not Now turns exact text off, so that nothing asks for it again.
+- The tip for the keys waits until the welcome is closed.
+- From one step to the next the picture and the words fade over in 0.18 s.
+
+## Motion
+
+Under a quarter of a second. It shows where something came from or that something changed.
+
+| What | How long |
+|---|---|
+| The screen dims | 0.24 s |
+| and lifts | 0.2 s, starting fast |
+| The last area, shown again | 0.35 s |
+| The notification comes | 0.18 s, 10 pt down, curve 0.23, 1, 0.32, 1 |
+| and goes | 0.14 s |
+| "Reading" turns into the answer | old words out 0.06 s, the card resizes 0.24 s, new words in 0.14 s |
+| The pointer becomes the selection | no time: the first 14 pt of the drag |
+| The menu bar icon says what happened | 0.28 s there, 0.3 s back; it stays 1.6 or 3 s |
+| The sidebar opens or collapses | 0.24 s |
+| The highlight goes to another tab | about 0.26 s, a spring; the pane comes up in 0.16 s |
+| A preview shows what changed | 0.7 s, fading, the one exception |
+
+- Nothing moves while an area is being drawn, except the frame itself.
+- **Nothing that is drawn waits for macOS to answer.** Whether Pluck starts at login and may record the screen is asked in the background, and a tab begins with the last answer. Asked first, they held General back by 0.1 s.
+- Nothing in a pane moves when the tab changes. Only the highlight travels.
+- With Reduce Motion the notification only fades, and everything else changes at once.
+- Nothing runs while Pluck rests.
+
+## Sound
+
+**Calm, never sharp.** A sound swells in rather than strikes, and nobody should ever be startled by one.
+
+| | |
+|---|---|
+| Success | "Pluck", the default: a soft rise. Stored as `rise` |
+| Failure, and nothing found | one short sound, 0.38 s, the same whichever success sound is chosen |
+| None | turns both off. There is no second setting |
+
+- There are nine sounds of Pluck's own to choose from, and five of the Mac's. All are about equally loud and at most 0.7 s long. Choosing one plays it.
+- They are worked out when they are needed, in `Chime.swift`, and never added as files. The failure sound is the one exception: a trimmed recording, whose maker is named with the other licences.
+- The older sound called Pluck, a plucked string, is now "String". It keeps its stored value, `pluck`, so that nobody's choice changes.
+
+## Words
+
+- **Case.** Sentence case for sentences, settings and notifications. Title Case for menus and buttons, as macOS does.
+- **Say what happened, then what to do.** "No text found. Try a slightly larger area." No apologies, no exclamation marks.
+- **Name things by what people see**, not by how they work: "Keep line breaks", not "Preserve newline characters".
+- **A setting says what it does when it is on.** Its description adds what the name can't: an exception, or why. One line.
+- **Short, everyday words.** No jargon, no "please", no "simply".
+- "…" on a button means that Pluck will ask something first.
+- Pluck is "Pluck", never "the app", "we" or "I".
+
+## For everyone
+
+- Every control has a name for VoiceOver. Crop marks and other drawing are hidden from it. Headings are marked as headings, and the chosen row as chosen.
+- Everything works with the keyboard alone.
+- Small text needs a contrast of 4.5 to 1 against what may lie behind it.
+- Reduce Transparency, Reduce Motion and Increase Contrast are followed. Increase Contrast makes the lines in Settings three times as strong.
+
+## Tried and turned down
+
+So that nobody has to try them again without a reason.
+
+| Idea | Why not |
+|---|---|
+| Corner brackets whose lines meet, square or rounded | Any app could have them. They are not crop marks |
+| Crop marks round the name | Two frames in one sidebar compete |
+| The name beside the window buttons | Too small, and too close to them |
+| A sidebar as a floating panel | The look of macOS 26. Since macOS 27 a sidebar reaches the edge of the window |
+| Two chevrons, triangles, or a chevron in a ring for a list | One chevron is the simplest, stays clear when tiny, and points to where the list opens |
+| A strip of its own for the hidden sidebar | Two portions with a gap between them. The writing area should fill the window |
+| A pin on every row under the pointer | It gets in the way. Swipe, right-click and the header do it |
+| History in macOS's plain grey | Ugly beside Settings |
+| The deep tint in light mode | Plain white, and nothing shows through |
+| The captured text in the notification | Others may be looking |
+| Menu rows with filled, coloured icons | Too loud for something that opens many times a day |
+| Seconds for how long the notification stays | A moment is easier to choose than a number |
+| Drops of water with an echo, as the sound | About fifteen were tried. None was better than Drop, and the rise that became the default grew out of it |
+| Sharp plucks, high piano notes | Not calm |
+| A setting of its own for the failure sound | One choice is enough. None turns both off |
+| A gap and a length of its own for each place with crop marks | Every place looked a little different, and nobody could say why |
+| Crop marks two squares long in the menu bar | Stubby. They look like dashes |
+| A small slip between the marks in the menu bar | It didn't look like the app icon, where the slip is large and lies on the marks |
+| A slip as large there as in the app icon, 11.2 | Its corners also bite into the marks at the top left and bottom right |
+| Crop marks 1 point thick in the menu bar | Too thin, even on a Retina display |
+| Deeper light inks, up to 5.7 to 1 | Dark and heavy, and uneven beside each other |
+| One block for the pattern of a small QR code, one mountain, a plain wand with thin stars | Condensed should look like the same icon. They left out too much |
+| An open tip on Last area, and a sharp one on History | Three kinds of tip in one set of icons |
+| An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
+| Capture Without Saving in place of Capture Text while ⌥ is held | Nobody finds it, not even those who know the app well |
+| History between Capture Last Area and OCR an Image | It is not a capture, and split them |
+| A tick after copying from History | The tick means an update is done. The clock says where the text came from |
+| Copy Recent, as the name of the menu's History | Two names and two colours for one thing |
+| Icons filled, in two tones, or on tiles | Line icons go with crop marks |
+| Crop marks round Capture Last Area and Capture Without Saving | Capture Text no longer stands out, and the clock is hard to read that small |
+| A letter as the app icon: P, or a small p | Lines of text say what Pluck does. A letter doesn't |
+| Flat colours for the app icon | It looked foreign among the Mac's own |
+| Two boxes beside each other for the permissions, or two halves with the words at the left | They looked slapped on. The page is centred, so its parts have to be |
+| A box for the permissions while everything is allowed | It says a lot about something that is fine |
+| Whatever window lies behind as the ground of Settings and History | They looked different every time, and muddy over some apps |
+| A click on the menu bar icon that captures, for everyone | People would lose the menu. It is a setting |
+| A sidebar that narrows with the window | A button does what was asked, and only then |
+| Colours from a picture of the desktop, taken as a window opens | macOS shows its sign for a recorded screen. It also took 90 to 490 ms |
+| A tint under the pointer in the sidebar | Crop marks alone say it, and the tint is left for the chosen tab |
+| A list of the keys beside the pointer | "Feels like a pop-up selection menu" |
+| One key at a time in the tip | Both belong together |
+| A pointer that turns white only at the end | The frame is gone by then, so it would only flash |
+
+## Before it ships
+
+1. Does it follow the six rules? Could a new user find it without being told? Has the surface still only one thing between crop marks?
+2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
+3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
+4. Settings: at 684 by 526, collapsed at 608 by 526, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
+5. The newest macOS by hand, everything. Then every window and every menu once on macOS 14, open and in sight: it lacks some of Apple's symbols and draws others differently.
+6. Reduce Transparency, Reduce Motion, the keyboard alone.
+7. What does it cost in time, memory and processor use, before and after?
+8. Is this page still right? Every new decision, number and turned-down idea is in it, and "Where it stands" is up to date.
+
+| What | Where |
+|---|---|
+| Colours, crop marks, menu bar icon | `Sources/Pluck/App/Ink.swift` |
+| Glass | `Sources/Pluck/App/Glass.swift` |
+| Icons, both versions of each | `Sources/Pluck/App/Icon.swift` |
+| Menu rows, Quit in the menu | `Sources/Pluck/App/MenuParts.swift`, `AppDelegate.swift` |
+| What the menu bar icon says after a capture | `Sources/Pluck/App/MenuMark.swift` |
+| Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
+| Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
+| Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
+| History: the window and its motion | `Sources/Pluck/History/HistoryStage.swift` |
+| History: list, header, text | `Sources/Pluck/History/HistorySidebar.swift`, `HistoryHeader.swift`, `Writing.swift`, `Looks.swift` |
+| Selection | `Sources/Pluck/Capture/Overlay.swift`, the tip in `KeysTip.swift` |
+| Notification | `Sources/Pluck/Capture/ResultCard.swift` |
+| Sounds | `Sources/Pluck/Capture/Chime.swift` |
+| App icon | `scripts/icon.swift` |

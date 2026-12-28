@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Pluck's icon: the letter a between crop marks" width="128">
+<img src="docs/images/icon.png" alt="Pluck's icon: a slip with lines of text, lifted out from between crop marks" width="128">
 
 <h1>Pluck</h1>
 
@@ -24,16 +24,16 @@ Press a shortcut, drag across the text, let go. It's on your clipboard about a t
 
 ## Free for real
 
-No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app.
+No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app. For handwriting, photos and Arabic it also asks the reader built into macOS.
 
-Pluck goes online in exactly one case: when you press **Check for Updates**. It then asks GitHub for the latest version number, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updater.swift](Sources/Pluck/Updates/Updater.swift).
+Pluck goes online in exactly two cases: when you press **Check for Updates**, and when you download the extra reader for handwriting. It then asks GitHub for the latest version number, or gets two files from Hugging Face, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
 
 ## Install
 
 1. Download `Pluck-<version>.zip` from the [latest release](https://github.com/HarkiratMangat/Pluck/releases/latest), open it, and drag **Pluck** into Applications.
 2. Open it. macOS will refuse the first time, because Pluck is signed with a free certificate and not Apple's $99-a-year one.
 3. Go to **System Settings, Privacy & Security**, scroll down and press **Open Anyway**. You only do this once.
-4. Allow screen recording when Pluck asks. macOS wants it restarted after that, and the welcome window has a button for it.
+4. Allow screen recording when Pluck asks. macOS wants it restarted after that, and the welcome goes on from there. Now and then macOS asks again whether Pluck may "bypass the system private window picker". It asks that of every app that can see the screen, and **Allow** is the answer that keeps Pluck working.
 
 Prefer Terminal? This replaces step 3:
 
@@ -46,29 +46,31 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | To | Do this |
 |---|---|
 | Capture text | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>2</kbd>, then drag |
-| Add to what's on the clipboard | hold <kbd>⇧</kbd> as you let go |
-| Join the lines into one paragraph | hold <kbd>⌥</kbd> as you let go |
+| Add to what you copied before | hold <kbd>⇧</kbd> as you let go |
+| Copy without line breaks | hold <kbd>⌥</kbd> as you let go |
 | Move the selection | hold <kbd>Space</kbd> while dragging |
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
-| Copy something from earlier | menu bar, **Copy Recent** |
-| Capture without saving it | hold <kbd>⌥</kbd> in the menu, or set a shortcut |
+| Copy something from earlier | menu bar, **History** |
+| Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
-| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad** |
+| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
 
-<img src="docs/images/clean-up.png" alt="The Clean Up settings, with an example before and after" width="380" align="right">
+<img src="docs/images/clean-up.png" alt="The Clean Up pane in Settings, with an example before and after" width="430" align="right">
 
 **Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. You can also keep a list of your own words to find and replace. All of it is off until you turn it on.
 
 **Tables stay tables.** Copy them as CSV, as Markdown, or with tabs that paste into the cells of a spreadsheet.
 
-**History that keeps secrets out.** The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
+**History that keeps secrets out.** Search, correct, format and pin what you captured. The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
 
 **More than one Mac?** Export your settings on one and import them on the other.
 
 Shortcuts, language, notification, sound, line breaks, code indentation and QR codes are in Settings too.
 
 <br clear="right">
+
+<img src="docs/images/history.png" alt="The History window: captures by day at the left, one of them pinned, and the text of one at the right with tools above it" width="100%">
 
 There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
 
@@ -91,7 +93,9 @@ Symbols come through as well: ⌘ ⌥ ⇧ ⌃ and the other keys, ✓ ✗ ★ �
 
 Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. Pictures made of Braille dots are copied dot for dot.
 
-**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese. Handwriting isn't a target.
+**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
+
+**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Hebrew and Punjabi, and Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
 
 ## How it compares
 
@@ -116,7 +120,7 @@ cd Pluck
 scripts/make-app.sh
 ```
 
-The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. The app lands in `dist/Pluck.app`.
+The first build compiles ONNX Runtime from source without its telemetry, which takes about ten minutes on an M1 Pro and needs `brew install cmake`. It also compiles the helper that runs the extra reader, from the source of llama.cpp, in about a minute. The app lands in `dist/Pluck.app`.
 
 Without a certificate, macOS treats every build as a new app and asks for screen recording again. `SIGN_IDENTITY="name" scripts/make-app.sh` signs with one from your keychain and avoids that.
 
@@ -126,6 +130,7 @@ Without a certificate, macOS treats every build as a new app and asks for screen
 | [`Sources/PluckCore`](Sources/PluckCore) | `Reading` finds and reads text, `Layout` puts it in order and cleans it up |
 | [`Sources/PluckBench`](Sources/PluckBench) | accuracy and speed checks |
 | [`Sources/Keeper`](Sources/Keeper) | the small helper that holds the history key |
+| [`Sources/Scribe`](Sources/Scribe) | the helper that runs the extra reader for handwriting |
 | [`Sources/COnnx`](Sources/COnnx) | the bridge to ONNX Runtime |
 | [`Models`](Models) | the reading models |
 | [`scripts`](scripts) | building, releasing, and [teaching the model](scripts/teach) |

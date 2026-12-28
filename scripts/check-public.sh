@@ -20,9 +20,13 @@ hits=$(text | xargs -0 grep -nE '/Users/[a-z]|/private/tmp|-----BEGIN [A-Z ]*PRI
 [ -n "$hits" ] && say "personal paths or keys:
 $hits"
 
-# Pluck promises to go online only for the update check, so only that file may use the network.
-net=$(text | xargs -0 grep -lE 'URLSession|NWConnection|NSURLConnection|CFSocket|getaddrinfo|import Network\b' 2>/dev/null | grep '^Sources/' | grep -v '^Sources/Pluck/Updates/Updater.swift$')
-[ -n "$net" ] && say "networking outside Updater.swift: $net"
+# Pluck promises to go online only for the update check and the extra reader, so only those two files may use the network.
+net=$(text | xargs -0 grep -lE 'URLSession|NWConnection|NSURLConnection|CFSocket|getaddrinfo|import Network\b' 2>/dev/null | grep '^Sources/' | grep -vE '^Sources/Pluck/Updates/(Updater|ReaderDownload)\.swift$')
+[ -n "$net" ] && say "networking outside Updates: $net"
+# Off the grid has to mean that: whoever makes a connection asks the setting first.
+for f in Sources/Pluck/Updates/Updater.swift Sources/Pluck/Updates/ReaderDownload.swift; do
+  [ "$(grep -c 'URLSession(configuration' "$f")" -le "$(grep -cE 'blocksInternet else \{ throw' "$f")" ] || say "a connection that ignores Off the grid: $f"
+done
 
 [ "$bad" = 0 ] && [ "${1:-}" != "--staged" ] && echo "Nothing private in $(echo "$files" | wc -l | tr -d ' ') files."
 exit $bad

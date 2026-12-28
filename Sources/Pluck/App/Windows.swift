@@ -7,11 +7,34 @@ import SwiftUI
 @MainActor
 enum Focus {
     private static var before: NSRunningApplication?
-    private static var watch: Any?
+    private static var watch: Any?, hold: Any?
 
     static func start() {
         watch = NotificationCenter.default.addObserver(forName: NSApplication.willBecomeActiveNotification, object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { remember() }
+        }
+        hold = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { holdPlace() }
+        }
+    }
+
+    /// Without a Dock icon Pluck has no menu bar of its own: the one up there still belongs to the app that was in front before. A
+    /// click anywhere in it, on another app's icon too, gives that app the front again, and its windows would cover Pluck's.
+    private static func holdPlace() {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: 0, dy: -1).contains(pointer) }), pointer.y >= screen.visibleFrame.maxY else { return }
+        guard let owner = NSWorkspace.shared.menuBarOwningApplication, owner != .current else { return }
+        goBefore(owner.processIdentifier)
+        // Its windows may come only now.
+        for wait in [0.03, 0.12] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if !NSApp.isActive { goBefore(owner.processIdentifier) } } }
+    }
+    /// Only before that app. What another one opens from its icon may well lie on top.
+    private static func goBefore(_ app: pid_t) {
+        let order = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        guard let theirs = order.first(where: { $0[kCGWindowOwnerPID] as? pid_t == app && $0[kCGWindowLayer] as? Int == 0 })?[kCGWindowNumber] as? Int else { return }
+        let above = Set(order.prefix { $0[kCGWindowNumber] as? Int != theirs }.compactMap { $0[kCGWindowNumber] as? Int })
+        for window in NSApp.orderedWindows.reversed() where window.isVisible && window.level == .normal && window.styleMask.contains(.titled) && !above.contains(window.windowNumber) {
+            window.order(.above, relativeTo: theirs)
         }
     }
     static func remember() { if let front = NSWorkspace.shared.frontmostApplication, front != .current { before = front } }
@@ -30,69 +53,105 @@ final class Windows: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var history: NSWindow?
     private var welcome: NSWindow?
-    private let selection = HistorySelection()
-    /// Where Settings was, and on which tab, for when it is opened again.
-    private var lastPlace: (pane: Int, corner: NSPoint)?
+    private(set) lazy var desk = HistoryDesk()
+    var isQuitting = false
+    var isWelcoming: Bool { welcome?.isVisible == true }
+    /// Settings opens again on the pane it was closed on.
+    let place = SettingsPlace()
 
     func showSettings(_ pane: SettingsPane? = nil) {
+        if let pane { place.pane = pane }
         if settings == nil {
-            let tabs = SettingsTabs()
-            let window = NSWindow(contentViewController: tabs)
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.toolbarStyle = .preference
-            window.delegate = self
+            let host = NSHostingController(rootView: SettingsView(place: place))
+            host.sizingOptions = [.minSize]  // Otherwise the window has its own size, the same for every pane.
+            let window = NSWindow(contentViewController: host)
+            window.title = "Settings"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+            window.toolbar = NSToolbar()  // Empty. It gives the window buttons room.
+            window.toolbarStyle = .unified
+            window.collectionBehavior.insert(.fullScreenNone)
+            window.setContentSize(NSSize(width: SettingsView.usual.width, height: min(SettingsView.usual.height, (NSScreen.main?.visibleFrame.height ?? 800) - 40)))
             window.center()
-            // High enough for the tallest tab, so that the tabs stay where they are while going through them.
-            if let room = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-                window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: min(room.maxY, max(window.frame.maxY, room.minY + 940))))
-            }
-            if let last = lastPlace {
-                tabs.selectedTabViewItemIndex = last.pane
-                window.setFrameTopLeftPoint(last.corner)
-            }
+            Place.remember(window, "Settings")
+            window.delegate = self
             settings = window
         }
-        if let pane { (settings?.contentViewController as? SettingsTabs)?.selectedTabViewItemIndex = pane.rawValue }
         front(settings)
     }
 
     func showHistory(_ entry: Entry? = nil) {
-        if let entry { selection.ids = [entry.id] } else if selection.ids.isEmpty, let first = History.shared.entries.first { selection.ids = [first.id] }
+        if let entry { desk.search = ""; desk.isPicking = false; desk.only(entry.id) } else if desk.ids.isEmpty { desk.only(desk.order.first) }
         if history == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(selection: selection)))
-            window.title = "History"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.setContentSize(NSSize(width: 760, height: 460))
-            window.center()
-            window.setFrameAutosaveName("History")
+            let window = Self.sheet("History", NSRect(origin: .zero, size: HistoryStage.usual))
+            window.contentView = HistoryStage(desk: desk)
+            Place.remember(window, "History")
+            window.contentMinSize = HistoryStage.smallest
+            if window.frame.width < HistoryStage.smallest.width || window.frame.height < HistoryStage.smallest.height {
+                window.setContentSize(NSSize(width: max(window.frame.width, HistoryStage.smallest.width), height: max(window.frame.height, HistoryStage.smallest.height)))
+            }
             window.delegate = self
             history = window
         }
         front(history)
     }
 
+    /// See-through from edge to edge, with room for the window's buttons.
+    private static func sheet(_ title: String, _ frame: NSRect) -> NSWindow {
+        let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+        window.title = title
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.toolbar = NSToolbar()  // Empty. It gives the window buttons room.
+        window.toolbarStyle = .unified
+        window.collectionBehavior.insert(.fullScreenNone)
+        window.center()
+        return window
+    }
+
+    /// Seen, as far as Pluck is concerned, whatever is still missing. Without the first permission it comes back all the same
+    /// when Pluck starts, since nothing works without that.
+    func skipWelcome() {
+        Preferences.shared.hasWelcomed = true
+        welcome?.close()
+        Preferences.shared.welcomeStep = 0
+    }
+
     func showWelcome() {
         if welcome == nil {
-            let host = NSHostingController(rootView: WelcomeView(close: { [weak self] in self?.welcome?.close() }))
+            let host = NSHostingController(rootView: WelcomeView(close: { [weak self] in self?.welcome?.close() }, skip: { [weak self] in self?.skipWelcome() }))
             host.safeAreaRegions = []  // The picture runs up under the title bar.
             let window = NSWindow(contentViewController: host)
             window.title = "Welcome to Pluck"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
-            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]  // Out of the way while System Settings is needed.
             window.isMovableByWindowBackground = true
-            for button in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
+            window.standardWindowButton(.zoomButton)?.isHidden = true
             window.delegate = self
+            // It gets its size only when it is first drawn, and would lie off to one side.
+            window.setContentSize(host.view.fittingSize)
             window.center()
             welcome = window
         }
         front(welcome)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
+        #endif
+        // After a restart System Settings is still in front, and macOS may not let Pluck go before it.
+        welcome?.orderFrontRegardless()
+        // Return already means the blue button. A ring round the other one would say something else.
+        DispatchQueue.main.async { self.welcome?.makeFirstResponder(nil) }
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
-        if window === welcome { Preferences.shared.hasWelcomed = true }
-        if window === settings, let tabs = window.contentViewController as? SettingsTabs { lastPlace = (tabs.selectedTabViewItemIndex, NSPoint(x: window.frame.minX, y: window.frame.maxY)) }
+        // Closed by hand, after the permission. macOS closing it to restart Pluck doesn't count: the welcome goes on after that.
+        if window === welcome, ScreenGrabber.isAllowed, !isQuitting { Preferences.shared.hasWelcomed = true; Preferences.shared.welcomeStep = 0 }
+        if window === history { desk.stage?.close() }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {
             if window === self.welcome { self.welcome = nil }
@@ -101,6 +160,24 @@ final class Windows: NSObject, NSWindowDelegate {
             Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }
+    }
+
+    func windowWillResize(_ window: NSWindow, to size: NSSize) -> NSSize {
+        guard window === settings else { return size }
+        let least = SettingsView.smallest(place.isCollapsed)
+        return NSSize(width: max(size.width, least.width), height: max(size.height, least.height))
+    }
+
+    /// The window keeps its width, unless the pane would get too narrow.
+    func collapseSettings(_ place: SettingsPlace) {
+        let isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, willCollapse = !place.isCollapsed, least = SettingsView.smallest(willCollapse).width
+        if let window = settings, place === self.place, window.frame.width < least {
+            var frame = window.frame
+            frame.size.width = least
+            if let screen = window.screen?.visibleFrame { frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - least)) }
+            NSAnimationContext.runAnimationGroup { $0.duration = isCalm ? 0 : 0.24; window.animator().setFrame(frame, display: true) }
+        }
+        withAnimation(isCalm ? nil : SettingsView.turn) { place.isCollapsed = willCollapse }
     }
 
     private func front(_ window: NSWindow?) {
@@ -116,50 +193,15 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 }
 
-enum SettingsPane: Int, CaseIterable {
-    case general, shortcuts, text, cleanUp, history, about
-    var title: String { ["General", "Shortcuts", "Text", "Clean Up", "History", "About"][rawValue] }
-    var symbol: String { ["gearshape", "command", "text.alignleft", "wand.and.stars", "clock", "info.circle"][rawValue] }
-}
-
-final class SettingsTabs: NSTabViewController {
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        tabStyle = .toolbar
-        NotificationCenter.default.addObserver(self, selector: #selector(keepAboveDock(_:)), name: NSWindow.didResizeNotification, object: nil)
-        for pane in SettingsPane.allCases {
-            let host: NSViewController
-            switch pane {
-            case .general: host = NSHostingController(rootView: GeneralPane())
-            case .shortcuts: host = NSHostingController(rootView: ShortcutsPane())
-            case .text: host = NSHostingController(rootView: TextPane())
-            case .cleanUp: host = NSHostingController(rootView: CleanUpPane())
-            case .history: host = NSHostingController(rootView: HistoryPane())
-            case .about: host = NSHostingController(rootView: AboutPane())
-            }
-            (host as? any SizedHost)?.fitWindowToContent()
-            host.title = pane.title
-            let item = NSTabViewItem(viewController: host)
-            item.label = pane.title
-            item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
-            addTabViewItem(item)
-        }
-    }
-}
-
-extension SettingsTabs {
-    /// A taller tab grows downwards. On a small screen that would put its end under the Dock.
-    @objc fileprivate func keepAboveDock(_ note: Notification) {
-        guard let window = note.object as? NSWindow, window === view.window, let room = window.screen?.visibleFrame, window.frame.minY < room.minY else { return }
-        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: min(room.minY, room.maxY - window.frame.height)))
-    }
-}
-
-private protocol SizedHost { func fitWindowToContent() }
-extension NSHostingController: SizedHost { fileprivate func fitWindowToContent() { sizingOptions = [.preferredContentSize] } }
-
 enum LoginItem {
+    /// macOS takes a while to say, so nothing that is drawn waits for it.
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    /// What macOS said last.
+    @MainActor private(set) static var wasOn = false
+    @MainActor static func look() async -> Bool {
+        wasOn = await Task.detached(priority: .userInitiated) { isOn }.value
+        return wasOn
+    }
     static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
     static func set(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
 }
@@ -167,24 +209,44 @@ enum LoginItem {
 /// Screen recording is granted in System Settings and noticed here.
 @MainActor
 final class Permission: ObservableObject {
-    @Published private(set) var isGranted = ScreenGrabber.isAllowed
+    @Published private(set) var isGranted: Bool
     /// Granted, but only a fresh start of the app will feel it.
     @Published private(set) var needsRestart = false
     private var timer: Timer?
-    private var checking = false
+    private var checking = false, isWatching = false
+    /// What macOS said last. A tab of Settings starts from that and asks in the background, since the answer takes 10 ms or more.
+    private static var last: Bool?
 
-    func watch() {
-        check()
-        guard timer == nil, !isGranted else { return }
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+    init(asksFirst: Bool = false) {
+        let known = asksFirst ? nil : Self.last
+        isGranted = known ?? ScreenGrabber.isAllowed
+        Self.last = isGranted
     }
 
-    func stop() { timer?.invalidate(); timer = nil }
+    func watch() {
+        isWatching = true
+        look()
+    }
 
-    private func check() {
-        if ScreenGrabber.isAllowed { isGranted = true; needsRestart = false; return stop() }
+    func stop() { isWatching = false; timer?.invalidate(); timer = nil }
+
+    private func look() {
+        Task { [weak self] in
+            let isAllowed = await Task.detached(priority: .userInitiated) { ScreenGrabber.isAllowed }.value
+            Self.last = isAllowed
+            self?.heard(isAllowed)
+        }
+    }
+
+    private func heard(_ isAllowed: Bool) {
+        guard isWatching else { return }
+        if isGranted != isAllowed { isGranted = isAllowed }
+        if isAllowed { needsRestart = false; return stop() }
+        if timer == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
         guard !checking, let me = Bundle.main.executableURL else { return }
         checking = true
         let probe = Process()

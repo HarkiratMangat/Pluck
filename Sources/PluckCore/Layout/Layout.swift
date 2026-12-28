@@ -36,6 +36,7 @@ public struct Page {
         lines = drawing + lines
     }
     private var drawn: String?
+    var isDrawing: Bool { drawn != nil }
 
     /// The pages of one document, one after the other.
     public init(joining pages: [Page]) {

@@ -45,21 +45,83 @@ Up to 245 pictures with known text. An error is a letter that is wrong, missing 
 
 A dash means it wasn't tried, or that the model isn't made for it. European languages are French, German, Spanish, Polish, Czech, Turkish, Vietnamese and Romanian. Other scripts are Chinese, Japanese, Korean, Russian, Ukrainian, Bulgarian, Greek, Arabic, Persian, Hindi and Thai. Hebrew and Punjabi were in the test too. Pluck can't read either and says so, so they are left out here.
 
+## Handwriting, scans and photos
+
+Measured on 27 December 2026 with 225 pictures from public collections. Pluck is made for screens, and these are not that: they come up when it reads a photo or a scan.
+
+| Engine | Handwriting | Scanned forms | Photos of receipts | Signs and streets | Typical time |
+|---|--:|--:|--:|--:|--:|
+| **Pluck, Accurate** | 18 | 89 | 93 | 61 | 0.3 s |
+| **Pluck, Fastest** | 24 | 82 | 88 | 47 | 0.1 s |
+| **Pluck, Accurate, together with macOS** | 11 | 91 | 93 | 64 | see below |
+| GLM-OCR | **2** | 89 | **97** | **85** | 3.6 s |
+| PaddleOCR-VL | 2 | 82 | 94 | 69 | 6.1 s |
+| Apple's Vision, in macOS | 13 | 78 | 89 | 58 | 0.1 s |
+| Apple's Live Text, in macOS | 11 | 91 | 90 | 57 | 0.2 s |
+| docTR, PARSeq | 28 | **90** | 94 | 42 | 1.1 s |
+| docTR, small | 38 | 88 | 92 | 27 | 0.3 s |
+| Florence-2 base | 26 | 65 | 87 | 69 | 6.6 s |
+| OpenOCR, large | 36 | 75 | 88 | 54 | 0.5 s |
+| OpenOCR mobile | 39 | 52 | 86 | 52 | 0.2 s |
+| Tesseract, English | 52 | 59 | 41 | 3 | 0.3 s |
+| EasyOCR | 60 | 52 | 64 | 35 | 3.9 s |
+
+Handwriting counts wrong letters in 100, so less is better. The other three count how many of 100 words were found, so more is better. Granite-Docling: 16, 50, 16 and 29, in 1.6 s. EasyOCR ran out of time after 137 pictures.
+
+**The large models read handwriting and photos far better than anything small.** These collections have been public for years, and the large models have probably learned from some of them, so their lead may look bigger than it is.
+
+### Together with macOS
+
+Pluck's own model is the better reader for a screen, and macOS's for handwriting. So Pluck asks macOS too, and takes its word only for lines that its own model was unsure of or missed.
+
+| | Pluck's model alone | Together |
+|---|--:|--:|
+| Handwriting, wrong letters in 100 | 18 | **11** |
+| Scanned forms, words missed in 100 | 11.1 | **8.5** |
+| Signs and streets, words missed in 100 | 39 | **36** |
+| Receipts, words missed in 100 | **6.7** | 7.0 |
+| Arabic and Persian, wrong characters in 100 | 9.5 | **7.2** |
+| English on screens, wrong characters in 100 | 0.2 | 0.2 |
+| Code, symbols and the other languages | | the same |
+
+- None of the 245 pictures of screen text got worse, and none of the English, code or European ones made Pluck ask while capturing. An ordinary capture is as fast as before.
+- Where macOS is asked, a capture takes 0.2 to 0.3 s longer. OCR an Image always asks, at the same time as it reads, and takes 0.2 to 0.3 s longer too.
+- macOS prepares its Vision reader for each app anew, which took one to two minutes here. Until that is done, Pluck uses Live Text, which is the same reader without the places of the lines. It was ready in half a second.
+- The limits were chosen on half of these pictures and checked on the other half, with a first version of the rules.
+
+### With the extra reader
+
+PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with OCR an Image:
+
+| | Together with macOS | With the extra reader too | It was asked for |
+|---|--:|--:|--:|
+| Handwriting, wrong letters in 100 | 11 | **3.3** | 47 of 75 |
+| Hebrew and Punjabi, wrong characters in 100 | can't | **7** | 11 of 14 |
+| Arabic and Persian, wrong characters in 100 | 7.2 | **2.0** | 5 of 14 |
+| Signs and streets, words missed in 100 | 36 | 35 | 3 of 60 |
+| English, code, symbols and European languages on screens | | the same | 0 of 155 |
+
+- As a capture it's 4.4 for handwriting.
+- It took 2 s for a typical handwritten picture and up to 9 s for a full page, on an M1 Pro that was busy with other things.
+- On street signs it makes things up, about twice as many words as Pluck does. That is why it isn't asked there, and why it can't be chosen for everything.
+
 ## What to make of it
 
 - **PaddleOCR-VL reads other scripts better than Pluck**, Arabic and Persian above all, and English by a hair. Pluck is ahead on small text, symbols and European languages. PaddleOCR-VL also takes about twelve times as long, ten times the memory, and a 1.8 GB download.
 - **Tesseract is close on clean English.** It falls behind on small text and symbols, and it has to be told the language.
-- **Pluck's weak spots** are Arabic and Persian, at 7 to 10 errors in 100 characters.
+- **Pluck's weak spots** are Arabic and Persian, at 7 to 10 errors in 100 characters with its own model. For Arabic it now asks macOS, which reads it almost without a mistake.
 - **The Fastest model** more than halves the wait. It can't read Japanese.
 
 ## Why you should doubt this a little
 
 - We made the test, and picked Pluck's model by it. Symbols such as ⌘ and ⌥ were taught to Pluck afterwards, so its symbol score is flattering.
-- The pictures are clean text drawn by macOS and web pages in Chrome. Photos, handwriting and scans weren't tested.
+- The first two tables are about clean text drawn by macOS and web pages in Chrome.
 - Other engines ran with their usual settings. Someone who knows one well could do better with it.
 - docTR and the OpenOCR models aren't made for all eight European languages, which explains part of their numbers there.
 - A few pictures per language is enough to see a big gap and not a small one.
 
 ## Versions
+
+Handwriting: IAM lines. Scans: FUNSD. Receipts: CORD. Signs and streets: Total-Text and ICDAR 2015.
 
 PP-OCRv6 small in Pluck 1.0.0 · Tesseract 5.5.6, `best` for English and `fast` for all scripts · docTR models through OnnxTR 0.10.0 · OpenOCR 0.2.0 · EasyOCR 1.7.2 · Florence-2 base through Transformers 5.27.1 · PaddleOCR-VL 1.8, GLM-OCR and Granite-Docling 258M through llama.cpp build 13368.

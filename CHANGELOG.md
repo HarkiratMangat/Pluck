@@ -2,6 +2,48 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.4.0
+
+- **A new look.** A new app icon: a slip of glass with lines of text, lifted out from between its crop marks. Every icon in the menu, the notification and Settings is now drawn as one set, in fresher colours, and each colour means one thing everywhere.
+- **The History window is new.** Captures stand in groups by day, each with the icon of what it is. Pin the ones you need often: they stay on top, and no limit removes them. Click a capture's icon to copy it, swipe or drag it aside, or right-click it. Select several to copy, pin or delete them together. What you delete can be undone.
+- **Tools for the text in History**: bold, italic, underline, strikethrough, highlight, links, lists, upper and lower case. Tidy joins broken lines, takes out blank lines and extra spaces, and applies your Clean Up settings. Copy as plain text, Markdown or one paragraph, or share. On a Mac with Apple Intelligence, Apple's Writing Tools are one click away. Formatting goes along when you copy, and captures without any copy exactly as before.
+- History's sidebar can be hidden, and comes out when the pointer goes to the left edge. The foot says how many words, characters and lines there are, and exactly when it was captured.
+- **The menu bar icon says what happened**: the icon of what was copied, or of what went wrong, in its colour. It used to show the same tick for everything.
+- The pointer for selecting is made of crop marks, and they become the corners of the selection as you drag. The selection itself leaves the words as they are: a fine line, round corners and a soft shadow show the area, in place of a near white box. A faint shadow under the pointer keeps it easy to see on bright pages.
+- **Click the menu bar icon to capture**, if you like: a new setting under General. The menu is then a right-click away.
+- Settings: the sidebar can be collapsed to icons. Text and Clean Up show what they do in a clearer preview. The language is chosen from a list you can search, by name. About shows which permissions Pluck has, and what each is for.
+- Settings and History always take their colours from your wallpaper, whatever other window lies behind them. They follow along when you choose another one, and with wallpapers that change with light and dark or through the day. In Settings, the crop marks close in on the tab you choose.
+- **A tip for two keys worth knowing** comes up in your first three captures: hold ⇧ to add to what you copied before, ⌥ to copy without line breaks. Settings now says it in the same plain words.
+- **Handwriting, photos, scans and Arabic read better.** Where Pluck's own model is unsure, it now asks the text reader that's built into macOS and takes the better of the two. In our test, wrong letters in handwriting fell from 18 to 11 in 100. Ordinary captures don't ask and are as fast as before. Everything stays on your Mac.
+- **Better handwriting**, a download under Settings, Text (1.8 GB, off until you ask for it): an extra reader for what Pluck isn't sure of. In our test it cut the wrong letters in handwriting from 11 to 3 or 4 in 100. It also reads Hebrew and Punjabi, and Persian far better. It takes a few seconds, and only there.
+- Handwriting is no longer taken for Gujarati and turned away.
+- Reading a photo no longer brings up emoji that aren't there. A "1" on a receipt could come out as a white cane.
+- In the menu, Copy Recent is now called History and stands below OCR an Image. Capture Without Saving is a row of its own. It used to show only while you held ⌥.
+- **A new sound**, also called Pluck, is the default: a soft rise. The older sound of that name is now called String, and your own choice stays. When something goes wrong, or no text is found, you hear that too. None turns both off.
+- **The window buttons, switches, tabs and sliders have macOS's current look**, instead of the one of 2023. On macOS 26 and later, buttons and toolbars are real glass.
+- **The welcome teaches Pluck in five short steps**: the permissions, a first capture, the two keys, and where everything is. It goes on where it was after macOS has Pluck restart. Go back and forward with the arrows, or skip it.
+- **Off the grid**, a button under About: Pluck then makes no connections at all, whatever you press.
+- Rest the pointer on a button to see what it does, in a note right beside it. VoiceOver says it too.
+- Settings and History no longer drop behind other windows when you click something in the menu bar.
+- General in Settings opens more than twice as fast.
+- When you quit Pluck while macOS is still helping it read, nothing is left running.
+- About says who makes Pluck. Rest the pointer on that line. Its heart takes your accent color.
+- **Choose what windows lie on**, under Appearance in General: your wallpaper, whatever is behind the window, one soft color, or plain light and dark.
+- **Use exact text from apps**, on for new people and off for everyone who updates. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Chrome and apps built like it, such as Discord, share theirs only when told to, so Pluck tells them while you capture and stops five minutes later. The first capture there may still be read the ordinary way. Where an app doesn't share its text, everything works as before.
+
+## 1.3.0
+
+Was never out on its own. All of this came with 1.4.0.
+
+- History's app rules work with the Dock in sight. "Every app except these" saved captures from the apps you had listed, because the Dock's clear, screen-sized window was taken for the app you captured.
+- Settings has a new look: a sidebar where the open pane lies between Pluck's crop marks, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.
+- The notification has a deeper background in dark mode, and a slightly deeper one in light mode, so its words are easier to read over anything bright. It matches Settings.
+- On the About pane, Source Code is now called GitHub.
+- From iPhone or iPad is always in the menu. When no device is found it says what is needed, instead of staying away without a word.
+- A selection need not be exact. A letter that the edge cuts through is read whole when most of it was meant, and left out when it only peeks in. Part of a "/" beside a word no longer comes out as an apostrophe, and a line drawn too flat keeps its tops and tails.
+- The language list names English, Spanish and French instead of "Latin". They were always read, accents included.
+- Pictures with a clear background are read when their text is light, and some grey ones no longer come out empty.
+
 ## 1.2.0
 
 - OCR an Image can use your iPhone or iPad: take a photo, scan a document or draw, and the text lands on your clipboard. Every page of a scan is read. It is macOS's own menu, and shows when a device is nearby.

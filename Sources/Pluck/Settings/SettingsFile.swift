@@ -22,9 +22,9 @@ enum SettingsFile {
 
     private static let switches: [(key: String, name: String, path: ReferenceWritableKeyPath<Preferences, Bool>)] = [
         ("keepLineBreaks", "Keep line breaks", \.keepLineBreaks), ("keepIndentation", "Keep indentation in code", \.keepIndentation),
-        ("readsCodes", "Read QR codes", \.readsCodes),
-        ("showsResult", "Show a notification", \.showsResult),
-        ("freezesScreen", "Freeze the screen while selecting", \.freezesScreen), ("showsMenuIcon", "Show in menu bar", \.showsMenuIcon),
+        ("readsCodes", "Read QR codes", \.readsCodes), ("usesExtraReader", "Better handwriting", \.usesExtraReader), ("usesExactText", "Use exact text from apps", \.usesExactText),
+        ("showsResult", "Show a notification", \.showsResult), ("blocksInternet", "Off the grid", \.blocksInternet),
+        ("freezesScreen", "Freeze the screen while selecting", \.freezesScreen), ("showsMenuIcon", "Show menu bar icon", \.showsMenuIcon), ("clicksToCapture", "Click the icon to capture text", \.clicksToCapture),
         ("skipsSecrets", "Skip passwords and keys", \.skipsSecrets), ("skipsCards", "Skip card numbers", \.skipsCards),
         ("skipsCodes", "Skip one-time codes", \.skipsCodes), ("hidesUnsaved", "Hide unsaved captures from clipboard managers", \.hidesUnsaved),
     ]
@@ -36,7 +36,7 @@ enum SettingsFile {
 
     static func make() throws -> Data {
         let p = Preferences.shared, e = Exclusions.shared
-        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "tables": p.tables.rawValue, "sound": p.sound.rawValue, "stay": p.stay.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
+        var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "languageName": p.tongue ?? "", "tables": p.tables.rawValue, "sound": p.sound.rawValue, "stay": p.stay.rawValue, "backdrop": p.backdrop.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
                                 "replacements": p.replacements.map { [$0.find, $0.with] }, "startsAtLogin": LoginItem.isOn,
                                 "shortcuts": Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, p.shortcuts[$0]?.stored ?? "") }),
                                 "appRule": e.appRule.rawValue, "phraseRule": e.phraseRule.rawValue]
@@ -67,11 +67,12 @@ enum SettingsFile {
         if let v = (s["tables"] as? String).flatMap(TableStyle.init) ?? (s["tables"] == nil ? (s["tabsBetweenColumns"] as? Bool).map { $0 ? .tabs : .text } : nil), v != p.tables { c.changes.append(Change(line: "Copy tables as: \(v.title)") { p.tables = v }) }
         if let v = (s["sound"] as? String).flatMap(Sound.init) ?? (s["sound"] == nil ? (s["playsSound"] as? Bool).flatMap { $0 == (p.sound != .none) ? nil : $0 ? .standard : Sound.none } : nil), v != p.sound { c.changes.append(Change(line: "Sound: \(v.title)") { p.sound = v }) }
         if let v = (s["stay"] as? String).flatMap(Stay.init), v != p.stay { c.changes.append(Change(line: "Notification stays: \(v.title)") { p.stay = v }) }
+        if let v = (s["backdrop"] as? String).flatMap(Backdrop.init), v != p.backdrop { c.changes.append(Change(line: "Window background: \(v.title)") { p.backdrop = v }) }
         if let v = (s["model"] as? String).flatMap(Model.init), v != p.model { c.changes.append(Change(line: "Text recognition: \(v == .balanced ? "Accurate" : "Fastest")") { p.model = v }) }
         if let raw = s["language"] as? String, Language(stored: raw).stored == raw, Language(stored: raw) != p.language {
             let v = Language(stored: raw)
-            let name = switch v { case .automatic: "Automatic"; case .standard: "Latin, Chinese and Japanese"; case .script(let script): script.title }
-            c.changes.append(Change(line: "Language: \(name)") { p.language = v })
+            let tongue = (s["languageName"] as? String).flatMap { name in Tongue.all.first { $0.name == name && $0.language == v } }?.name
+            c.changes.append(Change(line: "Language: \(tongue ?? v.title)") { p.language = v; p.tongue = tongue })
         }
         if let raw = s["shortcuts"] as? [String: String] {
             for action in Action.allCases {
