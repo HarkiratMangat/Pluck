@@ -277,19 +277,22 @@ struct MakerLine: View {
         }
     }
 
-    /// What the heart sends out runs on through the name: a light in its colour, in the letters and softly around them.
+    /// Now and then a heartbeat runs on through the name: a soft pink light, always the same one, that hardly changes the letters and
+    /// lies faintly around them.
     private var light: some View {
-        Color.clear.keyframeAnimator(initialValue: -0.5, trigger: passes) { _, at in
+        let pink = Color(red: 1, green: 0.45, blue: 0.72), glow = isEvening ? 0.8 : 0.55
+        return Color.clear.keyframeAnimator(initialValue: -0.5, trigger: passes) { _, at in
             // Off to the side there is nothing to draw.
             if at > -0.32, at < 1.32 {
                 ZStack {
-                    ForEach(Array([6, 6, 3, 1.2].enumerated()), id: \.offset) { _, wide in name.foregroundStyle(heart).blur(radius: wide) }
-                    name.foregroundStyle(heart)
-                    // On the white letters of the evening it has to be paler than the heart, or it looks like a shadow.
-                    if isEvening { name.foregroundStyle(.white.opacity(0.55)) }
+                    name.foregroundStyle(pink).blur(radius: 5).opacity(glow)
+                    name.foregroundStyle(pink).blur(radius: 2).opacity(glow * 0.6)
+                    name.foregroundStyle(isEvening ? Color(red: 1, green: 0.85, blue: 0.95) : pink.opacity(0.35))
                 }
                 .fixedSize().padding(14)
                 .mask { LinearGradient(colors: [.clear, .white, .clear], startPoint: UnitPoint(x: at - 0.32, y: 0.5), endPoint: UnitPoint(x: at + 0.32, y: 0.5)) }
+                // It comes up as it enters, and goes as it leaves.
+                .opacity(sin(.pi * (at + 0.32) / 1.64))
             }
         } keyframes: { _ in
             MoveKeyframe(-0.35)
