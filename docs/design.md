@@ -450,29 +450,41 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 ### Who makes it
 At the very foot of About, 26 from the edge, however tall the window is: "Made with ♡ by Up So High", 12 in `detail`, the name 13 semibold in New York like Pluck's own. Up So High is the name for a family of apps. It isn't a button.
 
-**Under the pointer a pastel sky opens around the words, with cotton candy clouds** (both are his names for it). It is in layers, for depth, and never one solid cloud: they have gaps between them and thin places, where the window shows through. Aqua `#87DEF2`, lilac `#C2ADF5`, pink `#FF9EC2`, peach `#FFC299` and cream (`App/Sky.swift`). His idea, after a photograph of an evening sky; the clouds are worked out, not taken from it.
+**Under the pointer a pastel sky opens around the words, with cotton candy clouds** (both are his names for it). It is never one solid cloud: the clouds are separate, with gaps between them and thin places, where the window shows through. His idea, after a photograph of an evening sky; the clouds are worked out, not taken from it (`App/Sky.swift`).
 
-| From the back to the front | |
-|---|---|
-| Light behind the words | 236 by 42, so that they can be read where the sky is open. Behind every cloud, or it washes their colours out |
-| Haze | aqua and lilac, broad and thin. Moves 6 points a second |
-| Far clouds | small, out of focus. 12 a second |
-| Near clouds | larger, sharper, mostly pink. 22 a second |
-| The words | |
-| A veil | cream, 12% at most, before the words. 36 a second |
+**Depth comes from four things at once.** What is near is larger, lower, quicker and stronger than what is far away, and each near cloud casts a soft shadow on the ones behind it.
+
+| From the back to the front | Size | Stands | A second |
+|---|---|---|---|
+| Haze, thin | broad | everywhere | 3 points |
+| Far clouds, out of focus | 40 | high up | 6 |
+| Middle clouds, out of focus | 76 | around the words | 14 |
+| Near clouds | 118 | low | 30 |
+| The words | | | |
+| A front bank | 130 | below the words, never over them | 54 |
+
+**There are two of them: day in light mode, evening in dark mode.** The same clouds in the same places. Light mode is how it was meant; dark mode is to feel the same. Pale colours laid thinly over a dark window turn grey and brown, so there they are deeper, more of the window comes through, and the words are light.
+
+| | Day | Evening |
+|---|---|---|
+| Aqua, lilac | `#87DEF2` `#C2ADF5` | `#57B8F0` `#A88AFA` |
+| Pink, peach | `#FF9EC2` `#FFC299` | `#FA7AB8` `#FF878C` |
+| Strength at most | 80% | 52% |
+| The words | `#3D2E5C` | white 95%, with a soft dark shadow |
+| The heart | `#DB3D6B` | `#FF6B99` |
 
 | | |
 |---|---|
-| Size | 400 by 92, thinning out evenly towards the rim. The outline is that of the clouds passing |
+| Size | 400 by 92. Both ends thin out over a long way, top and bottom over a shorter one |
 | Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
-| The heart | an outline at rest, filled in rose `#DB3D6B` on the sky. It beats twice every 1.3 s |
+| The heart | an outline at rest, filled on the sky. It beats twice every 1.3 s |
 | The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
-| The words | `#3D2E5C` with a soft light glow, all at once, and only when the sky is there |
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
+- **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.
 - With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, and out of sight nothing moves.
 - It is the one place in Pluck that is there for fun, and it stays the only one.
-- **Turned down:** one patch of solid cloud with an outline of its own (2026-12-28).
+- **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode.
 
 ### Hints
 Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
