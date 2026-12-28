@@ -436,13 +436,13 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
-### Connection button
-In About, below "Everything is read on this Mac and stays here.": one button of 312 by 48, corners 12, in two lines. It says how things stand and what that means, and a click turns them round. Its size never changes. His words and place (2026-12-28); for an hour it was a pill at the foot of the sidebar, "Online" and "Offline".
+### Connection pill
+In About, 10 below the permission pills and as wide as the two of them: 260 by 36. It shows a state as they do, so it looks like them: a capsule in its ink at 12%, 22% under the pointer at once, 30% pressed, and no glass. It has a second line, which says what the state means. A click turns it round, and its size never changes. His words, place and look (2026-12-28). Before that it was a pill at the foot of the sidebar, then a glass button with round corners below the sentence.
 
-| | Icon, 1.35 times | First line, 13 semibold | Second line, 11 in `detail` | Ground |
+| | Icon, regular | First line, 12 medium | Second line, 10 in `detail` | Ink |
 |---|---|---|---|---|
-| Allowed | Wi-Fi in `cyan` | "Connections allowed" in `link` | "For updates and downloads, when you ask." | cyan at 14%, 24% under the pointer, 34% pressed, or glass |
-| Off | Wi-Fi struck through, in `grey` | "Off the grid" | "Pluck can't go online, whatever you press." | 0.4 times as strong, without colour |
+| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads, when you ask." | `cyan` |
+| Off | Wi-Fi struck through | "Off the grid" | "Pluck can't go online, whatever you press." | `grey` |
 
 - **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
 - What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
