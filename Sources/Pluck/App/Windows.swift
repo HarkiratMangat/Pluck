@@ -89,9 +89,17 @@ final class Windows: NSObject, NSWindowDelegate {
         return window
     }
 
+    /// Seen, as far as Pluck is concerned, whatever is still missing. Without the first permission it comes back all the same
+    /// when Pluck starts, since nothing works without that.
+    func skipWelcome() {
+        Preferences.shared.hasWelcomed = true
+        welcome?.close()
+        Preferences.shared.welcomeStep = 0
+    }
+
     func showWelcome() {
         if welcome == nil {
-            let host = NSHostingController(rootView: WelcomeView(close: { [weak self] in self?.welcome?.close() }))
+            let host = NSHostingController(rootView: WelcomeView(close: { [weak self] in self?.welcome?.close() }, skip: { [weak self] in self?.skipWelcome() }))
             host.safeAreaRegions = []  // The picture runs up under the title bar.
             let window = NSWindow(contentViewController: host)
             window.title = "Welcome to Pluck"

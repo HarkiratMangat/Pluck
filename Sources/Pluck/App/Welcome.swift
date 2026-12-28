@@ -5,7 +5,7 @@ import SwiftUI
 struct WelcomeView: View {
     enum Step: Int, CaseIterable { case screen, exact, first, keys, places }
 
-    var close: () -> Void
+    var close: () -> Void, skip: () -> Void
     @ObservedObject private var preferences = Preferences.shared
     @StateObject private var permission = Permission()
     @State private var step: Step
@@ -15,8 +15,8 @@ struct WelcomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    init(from step: Step? = nil, close: @escaping () -> Void) {
-        self.close = close
+    init(from step: Step? = nil, close: @escaping () -> Void, skip: @escaping () -> Void = {}) {
+        (self.close, self.skip) = (close, skip)
         _step = State(initialValue: step ?? Self.next)
     }
 
@@ -33,6 +33,8 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Sheet { picture.id(step).transition(.opacity) }.frame(height: 216)
+                // In the corner across from the close button. On the last step Done says the same.
+                .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(8) } }
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.system(size: 20, weight: .semibold))
@@ -41,7 +43,13 @@ struct WelcomeView: View {
                 extra
                 Spacer(minLength: 0)
                 HStack(spacing: 10) {
-                    dots
+                    HStack(spacing: 6) {
+                        turn("chevron.left", "Back", .leftArrow, by: -1)
+                        dots
+                        turn("chevron.right", "Forward", .rightArrow, by: 1)
+                    }
+                    // The chevrons have room around them. They themselves line up with the words above.
+                    .padding(.leading, -8)
                     Spacer()
                     buttons
                 }
@@ -66,7 +74,7 @@ struct WelcomeView: View {
 
     private var title: String {
         switch step {
-        case .screen: permission.needsRestart ? "One quick restart" : "Let Pluck see the screen"
+        case .screen: permission.isGranted ? "Pluck can see the screen" : permission.needsRestart ? "One quick restart" : "Let Pluck see the screen"
         case .exact: canShare ? "Exact text is on" : "Get every letter right"
         case .first: hasCaptured ? "It’s on your clipboard" : "Try it on the text above"
         case .keys: "Two keys worth knowing"
@@ -76,11 +84,12 @@ struct WelcomeView: View {
 
     private var detail: String {
         switch step {
-        case .screen: permission.needsRestart ? "Screen recording is allowed now. Pluck has to restart before macOS lets it through, and then goes on from here."
+        case .screen: permission.isGranted ? "Screen recording is allowed. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
+            : permission.needsRestart ? "Screen recording is allowed now. Pluck has to restart before macOS lets it through, and then goes on from here."
             : "macOS asks this of every app that reads the screen. Pluck looks only when you press its shortcut, and nothing leaves this Mac."
         case .exact: canShare ? "When an app shares its text, Pluck uses it to correct what it read. You can turn this off under Text in Settings."
             : "Many apps can tell Pluck the text they show, which settles mix-ups like O and 0. macOS calls this Accessibility. Pluck asks only while you capture, and skips password fields."
-        case .first: hasCaptured ? "Paste it anywhere with ⌘V."
+        case .first: hasCaptured ? "Paste it anywhere with ⌘V." : !permission.isGranted ? "This needs screen recording, which is the first step. The rest you can look at without it."
             : (shortcut == nil ? "Press Capture Text" : "Press the shortcut") + ", drag across the text and let go. It works on anything you can see: images, videos, menus, error messages."
         case .keys: "Hold one while you select. ⇧ adds the text to what you copied before. ⌥ copies \(preferences.keepLineBreaks ? "without" : "with the") line breaks."
         case .places: "Click its icon for your history, to read a picture, or to capture the same area again. Everything else is in Settings."
@@ -88,7 +97,7 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder private var extra: some View {
-        if step == .first, !hasCaptured, let shortcut {
+        if step == .first, !hasCaptured, permission.isGranted, let shortcut {
             HStack(spacing: 10) {
                 HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
                     .accessibilityElement(children: .ignore)
@@ -97,6 +106,13 @@ struct WelcomeView: View {
             }
         }
         if step == .places { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
+    }
+
+    /// Only looks at another step. Nothing is decided by it, unlike with the buttons on the right.
+    private func turn(_ icon: String, _ name: String, _ key: KeyEquivalent, by way: Int) -> some View {
+        // Asked anew with each press, since a shortcut can hold on to the step it was made for.
+        TurnButton(icon: icon, name: name) { if let new = Step(rawValue: step.rawValue + way) { go(to: new) } }
+            .keyboardShortcut(key, modifiers: []).disabled(Step(rawValue: step.rawValue + way) == nil)
     }
 
     private var dots: some View {
@@ -110,17 +126,16 @@ struct WelcomeView: View {
     @ViewBuilder private var buttons: some View {
         switch step {
         case .screen:
-            if permission.needsRestart { main("Restart Pluck") { Permission.restart() } } else { main("Allow Screen Recording…") { Permission.ask() } }
+            if permission.isGranted { main("Continue", goOn) } else if permission.needsRestart { main("Restart Pluck") { Permission.restart() } } else { main("Allow Screen Recording…") { Permission.ask() } }
         case .exact:
             if canShare { main("Continue", goOn) } else {
                 Button("Not Now") { preferences.usesExactText = false; goOn() }
                 main("Allow Accessibility…") { preferences.usesExactText = true; SharedWords.request() }
             }
         case .first:
-            if hasCaptured { main("Continue", goOn) } else {
-                Button("Skip", action: goOn)
-                main("Capture Text") { CaptureController.shared.begin() }
-            }
+            if hasCaptured { main("Continue", goOn) }
+            else if permission.isGranted { main("Capture Text") { CaptureController.shared.begin() } }
+            else { main("Go to the First Step") { go(to: .screen) } }
         case .keys: main("Continue", goOn)
         case .places: main("Done", close)
         }
@@ -137,6 +152,37 @@ struct WelcomeView: View {
         case .keys: KeysPicture(joins: preferences.keepLineBreaks)
         case .places: PlacesPicture()
         }
+    }
+}
+
+/// One step back or on, beside the dots.
+private struct TurnButton: View {
+    var icon: String, name: String, act: () -> Void
+    @State private var isOver = false
+    @Environment(\.isEnabled) private var isEnabled
+    var body: some View {
+        Button(action: act) {
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary.opacity(isEnabled ? 0.72 : 0.22))
+                .frame(width: 24, height: 24)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(isOver && isEnabled ? 0.08 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { isOver = $0 }.help(name).accessibilityLabel(name)
+    }
+}
+
+/// Leaves the welcome for good. Quiet, since most people are better off with its minute.
+private struct SkipButton: View {
+    var act: () -> Void
+    @State private var isOver = false
+    var body: some View {
+        Button(action: act) {
+            Text("Skip Welcome").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(isOver ? 0.8 : 0.6))
+                .padding(.horizontal, 8).frame(height: 22)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(isOver ? 0.08 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { isOver = $0 }
     }
 }
 

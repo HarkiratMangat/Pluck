@@ -680,6 +680,13 @@ enum Rehearsal {
             try? await Task.sleep(for: .seconds(3))
             print("closed \(left.count), still there \(left.filter { $0() != nil }.count)")
         case "welcome": Windows.shared.showWelcome()
+        case "skipwelcome": Windows.shared.skipWelcome()
+        case "arrow": // arrow left|right: the key, pressed in the welcome
+            let key = words[1] == "left" ? NSLeftArrowFunctionKey : NSRightArrowFunctionKey, sign = String(UnicodeScalar(UInt16(key))!)
+            guard let w = NSApp.windows.first(where: { $0.title == "Welcome to Pluck" }), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: w.windowNumber, context: nil, characters: sign, charactersIgnoringModifiers: sign, isARepeat: false, keyCode: words[1] == "left" ? 123 : 124) else { return print("no welcome") }
+            let isTaken = w.performKeyEquivalent(with: e)
+            try? await Task.sleep(for: .milliseconds(300))
+            print("arrow \(words[1]) \(isTaken ? "taken" : "ignored"), step \(Preferences.shared.welcomeStep)")
         case "welcomes": print("welcome begins at \(WelcomeView.next), done \(Preferences.shared.hasWelcomed), exact \(Preferences.shared.usesExactText)")
         case "card":
             let area = NSRect(x: 500, y: 500, width: 300, height: 60)

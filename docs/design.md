@@ -496,17 +496,19 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 **The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
 
 ### Welcome
-Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way, and at most two buttons. The blue one always goes on.
+Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way between a chevron back and one forward, and at most two buttons. The blue one always goes on.
 
 | Step | On the sheet | Buttons |
 |---|---|---|
-| Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck |
+| Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck. Gone back to when it is allowed: "Pluck can see the screen", Continue |
 | Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
-| Try it on the text above | the line again. After a capture it lies in `pencil` | Skip, Capture Text, then Continue |
+| Try it on the text above | the line again. After a capture it lies in `pencil` | Capture Text, then Continue. Without the first permission: Go to the First Step |
 | Two keys worth knowing | the whole way for each key, in three columns: You copied before, Now you select, On your clipboard. ⌥ has nothing in the first, since nothing is added to | Continue |
 | Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu with the very icons of the menu. Start Pluck at login below | Done |
 
 - **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
+- **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with a ground of 8% under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
+- **Skip Welcome** in the corner across from the close button, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
 - Not Now turns exact text off, so that nothing asks for it again.
 - The tip for the keys waits until the welcome is closed.
 - From one step to the next the picture and the words fade over in 0.18 s.
