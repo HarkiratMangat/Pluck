@@ -62,7 +62,7 @@ A mark is **three squares long**. Where the marks themselves lead, in the pointe
 - The pointer turns into the selection by going from Large to Medium.
 - One exception: in the app icon at 32 pixels and below the marks are thicker and shorter, to be seen at all.
 
-Colours: the ink of what they hold, at 65% round the open tab. White at 80% round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
+Colours: the ink of what they hold, at 65% round the open tab. White round a selection. `#0A86C8` for the pointer. One colour, chosen by macOS, in the menu bar at rest.
 
 In the code there is one way to draw them, and it takes a size: small, medium or large. It takes no gap, length or thickness, so nothing can drift.
 
@@ -154,6 +154,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
+| `wash` | `#73B8F2` at 7% | the same | the area being captured, and nothing else |
 | `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
@@ -297,9 +298,9 @@ One big row for the everyday action. Below it the other captures, then History, 
 - A row that can't work right now stays, and says what is missing.
 
 ### Selection
-The screen dims by 18%, and the area stays clear under a wash of the pointer's own `#0A86C8` at 10%. The marks round it are white at 80%. It was 28%, `pencil` at 18% and solid white until 2026-12-27, which looked like a white box laid on the page: "it feels a bit too solid white". `pencil` is so pale that on white paper it is white, while the deeper blue tints a light page and a dark one alike. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+The screen dims by 12%, and the area stays clear under `wash`, a pale sky blue, `#73B8F2` at 7%, his pick of four. The marks round it are solid white. The dimming was 28% and the wash `pencil` at 18% until 2026-12-27, which looked like a white box laid on the page: "it feels a bit too solid white". Turned down the same evening: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, the sky blue at 12%, softer marks. A small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
-**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white (80%), while the wash comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
+**The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the wash comes in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
 
 **The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
 

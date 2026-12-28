@@ -562,6 +562,17 @@ enum Rehearsal {
             await watch("out", 240) { ink.ink.fades.stage }
             print("lifted \(isDone)")
             ink.orderOut(nil)
+        case "crosshair": // crosshair file: the pointer over white and over black, as large as on a Retina display
+            let image = Ink.crosshair.image, w = Int(image.size.width), h = Int(image.size.height)
+            guard let c = CGContext(data: nil, width: 4 * w, height: 2 * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            c.scaleBy(x: 2, y: 2)
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+            for (i, ground) in [NSColor.white, .black].enumerated() {
+                let r = NSRect(x: i * w, y: 0, width: w, height: h)
+                ground.setFill(); r.fill(); image.draw(in: r)
+            }
+            NSGraphicsContext.current = nil
+            try? NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]))
         case "switching": // switching: how long each tab of Settings takes to be there, the first time and again, without a window on screen
             let place = SettingsPlace(), host = NSHostingView(rootView: SettingsView(place: place)), window = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.usual), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
