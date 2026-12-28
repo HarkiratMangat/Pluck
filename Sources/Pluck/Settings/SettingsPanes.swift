@@ -629,7 +629,7 @@ struct AboutPane: View {
     @State private var sharesText = AboutPane.canShare
     private static var canShare: Bool {
         #if DEBUG
-        if let p = PermissionTile.pretend { return p }
+        if let p = PermissionPills.pretend { return p }
         #endif
         return SharedWords.isAllowed
     }
@@ -643,8 +643,7 @@ struct AboutPane: View {
                 Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
                 Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
                 UpdateRow().glassButtons().padding(.top, 12)
-                // Quiet while all is well. When something is missing it takes the room to say what.
-                Group { if permissions.allSatisfy({ $0.end == nil }) { PermissionPills(permissions: permissions) } else { PermissionTile(permissions: permissions) } }.padding(.top, 8).zIndex(1)
+                PermissionPills(permissions: permissions).padding(.top, 8).zIndex(1)
                 ConnectionPill().padding(.top, 10)
                 Text("Everything is read on this Mac and stays here.").padding(.top, 20)
                 HStack(spacing: 12) {
@@ -668,16 +667,16 @@ struct AboutPane: View {
         .onReceive(tick) { _ in if preferences.usesExactText { sharesText = Self.canShare } }
     }
 
-    private var permissions: [PermissionTile.One] {
+    private var permissions: [PermissionPills.One] {
         let recording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture", access = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        var all: [PermissionTile.One] = []
+        var all: [PermissionPills.One] = []
         if permission.isGranted { all.append(.init(name: "Screen recording", state: "Allowed", says: "Lets Pluck read the text in the area you select. It looks only when you capture." + (preferences.usesExactText ? "" : " It’s the only permission Pluck needs."), ink: Ink.green) { open(recording) }) }
-        else if permission.needsRestart { all.append(.init(name: "Screen recording", state: "Allowed after a restart", says: "Allowed. Restart Pluck to finish.", ink: Ink.yellow, end: "Restart Pluck") { Permission.restart() }) }
+        else if permission.needsRestart { all.append(.init(name: "Screen recording", state: "Allowed after a restart", says: "macOS lets Pluck see the screen once it has started again.", ink: Ink.yellow, isAllowed: false, end: "Restart Pluck") { Permission.restart() }) }
         else { all.append(.init(name: "Screen recording", state: "Not allowed yet", says: "Pluck can’t read the screen without it.", ink: Ink.red, isAllowed: false, end: "Open System Settings") { Permission.ask() }) }
         // Only for those who turned on exact text.
         if preferences.usesExactText {
             all.append(sharesText ? .init(name: "Accessibility", state: "Allowed", says: "Lets Pluck ask apps for their exact text, which corrects reading mistakes. Password fields are skipped.", ink: Ink.green) { open(access) }
-                : .init(name: "Accessibility", state: "Not allowed yet", says: "Not allowed yet, so exact text is off.", ink: Ink.yellow, isAllowed: false, end: "Open System Settings") { open(access) })
+                : .init(name: "Accessibility", state: "Not allowed yet", says: "Without it, Pluck can’t ask apps for their exact text, so that stays off.", ink: Ink.yellow, isAllowed: false, end: "Open System Settings") { open(access) })
         }
         return all
     }
@@ -718,14 +717,22 @@ private struct ConnectionPill: View {
     }
 }
 
-/// Every permission is there: one pill for each, and what it is for when the pointer rests on it.
+/// One pill for each permission: green, or red or yellow with a cross while it is missing. When the pointer rests on it, a note says more.
 @MainActor struct PermissionPills: View {
-    var permissions: [PermissionTile.One]
+    struct One: Identifiable {
+        var name: String, state: String, says: String, ink: NSColor, isAllowed = true
+        /// What is left to do, which a click does.
+        var end: String?
+        var act: () -> Void
+        var id: String { name }
+        var click: String { end == "Restart Pluck" ? "Click to restart Pluck." : "Click to open System Settings." }
+    }
+    var permissions: [One]
     @State private var over: String?
     /// Whose note is up. The pill answers at once, its note only when the pointer stays.
     @State private var explained: String?
     #if DEBUG
-    static var shows: String?
+    static var shows: String?, pretend: Bool?
     #endif
 
     var body: some View {
@@ -733,7 +740,7 @@ private struct ConnectionPill: View {
             ForEach(permissions) { p in
                 Button(action: p.act) {
                     HStack(spacing: 5) {
-                        Image(systemName: "checkmark.shield").font(.system(size: 12, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: p.ink))
+                        Image(systemName: p.isAllowed ? "checkmark.shield" : "xmark.shield").font(.system(size: 12, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: p.ink))
                         Text(p.name).font(.system(size: 12, weight: .medium))
                     }
                 }
@@ -744,7 +751,7 @@ private struct ConnectionPill: View {
                 .overlay(alignment: .top) { Color.clear.frame(height: 0).overlay(alignment: .bottom) { if isShown(p) { Explained(one: p).fixedSize().padding(.bottom, 8).transition(.opacity) } } }
                 .animation(.easeOut(duration: 0.12), value: explained)
                 .zIndex(isShown(p) ? 1 : 0)
-                .accessibilityLabel("\(p.name). \(p.state). \(p.says)").accessibilityHint("Opens System Settings")
+                .accessibilityLabel("\(p.name). \(p.state). \(p.says)").accessibilityHint(p.click)
             }
         }
         .task(id: over) {
@@ -753,7 +760,7 @@ private struct ConnectionPill: View {
             if !Task.isCancelled { explained = over }
         }
     }
-    private func isShown(_ p: PermissionTile.One) -> Bool {
+    private func isShown(_ p: PermissionPills.One) -> Bool {
         #if DEBUG
         if Self.shows == p.id { return true }
         #endif
@@ -769,70 +776,18 @@ private struct ConnectionPill: View {
     }
 
     private struct Explained: View {
-        var one: PermissionTile.One
+        var one: PermissionPills.One
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) { Text(one.name).fontWeight(.semibold); Text(one.state).foregroundStyle(Color(nsColor: one.ink)) }.font(.system(size: 12))
                 Text(one.says).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
-                Text("Click to open System Settings.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                Text(one.click).font(.system(size: 11)).foregroundStyle(Ink.detail)
             }
             .multilineTextAlignment(.leading).padding(12).frame(width: 236, alignment: .leading)
             .background(shape.fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(0.28), radius: 10, y: 5))
             .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
             .allowsHitTesting(false).accessibilityHidden(true)
-        }
-    }
-}
-
-/// The permissions and how they stand, in one box, while one of them is missing. A second one shares the box with the first instead of adding another.
-@MainActor struct PermissionTile: View {
-    struct One: Identifiable {
-        var name: String, state: String, says: String, ink: NSColor, isAllowed = true
-        /// What a click does, when something is left to do.
-        var end: String?
-        var act: () -> Void
-        var id: String { name }
-    }
-    var permissions: [One]
-    #if DEBUG
-    static var pretend: Bool?
-    #endif
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), isDark = scheme == .dark
-        HStack(spacing: 0) {
-            ForEach(permissions) { p in
-                if p.id != permissions.first?.id { Rectangle().fill(.primary.opacity(0.10)).frame(width: 1) }
-                Half(one: p, isAlone: permissions.count == 1)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true).frame(width: 408)
-        .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5))).clipShape(shape)
-        .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
-    }
-
-    /// In the middle, like everything else on the page. All of it can be clicked.
-    private struct Half: View {
-        var one: One, isAlone: Bool
-        @State private var isOver = false
-        var body: some View {
-            Button(action: one.act) {
-                VStack(spacing: 3) {
-                    // The shield pale and the sign strong.
-                    Image(systemName: one.isAllowed ? "checkmark.shield" : "xmark.shield").font(.system(size: 21, weight: .medium)).symbolRenderingMode(.hierarchical).foregroundStyle(Color(nsColor: one.ink)).frame(height: 26).padding(.bottom, 2)
-                    Text(one.name).font(.system(size: 13, weight: .semibold))
-                    Text(isAlone ? one.says : one.state).font(.system(size: 11)).foregroundStyle(Ink.detail)
-                    // Only when something is left to do.
-                    if let end = one.end { Text(end).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(nsColor: Ink.link)).underline(isOver).padding(.top, 3) }
-                }
-                .padding(.vertical, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .overlay(alignment: .topTrailing) { ControlIcon(.elsewhere).foregroundStyle(Ink.detail).padding(8).opacity(isOver ? 1 : 0) }
-                .background(Color.primary.opacity(isOver ? 0.05 : 0)).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).onHover { isOver = $0 }.animation(.easeOut(duration: 0.12), value: isOver).help(one.end ?? "Open System Settings")
-            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("\(one.name). \(one.says)").accessibilityHint(one.end ?? "Opens System Settings")
         }
     }
 }

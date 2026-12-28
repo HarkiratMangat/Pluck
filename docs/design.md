@@ -407,15 +407,15 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
-**While everything is allowed: pills**, 26 high and 10 apart, one for each permission, with a small shield and the name, in green at 12%, 22% under the pointer. The pill answers the pointer at once, in 0.08 s. When the pointer stays for 0.5 s, a note of 236 comes up 8 above the pill and says what the permission is for; from one pill to the next there is no second wait. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
+**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. When the pointer stays for 0.5 s, a note of 236 comes up 8 above the pill and says what the permission is for; from one pill to the next there is no second wait. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
 
-**While one is missing: a box** of 408 with the shield, the name and the state in the middle, and below them in `link` what to do. Two permissions share the box, with a line between them:
-
-| State | Shield | It says | To do |
+| State | Shield and ink | The note says | A click |
 |---|---|---|---|
-| Allowed | green | "Allowed" | none |
-| Missing | red; yellow for Accessibility | "Not allowed yet", or alone "Pluck can't read the screen without it." | Open System Settings |
-| Allowed, but not in force yet | yellow | "Allowed after a restart", or alone "Allowed. Restart Pluck to finish." | Restart Pluck |
+| Allowed | tick, green | "Allowed", and what it is for | opens System Settings |
+| Missing | cross, red; yellow for Accessibility | "Not allowed yet", and what doesn't work without it | opens System Settings |
+| Allowed, but not in force yet | cross, yellow | "Allowed after a restart" | restarts Pluck |
+
+Until 2026-12-28 a missing one turned them all into a box of 408 with large shields: "i think we should just keep the design of the pills even when permissions are missing. since the hover hint already states the info".
 
 While screen recording is missing, or not in force yet, General says so too, in the same words, at its top: nothing works without it.
 
