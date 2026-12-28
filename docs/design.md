@@ -476,13 +476,13 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 | Strength at most | 86% | 54% |
 | Pale clouds | all of them | every other one, up to 60% paler than its light (`#F2F5FF`), most of all the far ones and the front bank |
 | The words | `#3D2E5C` | white 95%, with a soft dark shadow (80%, 3) |
-| The heart | `#DB3D6B` | `#FF6B99` |
+| The heart, at rest too | the accent colour chosen in macOS; with Multicolour red `#E32133` | the same; red `#FF4A4F` |
 
 | | |
 |---|---|
 | Size | 400 by 92. Both ends thin out over a long way, top and bottom over a shorter one |
 | Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
-| The heart | an outline at rest, filled on the sky. It beats twice every 1.3 s |
+| The heart | a red outline at rest. On the sky it fills from the middle in 0.35 s, then beats every 1.05 s: it draws together to 93%, strikes to 127%, falls back, strikes again to 114% and settles, 0.8 s in all. With the first strike a thin outline of it runs outwards to twice its size and fades |
 | The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.

@@ -224,17 +224,11 @@ struct MakerLine: View {
     private var isEvening: Bool { scheme == .dark }
     /// Dark enough for the pale clouds of the day, and light enough for those of the evening.
     private var onSky: Color { isEvening ? .white.opacity(0.95) : Color(red: 0.24, green: 0.18, blue: 0.36) }
-    private var rose: Color { isEvening ? Color(red: 1, green: 0.42, blue: 0.60) : Color(red: 0.86, green: 0.24, blue: 0.42) }
 
     var body: some View {
         HStack(spacing: 3.5) {
             Text("Made with")
-            ZStack { Image(systemName: "heart").opacity(isOver ? 0 : 1); Image(systemName: "heart.fill").foregroundStyle(rose).opacity(isOver ? 1 : 0) }
-                .font(.system(size: 10.5, weight: .medium))
-                .keyframeAnimator(initialValue: 1.0, trigger: beats) { $0.scaleEffect($1) } keyframes: { _ in
-                    // Two strokes, as a heart has.
-                    CubicKeyframe(1.28, duration: 0.12); CubicKeyframe(1.02, duration: 0.12); CubicKeyframe(1.18, duration: 0.11); CubicKeyframe(1, duration: 0.24)
-                }
+            Heart(isFull: isOver, isCalm: isCalm, beats: beats)
             Text("by")
             HStack(spacing: 3.5) {
                 ForEach(Array(["Up", "So", "High"].enumerated()), id: \.offset) { i, word in
@@ -255,12 +249,60 @@ struct MakerLine: View {
             if isUnder { _ = await Task.detached(priority: .userInitiated) { [isEvening] in Sky.scene(isEvening) != nil && Sky.mask != nil }.value }
             if !Task.isCancelled { isOver = isUnder }
         }
-        .task(id: isOver) { while isOver, !isCalm, !Task.isCancelled { beats += 1; try? await Task.sleep(for: .seconds(1.3)) } }
+        .task(id: isOver) {
+            // It fills first, and then it beats: about 60 times a minute, as a calm heart does.
+            guard isOver, !isCalm else { return }
+            try? await Task.sleep(for: .seconds(0.3))
+            while !Task.isCancelled { beats += 1; try? await Task.sleep(for: .seconds(1.05)) }
+        }
         .accessibilityElement(children: .ignore).accessibilityLabel("Made with love by Up So High")
     }
 
     private func sky(_ which: Range<Int>) -> some View {
         SkyPatch(which: which, isEvening: isEvening, isOpen: isOver, isStill: isCalm).id(isEvening).frame(width: CGFloat(Sky.view.width), height: CGFloat(Sky.view.height)).allowsHitTesting(false)
+    }
+}
+
+/// The heart in that line: an outline, which fills from the middle and beats while the pointer is there.
+struct Heart: View {
+    var isFull: Bool, isCalm: Bool, beats: Int
+    @Environment(\.colorScheme) private var scheme
+    /// Counts the changes of the system's colours, so that the heart looks again.
+    @State private var changes = 0
+    /// The accent colour chosen in System Settings, at rest and on the sky. With Multicolour nobody has chosen one, macOS leaves it to
+    /// each app, and a heart is red: a little lighter in the evening, where the ground is dark.
+    private var colour: Color { changes >= 0 && Self.isAccentChosen ? Color(nsColor: .controlAccentColor) : scheme == .dark ? Color(red: 1, green: 0.29, blue: 0.31) : Color(red: 0.89, green: 0.13, blue: 0.20) }
+    private static var isAccentChosen: Bool { UserDefaults.standard.object(forKey: "AppleAccentColor") != nil }
+
+    /// One beat: the heart itself, and the push it sends out.
+    struct Beat { var size = 1.0, push = 1.0, strength = 0.0 }
+
+    /// It draws itself together, strikes hard, falls back, strikes again more softly, and comes to rest slowly.
+    @KeyframesBuilder<Beat> static var beat: some Keyframes<Beat> {
+        KeyframeTrack(\.size) {
+            CubicKeyframe(0.93, duration: 0.08); CubicKeyframe(1.27, duration: 0.10); CubicKeyframe(1.03, duration: 0.13)
+            CubicKeyframe(1.14, duration: 0.09); CubicKeyframe(0.985, duration: 0.18); CubicKeyframe(1, duration: 0.22)
+        }
+        KeyframeTrack(\.push) { LinearKeyframe(1.1, duration: 0.12); CubicKeyframe(2.05, duration: 0.55, startVelocity: 4.2, endVelocity: 0) }
+        KeyframeTrack(\.strength) { LinearKeyframe(0, duration: 0.12); LinearKeyframe(0.45, duration: 0.05); LinearKeyframe(0, duration: 0.42) }
+    }
+
+    var body: some View {
+        drawn(Beat()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Beat(), trigger: beats) { _, now in drawn(now) } keyframes: { _ in Self.beat } }
+            .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in changes += 1 }
+    }
+
+    func drawn(_ now: Beat) -> some View {
+        ZStack {
+            Image(systemName: "heart").scaleEffect(now.push).opacity(isFull ? now.strength : 0)
+            Group {
+                Image(systemName: "heart")
+                Image(systemName: "heart.fill").scaleEffect(isFull || isCalm ? 1 : 0.3).opacity(isFull ? 1 : 0)
+                    .animation(.spring(duration: 0.35, bounce: 0.3), value: isFull)
+            }
+            .scaleEffect(now.size)
+        }
+        .font(.system(size: 10.5, weight: .medium)).foregroundStyle(colour)
     }
 }
 
