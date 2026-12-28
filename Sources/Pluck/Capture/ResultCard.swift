@@ -254,7 +254,7 @@ struct CardView: View {
                     .buttonStyle(.plain)
                     .background(.primary.opacity(isOver ? 0.06 : 0))
                     .onHover { isOver = $0 && isKept }
-                    .help(isKept ? "Open in history" : "")
+                    .hint(isKept ? "Open in history" : "")
                     .allowsHitTesting(isKept)
                 if let link = entry.link {
                     Rectangle().fill(.primary.opacity(0.16)).frame(width: 1)
@@ -266,7 +266,7 @@ struct CardView: View {
                     .foregroundStyle(Color(nsColor: Ink.link))
                     .background(ink.opacity(isOverLink ? 0.18 : 0))
                     .onHover { isOverLink = $0 }
-                    .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").help(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
+                    .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").hint(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
                 }
             }
             .animation(.easeOut(duration: 0.12), value: [isOver, isOverLink])

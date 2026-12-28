@@ -6,7 +6,7 @@ import SwiftUI
 /// laying out the text anew in every frame is what makes a sidebar stutter. See History in docs/design.md.
 @MainActor
 final class HistoryStage: NSView, NSPopoverDelegate {
-    static let smallest = NSSize(width: 720, height: 360), usual = NSSize(width: 820, height: 520)
+    static let smallest = NSSize(width: 720, height: 360), usual = NSSize(width: 758, height: 586)
     private static let sidebar: CGFloat = 240, bar: CGFloat = 52, footHeight: CGFloat = 26
     /// How much of the hidden sidebar is in sight: at rest, with the pointer near, and out.
     private static let edge: CGFloat = 11, near: CGFloat = 25, full: CGFloat = 248
@@ -307,7 +307,10 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         nothing.isHidden = now != nil
         nothing.stringValue = desk.ids.count > 1 ? "\(desk.ids.count) captures selected" : "Select a capture to read or correct it."
         date.stringValue = now.map { Self.dates.string(from: $0.date) } ?? ""
-        date.toolTip = "When it was captured"
+        let when = HintView(frame: date.bounds)
+        when.hint = Hint(text: "When it was captured")
+        when.autoresizingMask = [.width, .height]
+        date.addSubview(when)
         date.sizeToFit()
         date.frame.origin.x = bounds.width - 12 - date.frame.width
         tell()

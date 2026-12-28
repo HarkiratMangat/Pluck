@@ -104,7 +104,7 @@ struct WelcomeView: View {
                 HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(shortcut.symbols.joined(separator: " "))
-                Button("Change…") { Windows.shared.showSettings(.shortcuts) }.buttonStyle(.link).help("Choose other keys, in Settings.")
+                Button("Change…") { Windows.shared.showSettings(.shortcuts) }.buttonStyle(.link).hint("Choose other keys, in Settings.")
             }
         }
         if step == .places { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
@@ -131,7 +131,7 @@ struct WelcomeView: View {
             if permission.isGranted { main("Continue", goOn) } else if permission.needsRestart { main("Restart Pluck") { Permission.restart() } } else { main("Allow Screen Recording…") { Permission.ask() } }
         case .exact:
             if canShare { main("Continue", goOn) } else {
-                Button("Not Now") { preferences.usesExactText = false; goOn() }.glassButtons().help("Go on without it. You can turn it on later in Settings, Text.")
+                Button("Not Now") { preferences.usesExactText = false; goOn() }.glassButtons().hint("Go on without it. You can turn it on later in Settings, Text.")
                 main("Allow Accessibility…") { preferences.usesExactText = true; SharedWords.request() }
             }
         case .first:
@@ -169,7 +169,7 @@ private struct TurnButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(isOver && isEnabled ? 0.08 : 0)))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.help(name).accessibilityLabel(name)
+        .buttonStyle(.plain).onHover { isOver = $0 }.hint(name, isSpoken: false).accessibilityLabel(name)
     }
 }
 
@@ -184,7 +184,7 @@ private struct SkipButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(isOver ? 0.08 : 0)))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.help("Close it for good. You find it again under About.")
+        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Close it for good. You find it again under About.", .bottom)
     }
 }
 

@@ -192,7 +192,7 @@ struct ListWords: View {
 /// Takes something out of a list.
 struct RemoveButton: View {
     var act: () -> Void
-    var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").help("Remove") }
+    var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").hint("Remove", isSpoken: false) }
 }
 
 struct Labelled: View {

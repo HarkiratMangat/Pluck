@@ -244,33 +244,33 @@ struct UpdateRow: View {
         VStack(spacing: 8) {
             switch updater.state {
             case _ where preferences.blocksInternet && !isInstalling:
-                Button("Check for Updates") {}.disabled(true).help(ReaderDownload.whyNot)
+                Button("Check for Updates") {}.disabled(true).hint("Pluck is off the grid, so this can’t be used. Allow connections below.")
                 note("Pluck is off the grid.")
             case .idle:
-                Button("Check for Updates") { updater.check() }.help(asks)
+                Button("Check for Updates") { updater.check() }.hint(asks)
             case .checking:
                 Button("Checking…") {}.disabled(true)
             case .current:
-                Button("Check Again") { updater.check() }.help(asks)
+                Button("Check Again") { updater.check() }.hint(asks)
                 HStack(spacing: 4) {
                     note("Pluck is up to date.")
-                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout).help("Install the version before this one. Your settings and history stay.") }
+                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout).hint("Install the version before this one. Your settings and history stay.") }
                 }
             case .available(let release):
-                Button("Update to \(release.version)") { updater.install(release) }.glassMain().help("Download it, check that it’s genuine, and reopen Pluck.")
+                Button("Update to \(release.version)") { updater.install(release) }.glassMain().hint("Download it, check that it’s genuine, and reopen Pluck.")
                 HStack(spacing: 4) {
                     note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
-                    Link("What’s new", destination: release.page).font(.callout).help("Read about this version in your browser.")
+                    Link("What’s new", destination: release.page).font(.callout).hint("Read about this version in your browser.")
                 }
             case .downloading(_, let fraction):
-                Button("Cancel") { updater.cancel() }.help("Stop the download. Nothing is changed.")
+                Button("Cancel") { updater.cancel() }.hint("Stop the download. Nothing is changed.")
                 ProgressView(value: fraction).frame(width: 180).accessibilityLabel("Downloading the update")
             case .installing:
                 Button("Installing…") {}.disabled(true)
             case .failed(let reason):
-                Button("Try Again") { updater.check() }.help(asks)
+                Button("Try Again") { updater.check() }.hint(asks)
                 note(reason)
-                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout).help("Get the newest version yourself, in your browser.")
+                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout).hint("Get the newest version yourself, in your browser.")
             }
         }
         .frame(minHeight: 52, alignment: .top)

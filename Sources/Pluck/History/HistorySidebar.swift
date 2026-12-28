@@ -33,7 +33,7 @@ struct HistorySidebar: View {
                 .onSubmit { desk.only(desk.order.first); focus = .list }
                 .onExitCommand { if desk.search.isEmpty { focus = .list; desk.stage?.tuckAway() } else { desk.search = "" } }
             if !desk.search.isEmpty {
-                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(.plain).help("Clear search").foregroundStyle(.tertiary).accessibilityLabel("Clear search")
+                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(.plain).hint("Clear search", isSpoken: false).foregroundStyle(.tertiary).accessibilityLabel("Clear search")
             }
         }
         .font(.system(size: 13)).padding(.horizontal, 6).frame(height: 26)
@@ -92,17 +92,17 @@ struct HistorySidebar: View {
             if desk.isMany {
                 Text("\(desk.ids.count) selected").foregroundStyle(Ink.detail)
                 Spacer()
-                FootButton { desk.pickAll() } label: { Text(desk.ids.count == desk.order.count ? "None" : "All") }.help(desk.ids.count == desk.order.count ? "Choose none" : "Choose every capture in the list")
+                FootButton { desk.pickAll() } label: { Text(desk.ids.count == desk.order.count ? "None" : "All") }.hint(desk.ids.count == desk.order.count ? "Choose none" : "Choose every capture in the list")
                 Group {
-                    FootButton(isIcon: true) { desk.copy(desk.ids, saysSo: true) } label: { IconView(.copy) }.help("Copy").accessibilityLabel("Copy")
-                    FootButton(isIcon: true) { desk.pin(desk.ids) } label: { IconView(desk.allPinned ? .pinned : .pin) }.help(desk.allPinned ? "Unpin" : "Pin").accessibilityLabel(desk.allPinned ? "Unpin" : "Pin")
-                    FootButton(isIcon: true) { desk.delete(desk.ids) } label: { IconView(.delete) }.help("Delete").accessibilityLabel("Delete")
+                    FootButton(isIcon: true) { desk.copy(desk.ids, saysSo: true) } label: { IconView(.copy) }.hint("Copy", isSpoken: false).accessibilityLabel("Copy")
+                    FootButton(isIcon: true) { desk.pin(desk.ids) } label: { IconView(desk.allPinned ? .pinned : .pin) }.hint(desk.allPinned ? "Unpin" : "Pin", isSpoken: false).accessibilityLabel(desk.allPinned ? "Unpin" : "Pin")
+                    FootButton(isIcon: true) { desk.delete(desk.ids) } label: { IconView(.delete) }.hint("Delete", isSpoken: false).accessibilityLabel("Delete")
                 }
                 .disabled(desk.ids.isEmpty)
             } else {
                 Text(history.entries.count == 1 ? "1 capture" : "\(history.entries.count) captures").foregroundStyle(Ink.detail)
                 Spacer()
-                FootButton { desk.clear() } label: { Text("Clear History…").foregroundStyle(Ink.detail) }.disabled(history.entries.isEmpty).help("Delete saved captures. You’re asked first.")
+                FootButton { desk.clear() } label: { Text("Clear History…").foregroundStyle(Ink.detail) }.disabled(history.entries.isEmpty).hint("Delete saved captures. You’re asked first.")
             }
         }
         .font(.system(size: 11))
@@ -134,7 +134,7 @@ private struct SelectPill: View {
                 Text(isPicking ? "Done" : "Select")
             }
         }
-        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.help(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
+        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.hint(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
     }
     private struct Style: ButtonStyle {
         var isPicking: Bool, isOver: Bool
@@ -233,7 +233,7 @@ private struct Aside<Front: View>: View {
     }
     private func tile(_ icon: Icon, _ ink: NSColor, _ name: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { IconView(icon).foregroundStyle(.white).frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: ink))).clipped() }
-            .buttonStyle(.plain).help(name).accessibilityLabel(name)
+            .buttonStyle(.plain).hint(name, isSpoken: false).accessibilityLabel(name)
     }
 }
 
@@ -250,7 +250,7 @@ private struct TakeButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.help("Copy")
+        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Copy")
     }
 }
 /// A regular icon in a row of text.
@@ -268,7 +268,7 @@ private struct Unpin: View {
             IconView(isOver ? .unpin : .pinned).foregroundStyle(isOver ? Color.primary : Ink.detail).scaleEffect(0.77).frame(width: 26, height: 24)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.help("Unpin")
+        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Unpin")
     }
 }
 

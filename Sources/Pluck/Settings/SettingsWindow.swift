@@ -31,7 +31,7 @@ struct SettingsView: View {
     @ObservedObject var place: SettingsPlace
     @Environment(\.colorScheme) private var scheme
 
-    static let usual = NSSize(width: 760, height: 640), bar: CGFloat = 52
+    static let usual = NSSize(width: 684, height: 661), bar: CGFloat = 52
     /// Every row fits on its line in a pane this wide.
     static let narrowest: CGFloat = 516, lowest: CGFloat = 460
     static func sidebar(_ isCollapsed: Bool) -> CGFloat { isCollapsed ? 92 : 168 }
@@ -99,7 +99,7 @@ struct SidebarButton: View {
             .buttonStyle(Style(isOver: isOver))
             .onHover { isOver = $0 }
             .keyboardShortcut("s", modifiers: [.control, .command])
-            .help(title + " (⌃⌘S)").accessibilityLabel(title)
+            .hint(title + "  ⌃⌘S", .bottom, isSpoken: false).accessibilityLabel(title)
     }
     private struct Style: ButtonStyle {
         var isOver: Bool
@@ -129,7 +129,7 @@ private struct SettingsSidebar: View {
                     Button { place.choose(pane) } label: { Text(pane.title) }
                         .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys) { place.choose(pane) })
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
-                        .help("\(pane.title) (⌘\(pane.rawValue + 1))")
+                        .hint(isSmall ? "\(pane.title)  ⌘\(pane.rawValue + 1)" : "⌘\(pane.rawValue + 1)", .trailing, isSpoken: false)
                         .accessibilityLabel(pane.title)
                         .accessibilityAddTraits(pane == place.pane ? .isSelected : [])
                 }
@@ -146,7 +146,7 @@ private struct SettingsSidebar: View {
                     .accessibilityLabel("Version \(Updater.version)").accessibilityHidden(isSmall)
                     .padding(.leading, 20).frame(maxWidth: .infinity, alignment: .leading)
                 Button { NSApp.terminate(nil) } label: { HStack(spacing: 6) { Text("Quit").fontWeight(.medium); Text("⌘Q").opacity(0.75) } }
-                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck").help("Quit Pluck. Shortcuts stop working until you open it again.").padding(.trailing, isSmall ? 11 : 12)
+                    .buttonStyle(QuitPill()).accessibilityLabel("Quit Pluck").hint("Quit Pluck. Shortcuts stop working until you open it again.").padding(.trailing, isSmall ? 11 : 12)
             }
             .padding(.bottom, 12)
         }

@@ -39,7 +39,7 @@ struct GeneralPane: View {
             if !permission.isGranted {
                 Card {
                     LabeledContent {
-                        if permission.needsRestart { Button("Restart Pluck") { Permission.restart() }.help("Close Pluck and open it again.") } else { Button("Open System Settings") { Permission.ask() }.help("Open Privacy & Security, where you allow screen recording.") }
+                        if permission.needsRestart { Button("Restart Pluck") { Permission.restart() }.hint("Close Pluck and open it again.") } else { Button("Open System Settings") { Permission.ask() }.hint("Open Privacy & Security, where you allow screen recording.") }
                     } label: {
                         Labelled("Screen recording", permission.needsRestart ? "Allowed. Restart Pluck to finish." : "Pluck can’t read the screen without it.")
                     }
@@ -79,8 +79,8 @@ struct GeneralPane: View {
             }
             Card {
                 LabeledContent {
-                    Button("Import…") { SettingsFile.importFile() }.help("Choose a file from another Mac. You see every change before it’s made.")
-                    Button("Export…") { SettingsFile.export() }.help("Save your settings, shortcuts and lists as a file.")
+                    Button("Import…") { SettingsFile.importFile() }.hint("Choose a file from another Mac. You see every change before it’s made.")
+                    Button("Export…") { SettingsFile.export() }.hint("Save your settings, shortcuts and lists as a file.")
                 } label: {
                     Labelled("Settings on another Mac", "Shortcuts and lists included. Captures stay here.")
                 }
@@ -160,7 +160,7 @@ struct ReplacementList: View {
         HStack {
             TextField("Find", text: $find, prompt: Text("Find")).labelsHidden().onSubmit(add)
             TextField("Replace with", text: $with, prompt: Text("Replace with")).labelsHidden().onSubmit(add)
-            Button("Add", action: add).disabled(!canAdd).help("Add this rule.")
+            Button("Add", action: add).disabled(!canAdd).hint("Add this rule.")
         }
         ForEach(preferences.replacements, id: \.find) { rule in
             LabeledContent {
@@ -205,7 +205,7 @@ struct HistoryPane: View {
             if history.storage == .paused {
                 Card {
                     LabeledContent {
-                        Button("Start Over…") { isStartingOver = true }.help("Give up the history that can’t be opened and begin a new one. You’re asked first.")
+                        Button("Start Over…") { isStartingOver = true }.hint("Give up the history that can’t be opened and begin a new one. You’re asked first.")
                     } label: {
                         Labelled("Saving is paused", "The keychain won’t open the key to your history. Capturing works as usual, and Pluck keeps trying.")
                     }
@@ -228,7 +228,7 @@ struct HistoryPane: View {
                 .onChange(of: preferences.historyDays) { _, _ in history.trim() }
                 .disabled(preferences.historyLimit == 0)
                 LabeledContent {
-                    Button("Clear…") { history.askToClear(in: NSApp.keyWindow) }.disabled(history.entries.isEmpty).help("Delete saved captures. You’re asked first.")
+                    Button("Clear…") { history.askToClear(in: NSApp.keyWindow) }.disabled(history.entries.isEmpty).hint("Delete saved captures. You’re asked first.")
                 } label: {
                     Labelled(history.entries.isEmpty ? "No captures saved" : history.entries.count == 1 ? "1 capture \(kept)" : "\(history.entries.count) captures \(kept)", history.storage == .paused ? "Gone when Pluck quits, unless the key opens first." : "Encrypted, and only on this Mac.")
                 }
@@ -253,7 +253,7 @@ struct HistoryPane: View {
                 }
                 if exclusions.lostPhrases {
                     LabeledContent {
-                        Button("Go On Without Them") { exclusions.setPhrases([], for: exclusions.phraseRule) }.help("Start again with an empty list.")
+                        Button("Go On Without Them") { exclusions.setPhrases([], for: exclusions.phraseRule) }.hint("Start again with an empty list.")
                     } label: {
                         Labelled("Your phrases can’t be opened", "Nothing is saved until you add them again or go on without them.")
                     }
@@ -275,7 +275,7 @@ private struct AppList: View {
 
     var body: some View {
         LabeledContent {
-            Button("Add App…", action: choose).help("Choose an app for this list.")
+            Button("Add App…", action: choose).hint("Choose an app for this list.")
         } label: {
             Text(!apps.isEmpty ? (apps.count == 1 ? "1 app" : "\(apps.count) apps") : isOnly ? "No apps yet, so nothing is saved" : "No apps").foregroundStyle(Ink.detail)
         }
@@ -315,7 +315,7 @@ private struct PhraseList: View {
     var body: some View {
         HStack {
             TextField("Add a phrase", text: $new, prompt: Text(rule == .only && phrases.isEmpty ? "Add a phrase, or nothing is saved" : "Add a phrase")).labelsHidden().onSubmit(add)
-            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty).help("Add this to the list.")
+            Button("Add", action: add).disabled(new.trimmingCharacters(in: .whitespaces).isEmpty).hint("Add this to the list.")
         }
         ForEach(phrases, id: \.self) { phrase in
             LabeledContent {
@@ -350,7 +350,7 @@ struct ShortcutsPane: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Button("Restore Default") { preferences.shortcuts = [.capture: .standard] }.help("Back to \(Shortcut.standard.symbols.joined()) for Capture text, and none for the others.")
+                    Button("Restore Default") { preferences.shortcuts = [.capture: .standard] }.hint("Back to \(Shortcut.standard.symbols.joined()) for Capture text, and none for the others.")
                         .disabled(preferences.shortcuts == [.capture: .standard])
                 }
             }
@@ -396,7 +396,7 @@ struct ShortcutField: View {
                     .foregroundStyle(isRecording || shortcut == nil ? Ink.detail : .primary)
                     .frame(minWidth: 118)
             }
-            .help(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
+            .hint(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
             .accessibilityLabel("\(action.title) shortcut")
             .accessibilityValue(shortcut?.symbols.joined() ?? "None")
             Button { preferences.shortcuts[action] = nil; stop() } label: { Image(systemName: "xmark.circle.fill") }
@@ -404,7 +404,7 @@ struct ShortcutField: View {
                 .foregroundStyle(.tertiary)
                 .opacity(shortcut == nil ? 0 : 1)
                 .disabled(shortcut == nil)
-                .accessibilityLabel("Remove shortcut").help("Remove this shortcut")
+                .accessibilityLabel("Remove shortcut").hint("Remove this shortcut", isSpoken: false)
         }
         .onDisappear { stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
@@ -512,25 +512,25 @@ private struct HandwritingRow: View {
     var body: some View {
         switch download.state {
         case .absent:
-            LabeledContent { Button("Download \(ReaderDownload.said(ReaderDownload.size))") { download.start() }.disabled(preferences.blocksInternet).help(preferences.blocksInternet ? ReaderDownload.whyNot : "Get the extra reader from Hugging Face. Nothing about you is sent.") } label: {
+            LabeledContent { Button("Download \(ReaderDownload.said(ReaderDownload.size))") { download.start() }.disabled(preferences.blocksInternet).hint(preferences.blocksInternet ? ReaderDownload.whyNot : "Get the extra reader from Hugging Face. Nothing about you is sent.") } label: {
                 Labelled("Better handwriting", "Reads messy writing better. Adds Hebrew.")
             }
         case .loading(let n):
             LabeledContent {
                 Text(ReaderDownload.said(n)).monospacedDigit().font(.system(size: 11))
                 bar(Double(n) / Double(ReaderDownload.size))
-                Button("Stop") { download.remove() }.help("Stop, and delete what has come so far.")
+                Button("Stop") { download.remove() }.hint("Stop, and delete what has come so far.")
             } label: { Labelled("Better handwriting", "Downloading. You can close this window.") }
         case .checking:
             LabeledContent { bar(1) } label: { Labelled("Better handwriting", "Checking what was downloaded.") }
         case .stopped(let n, let why):
             LabeledContent {
-                if n > 0 { Button("Remove") { download.remove() }.help("Delete what has come so far.") }
-                Button(n > 0 ? "Continue" : "Try Again") { download.start() }.disabled(preferences.blocksInternet).help(preferences.blocksInternet ? ReaderDownload.whyNot : n > 0 ? "Go on where it stopped." : "Start the download again.")
+                if n > 0 { Button("Remove") { download.remove() }.hint("Delete what has come so far.") }
+                Button(n > 0 ? "Continue" : "Try Again") { download.start() }.disabled(preferences.blocksInternet).hint(preferences.blocksInternet ? ReaderDownload.whyNot : n > 0 ? "Go on where it stopped." : "Start the download again.")
             } label: { Labelled("Better handwriting", n > 0 ? "Stopped at \(ReaderDownload.said(n)). \(why)" : "The download didn’t start. \(why)") }
         case .ready:
             Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
-            LabeledContent { Button("Remove…") { isRemoving = true }.help("Delete the extra reader. You’re asked first.") } label: { Labelled("Extra reader", "\(ReaderDownload.said(ReaderDownload.size)) on this Mac.") }
+            LabeledContent { Button("Remove…") { isRemoving = true }.hint("Delete the extra reader. You’re asked first.") } label: { Labelled("Extra reader", "\(ReaderDownload.said(ReaderDownload.size)) on this Mac.") }
                 .confirmationDialog("Remove the extra reader?", isPresented: $isRemoving) {
                     Button("Remove", role: .destructive) { download.remove() }
                 } message: { Text("You can download it again at any time.") }
@@ -558,7 +558,7 @@ private struct ExactTextRow: View {
         .onReceive(tick) { _ in if preferences.usesExactText { isAllowed = SharedWords.isAllowed } }
         if waits {
             LabeledContent {
-                Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }.help("Open Privacy & Security, where you allow Accessibility.")
+                Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }.hint("Open Privacy & Security, where you allow Accessibility.")
             } label: {
                 Labelled("Accessibility isn’t allowed yet", "Until then Pluck only reads the picture.")
             }
@@ -647,12 +647,12 @@ struct AboutPane: View {
                 ConnectionPill().padding(.top, 10)
                 Text("Everything is read on this Mac and stays here.").padding(.top, 20)
                 HStack(spacing: 12) {
-                    Button("Show Welcome") { Windows.shared.showWelcome() }.help("Go through the five steps again.")
+                    Button("Show Welcome") { Windows.shared.showWelcome() }.hint("Go through the five steps again.")
                     Button("Licenses") {
                         if let url = Bundle.main.url(forResource: "Licenses", withExtension: "txt") { NSWorkspace.shared.open(url) }
                     }
-                    .help("The open source parts in Pluck and their licenses.")
-                    Button("GitHub") { NSWorkspace.shared.open(Updater.home) }.help("Open Pluck’s page and its source code in your browser.")
+                    .hint("The open source parts in Pluck and their licenses.")
+                    Button("GitHub") { NSWorkspace.shared.open(Updater.home) }.hint("Open Pluck’s page and its source code in your browser.")
                 }
                 .glassButtons().padding(.top, 16)
                 Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
@@ -703,8 +703,9 @@ private struct ConnectionPill: View {
         }
         .buttonStyle(Look(ink: ink, isOver: isOver)).onHover { isOver = $0 }
         .animation(.easeOut(duration: 0.08), value: isOver)
-        .help(isOff ? "Click to allow connections again. Links open in your browser either way." : "Click to go off the grid. Pluck then makes no connections at all.")
-        .accessibilityLabel(isOff ? "Off the grid. Pluck can’t go online." : "Connections allowed. For updates and downloads, when you ask.").accessibilityAddTraits(.isToggle)
+        .hint(isOff ? Hint(name: "Connections", state: "Off", ink: Ink.grey, text: "Pluck makes no connections at all. Links still open in your browser.", click: "Click to allow connections again.")
+            : Hint(name: "Connections", state: "Allowed", ink: Ink.link, text: "Pluck connects only when you press Check for Updates or Download.", click: "Click to go off the grid."))
+        .accessibilityLabel(isOff ? "Off the grid" : "Connections allowed").accessibilityAddTraits(.isToggle)
     }
 
     private struct Look: ButtonStyle {
@@ -729,10 +730,8 @@ private struct ConnectionPill: View {
     }
     var permissions: [One]
     @State private var over: String?
-    /// Whose note is up. The pill answers at once, its note only when the pointer stays.
-    @State private var explained: String?
     #if DEBUG
-    static var shows: String?, pretend: Bool?
+    static var pretend: Bool?
     #endif
 
     var body: some View {
@@ -747,47 +746,15 @@ private struct ConnectionPill: View {
                 .buttonStyle(Look(ink: Color(nsColor: p.ink), isOver: over == p.id))
                 .onHover { inside in if inside { over = p.id } else if over == p.id { over = nil } }
                 .animation(.easeOut(duration: 0.08), value: over)
-                // Above the pill, where the hand doesn't cover it. In the middle of it, so that it is clear whose it is.
-                .overlay(alignment: .top) { Color.clear.frame(height: 0).overlay(alignment: .bottom) { if isShown(p) { Explained(one: p).fixedSize().padding(.bottom, 8).transition(.opacity) } } }
-                .animation(.easeOut(duration: 0.12), value: explained)
-                .zIndex(isShown(p) ? 1 : 0)
-                .accessibilityLabel("\(p.name). \(p.state). \(p.says)").accessibilityHint(p.click)
+                .accessibilityLabel("\(p.name). \(p.state).").hint(Hint(name: p.name, state: p.state, ink: p.ink, text: p.says, click: p.click))
             }
         }
-        .task(id: over) {
-            // From one pill to the next there is no second wait.
-            if over != nil, explained == nil { try? await Task.sleep(for: .seconds(0.5)) }
-            if !Task.isCancelled { explained = over }
-        }
     }
-    private func isShown(_ p: PermissionPills.One) -> Bool {
-        #if DEBUG
-        if Self.shows == p.id { return true }
-        #endif
-        return explained == p.id
-    }
-
     private struct Look: ButtonStyle {
         var ink: Color, isOver: Bool
         func makeBody(configuration: Configuration) -> some View {
             configuration.label.padding(.leading, 9).padding(.trailing, 12).frame(height: 26)
                 .background(Capsule().fill(ink.opacity(configuration.isPressed ? 0.30 : isOver ? 0.22 : 0.12))).contentShape(Capsule())
-        }
-    }
-
-    private struct Explained: View {
-        var one: PermissionPills.One
-        var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 5) { Text(one.name).fontWeight(.semibold); Text(one.state).foregroundStyle(Color(nsColor: one.ink)) }.font(.system(size: 12))
-                Text(one.says).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
-                Text(one.click).font(.system(size: 11)).foregroundStyle(Ink.detail)
-            }
-            .multilineTextAlignment(.leading).padding(12).frame(width: 236, alignment: .leading)
-            .background(shape.fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(0.28), radius: 10, y: 5))
-            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
-            .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

@@ -84,7 +84,7 @@ struct LanguageRow: View {
 
     var body: some View {
         LabeledContent {
-            Button { isOpen = true } label: { ListWords(preferences.language == .automatic ? "Automatic" : preferences.tongue ?? preferences.language.title) }.help("Choose the language Pluck expects.")
+            Button { isOpen = true } label: { ListWords(preferences.language == .automatic ? "Automatic" : preferences.tongue ?? preferences.language.title) }.hint("Choose the language Pluck expects.")
                 .buttonStyle(.plain)
                 .popover(isPresented: $isOpen, arrowEdge: .bottom) { LanguageList(isOpen: $isOpen) }
         } label: {

@@ -496,7 +496,6 @@ enum Rehearsal {
         case "ground?": print("backdrop", Preferences.shared.backdrop, "exact", Preferences.shared.usesExactText)
         case "windows": Preferences.shared.backdrop = Backdrop(rawValue: words[1])!
         case "pace": SettingsPlace.pace = Double(words[1])!
-        case "explain": PermissionPills.shows = words.count > 1 ? words[1...].joined(separator: " ") : nil
         case "access": PermissionPills.pretend = words[1] == "true"
         case "paper": if let i = NSImage(contentsOfFile: words[1]) { NSApp.applicationIconImage = i }  // the icon of the real Pluck, for pictures
         case "where": // where Settings: its place on the screen in pixels, from the top left

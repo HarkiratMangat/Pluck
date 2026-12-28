@@ -57,7 +57,7 @@ private struct HeaderButton: View {
     var body: some View {
         Button(action: act) { IconView(icon).frame(width: 32, height: 26) }
             .buttonStyle(HeaderStyle(isOn: isOn, isOver: isOver)).onHover { isOver = $0 }
-            .help(name).accessibilityLabel(name.components(separatedBy: " ⇧")[0].components(separatedBy: " ⌘")[0].components(separatedBy: " ⌫")[0]).accessibilityAddTraits(isOn ? .isSelected : [])
+            .hint(name, .bottom, isSpoken: false).accessibilityLabel(name.components(separatedBy: " ⇧")[0].components(separatedBy: " ⌘")[0].components(separatedBy: " ⌫")[0]).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -96,7 +96,7 @@ private struct MenuTool: View {
         }
         .buttonStyle(HeaderStyle(isOn: isOpen, isOver: isOver)).onHover { isOver = $0 }
         .background(Anchor { spot.view = $0; anchor($0) })
-        .help(name).accessibilityLabel(name)
+        .hint(name, .bottom, isSpoken: false).accessibilityLabel(name)
     }
     private struct Anchor: NSViewRepresentable {
         var found: (NSView) -> Void
@@ -123,7 +123,7 @@ struct LinkSheet: View {
             Text(words.isEmpty ? "Link" : "Link for “\(words.count > 30 ? words.prefix(29) + "…" : words)”").font(.system(size: 13, weight: .semibold)).lineLimit(1)
             TextField("Address", text: $typed, prompt: Text("example.com")).labelsHidden().textFieldStyle(.roundedBorder).focused($isTyping).onSubmit(finish)
             HStack(spacing: 7) {
-                if old != nil { Button("Remove") { done(nil) }.help("Take the link off these words.") }
+                if old != nil { Button("Remove") { done(nil) }.hint("Take the link off these words.") }
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button(old == nil ? "Add" : "Change", action: finish).keyboardShortcut(.defaultAction).glassMain().disabled(Tidy.address(typed) == nil)
@@ -145,7 +145,7 @@ struct HistoryNote: View {
             if let note = desk.note {
                 HStack(spacing: 10) {
                     Text(note.says)
-                    if note.canUndo { Button("Undo") { desk.undoDelete() }.buttonStyle(UndoStyle()).help("Bring back what you deleted.") }
+                    if note.canUndo { Button("Undo") { desk.undoDelete() }.buttonStyle(UndoStyle()).hint("Bring back what you deleted.") }
                 }
                 .font(.system(size: 13)).padding(.leading, 13).padding(.trailing, note.canUndo ? 7 : 13).frame(height: 34)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.regularMaterial).shadow(color: .black.opacity(0.22), radius: 8, y: 4))

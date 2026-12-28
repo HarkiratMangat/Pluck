@@ -14,7 +14,7 @@ struct BackdropPicker: View {
             HStack(spacing: 12) {
                 ForEach(Backdrop.allCases) { b in
                     Button(b.title) { backdrop = b }.buttonStyle(Tile(backdrop: b, wallpaper: wallpaper, isOn: b == backdrop))
-                        .accessibilityLabel(b.title).help(b.says).accessibilityAddTraits(b == backdrop ? .isSelected : [])
+                        .accessibilityLabel(b.title).hint(b.says).accessibilityAddTraits(b == backdrop ? .isSelected : [])
                 }
             }
             .disabled(reduceTransparency).opacity(reduceTransparency ? 0.5 : 1)

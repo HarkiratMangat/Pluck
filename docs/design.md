@@ -348,7 +348,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 - How long it stays is one of four moments between Shorter and Longer. Never a number.
 
 ### Settings
-A sidebar and a pane, with a line between them. The window opens at 760 by 640, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, About.
+A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, About.
 
 **The top of the sidebar.** The window's three buttons have the first line to themselves, with the button that collapses the sidebar at its right end. Icon and name stand below them.
 
@@ -407,7 +407,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
-**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. When the pointer stays for 0.5 s, a note of 236 comes up 8 above the pill and says what the permission is for; from one pill to the next there is no second wait. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
+**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. A note says what the permission is for, see Hints. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
 
 | State | Shield and ink | The note says | A click |
 |---|---|---|---|
@@ -448,13 +448,28 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 - What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
 
 ### Hints
-Every button says what it does when the pointer rests on it, and to VoiceOver (`.help` does both). One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut. Cancel and Done, which everyone knows, have none.
+Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
+
+**All of them are one bubble** (`App/Hint.swift`, `.hint` in place of `.help`). macOS's own slip comes up wherever the pointer happens to be, over the words next to it, and can't be placed.
+
+| | A sentence | A note, for a state |
+|---|---|---|
+| Where | the permission and connection pills have notes, everything else sentences | |
+| Ground | `bubble`, corners 8, 10 and 7 of room, shadow 22% | `bubble`, corners 10, 12 of room, shadow 28% |
+| Words | 11, at most 212 wide, and only as wide as the same number of lines needs, so that no word is left alone | 12 semibold with the state in its ink, 11, and what a click does in `detail`; 236 wide |
+
+- **It stands 7 from the button, in the middle of it**: above, where the hand doesn't cover it; below along the top of a window; to the right in the sidebar. Without room on the screen it goes to the other side.
+- It comes after 0.5 s, in 0.12 s, and leaves in 0.08 s. From one button to the next there is no second wait. A click, a key or scrolling ends it.
+- What can't be used has a hint too, and it says why.
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
+### In front of other windows
+Pluck has no Dock icon, so the menu bar isn't its own while a window of it is open: it still belongs to the app that was in front before. A click anywhere up there, on another app's icon too, makes macOS bring that app forward. **Pluck's windows then stay before it** (`Focus.holdPlace`). Whatever else opens, or is clicked, comes forward as usual.
+
 ### History
-The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 720 by 360, so that the header always fits, with Open Link too. It opens at 820 by 520. The toolbar never changes shape: what can't be used is dimmed, not removed.
+The same sheet of glass as Settings, with the same tint, blur and darker pane, and violet as the ink that soaks in. Sidebar 240, window at least 720 by 360, so that the header always fits, with Open Link too. It opens at 758 by 586, his size (2026-12-28). The toolbar never changes shape: what can't be used is dimmed, not removed.
 
 **The top of the sidebar** is as in Settings: the window's buttons, and at the right end the button that hides the sidebar (⌃⌘S). Below it the title "History", 19 semibold, with Select at its right, then the search field.
 

@@ -7,11 +7,34 @@ import SwiftUI
 @MainActor
 enum Focus {
     private static var before: NSRunningApplication?
-    private static var watch: Any?
+    private static var watch: Any?, hold: Any?
 
     static func start() {
         watch = NotificationCenter.default.addObserver(forName: NSApplication.willBecomeActiveNotification, object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { remember() }
+        }
+        hold = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { holdPlace() }
+        }
+    }
+
+    /// Without a Dock icon Pluck has no menu bar of its own: the one up there still belongs to the app that was in front before. A
+    /// click anywhere in it, on another app's icon too, gives that app the front again, and its windows would cover Pluck's.
+    private static func holdPlace() {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: 0, dy: -1).contains(pointer) }), pointer.y >= screen.visibleFrame.maxY else { return }
+        guard let owner = NSWorkspace.shared.menuBarOwningApplication, owner != .current else { return }
+        goBefore(owner.processIdentifier)
+        // Its windows may come only now.
+        for wait in [0.03, 0.12] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if !NSApp.isActive { goBefore(owner.processIdentifier) } } }
+    }
+    /// Only before that app. What another one opens from its icon may well lie on top.
+    private static func goBefore(_ app: pid_t) {
+        let order = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        guard let theirs = order.first(where: { $0[kCGWindowOwnerPID] as? pid_t == app && $0[kCGWindowLayer] as? Int == 0 })?[kCGWindowNumber] as? Int else { return }
+        let above = Set(order.prefix { $0[kCGWindowNumber] as? Int != theirs }.compactMap { $0[kCGWindowNumber] as? Int })
+        for window in NSApp.orderedWindows.reversed() where window.isVisible && window.level == .normal && window.styleMask.contains(.titled) && !above.contains(window.windowNumber) {
+            window.order(.above, relativeTo: theirs)
         }
     }
     static func remember() { if let front = NSWorkspace.shared.frontmostApplication, front != .current { before = front } }
