@@ -16,11 +16,13 @@ final class SettingsPlace: ObservableObject {
 
     /// Slower in tests, to see what happens on the way.
     static var pace = 1.0
+    /// Marks, slip and ink all settle on this one curve, so that it is one movement to the eye. No bounce.
+    static var settle: Animation { .smooth(duration: 0.22 * pace) }
 
     /// Someone went to another tab. Its ink soaks into the sidebar, and the pane is there at once and comes up softly.
     func choose(_ next: SettingsPane) {
         guard next != pane else { return }
-        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .smooth(duration: 0.26 * Self.pace)) { pane = next }
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : Self.settle) { pane = next }
     }
     func move(_ by: Int) { if let next = SettingsPane(rawValue: pane.rawValue + by) { choose(next) } }
 }
@@ -125,7 +127,7 @@ private struct SettingsSidebar: View {
             VStack(spacing: 6) {
                 ForEach(SettingsPane.allCases) { pane in
                     Button { place.choose(pane) } label: { Text(pane.title) }
-                        .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys))
+                        .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys) { place.choose(pane) })
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
                         .help(isSmall ? pane.title : "")
                         .accessibilityLabel(pane.title)
@@ -160,24 +162,22 @@ private struct SidebarRow: ButtonStyle {
     var isChosen: Bool, isSmall: Bool
     /// The arrow keys are here.
     var hasKeys: Bool
+    /// Called as soon as the button goes down, as in macOS's own sidebars. Waiting for it to come up would make two movements of one.
+    var choose: () -> Void
     @State private var isOver = false
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     static func trim(_ isSmall: Bool) -> CGSize { isSmall ? CGSize(width: 14, height: 5) : CGSize(width: 6, height: 5) }
-    /// How far the marks stand off the slip: before they are there, under the pointer, and pressed. Chosen, not at all.
+    /// How far the marks stand off the slip: before they are there, and under the pointer. Chosen, not at all.
     /// Mostly to the sides: up and down, the marks of the next tab are close.
-    private static let away = CGSize(width: 7, height: 2.5), open = CGSize(width: 3, height: 1), pressed = CGSize(width: 1, height: 0)
-    /// A hair past the mark and back, which the eye takes for a click.
-    private static var close: Animation { .spring(response: 0.26 * SettingsPlace.pace, dampingFraction: 0.68) }
-    private static var fade: Animation { .easeOut(duration: 0.14 * SettingsPlace.pace) }
+    private static let away = CGSize(width: 7, height: 2.5), open = CGSize(width: 3, height: 1)
     /// Leaving is quick and still. The eye is on the new tab already, and nothing should call it back.
     private static var leave: Animation { .easeOut(duration: 0.06 * SettingsPlace.pace) }
     /// Out of sight, the marks go back to where they come in from.
     private static var reset: Animation { .linear(duration: 0.001).delay(0.07 * SettingsPlace.pace) }
 
     func makeBody(configuration: Configuration) -> some View {
-        let trim = Self.trim(isSmall), isHeld = configuration.isPressed && !isChosen, isMarked = isChosen || isOver || isHeld
-        let off = isChosen || isCalm ? .zero : isHeld ? Self.pressed : isOver ? Self.open : Self.away
+        let trim = Self.trim(isSmall), isMarked = isChosen || isOver, off = isChosen || isCalm ? .zero : isOver ? Self.open : Self.away
         HStack(spacing: 10) {
             IconView(icon).scaleEffect(isSmall ? 1.45 : 1).foregroundStyle(ink).frame(width: 20).offset(x: isSmall ? 15 : 0)
             // At once, with the click. Two weights fading over each other look out of focus.
@@ -186,16 +186,17 @@ private struct SidebarRow: ButtonStyle {
         }
         .padding(.leading, 11).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: isSmall ? 54 : 32)
         .background {
-            RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(isChosen ? 0.10 : isHeld ? 0.06 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height)
-                .animation(isChosen ? Self.fade : Self.leave, value: isChosen).animation(Self.fade, value: isHeld)
+            RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(isChosen ? 0.10 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height)
+                .animation(isChosen ? SettingsPlace.settle : Self.leave, value: isChosen)
         }
         .overlay {
             CropMarks(.medium, inset: CGSize(width: trim.width - off.width, height: trim.height - off.height)).foregroundStyle(ink.opacity(isChosen && hasKeys && isByKeys ? 1 : 0.65))
-                .animation(isMarked ? Self.close : Self.reset, value: off)
+                .animation(isMarked ? SettingsPlace.settle : Self.reset, value: off)
                 .opacity(isMarked ? 1 : 0).animation(isMarked ? .easeOut(duration: 0.08 * SettingsPlace.pace) : Self.leave, value: isMarked)
         }
         .contentShape(Rectangle())
         .onHover { isOver = $0 }
+        .onChange(of: configuration.isPressed) { _, isDown in if isDown { choose() } }
     }
     /// A click puts the keys here too, and then the marks need not shout.
     private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }

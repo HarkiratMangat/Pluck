@@ -354,7 +354,6 @@ A sidebar and a pane, with a line between them. The window opens at 760 by 640, 
 |---|---|
 | At rest | icon in its ink, the name |
 | Pointer on it | medium crop marks in its ink at 65%, a little open. No tint |
-| Pressed | the marks, and the slip in its ink at 6% |
 | Chosen | the marks, the slip in its ink at 10%, and the name semibold |
 | Reached with the keyboard | the marks at full strength |
 
@@ -363,14 +362,14 @@ A sidebar and a pane, with a line between them. The window opens at 760 by 640, 
 | Moment | The marks | The slip and the name |
 |---|---|---|
 | The pointer comes | appear in 0.08 s, coming in from 7 to the sides and 2.5 up and down, and stay a little open: 3 and 1 off the slip | nothing |
-| Pressed | 1 to the sides | the slip at 6% |
-| Chosen | close on the slip, on a spring that goes a hair past and back (response 0.26, damping 0.68) | the slip fades in, in 0.14 s. The name is semibold at once, with the click |
+| Pressed, which chooses it | close on the slip in one movement that slows down evenly, `smooth(duration: 0.22)`, without a bounce | the slip fades in on the same curve. The name is semibold at once |
 | Left | go out where they stand, in 0.06 s | the slip goes in the same time, the name is regular at once |
 
+- **Settling is one movement.** It starts when the button goes down, as in macOS's own sidebars, and marks, slip and ink share one curve (`SettingsPlace.settle`). At first the marks went halfway in on the press, the rest on letting go, and then a hair too far and back: "it feels like a 2 step animation" (2026-12-27).
 - **Leaving is quick and still.** At first the marks opened again as they faded, in 0.14 s: "that moment feels like it lingers too long" (2026-12-27).
 - They open mostly to the sides, since the marks of the next tab are close above and below.
 - With the arrow keys, where no pointer went before, the marks come in from the outside all the same.
-- The ink at the top of the sidebar changes over in 0.26 s. The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
+- The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
 - With Reduce Motion on, the marks don't move, they only fade.
 - **Turned down** (2026-12-27, "it still doesnt feel good/refined"): one highlight that slides to the next tab. The marks of the pointer were there already, so for a moment there were two sets; the slip lay across the names of the tabs on its way; it crept into place for half of its time; and the name, fading between two weights, looked doubled.
 
