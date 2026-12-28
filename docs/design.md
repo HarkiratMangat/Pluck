@@ -484,6 +484,7 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 | Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
 | The heart | a red outline at rest. On the sky it fills from the middle in 0.35 s, then beats every 1.05 s: it draws together to 93%, strikes to 127%, falls back, strikes again to 114% and settles, 0.8 s in all. With the first strike a thin outline of it runs outwards to twice its size and fades |
 | The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
+| The light in the name | every fourth beat, from the first on, the heart sends a light through the name: 1.5 s from Up to High, slow at both ends. The letters take the heart's colour, in the evening 55% paler, with a glow of it around them, 6 wide |
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
 - **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.

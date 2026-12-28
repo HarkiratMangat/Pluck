@@ -219,24 +219,26 @@ struct MakerLine: View {
     /// The pointer is there and the sky is drawn. Before that, dark words would stand on a dark window.
     @State private var isOver = false
     @State private var beats = 0
+    @State private var passes = 0
+    /// Counts the changes of the system's colours, so that the heart looks again.
+    @State private var changes = 0
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @Environment(\.colorScheme) private var scheme
     private var isEvening: Bool { scheme == .dark }
+    /// The accent colour chosen in System Settings, at rest and on the sky. With Multicolour nobody has chosen one, macOS leaves it to
+    /// each app, and a heart is red: a little lighter in the evening, where the ground is dark.
+    private var heart: Color {
+        changes >= 0 && UserDefaults.standard.object(forKey: "AppleAccentColor") != nil ? Color(nsColor: .controlAccentColor) : isEvening ? Color(red: 1, green: 0.29, blue: 0.31) : Color(red: 0.89, green: 0.13, blue: 0.20)
+    }
     /// Dark enough for the pale clouds of the day, and light enough for those of the evening.
     private var onSky: Color { isEvening ? .white.opacity(0.95) : Color(red: 0.24, green: 0.18, blue: 0.36) }
 
     var body: some View {
         HStack(spacing: 3.5) {
             Text("Made with")
-            Heart(isFull: isOver, isCalm: isCalm, beats: beats)
+            Heart(colour: heart, isFull: isOver, isCalm: isCalm, beats: beats)
             Text("by")
-            HStack(spacing: 3.5) {
-                ForEach(Array(["Up", "So", "High"].enumerated()), id: \.offset) { i, word in
-                    Text(word).font(.system(size: 13, weight: .semibold, design: .serif))
-                        // Only the step up comes one word after the other. The colour changes with the rest.
-                        .animation(.spring(duration: 0.45, bounce: 0.45).delay(isOver ? 0.08 + Double(i) * 0.09 : 0)) { $0.offset(y: isOver && !isCalm ? -[1, 2.5, 4][i] : 0) }
-                }
-            }
+            name.overlay { if isOver && !isCalm { light } }
         }
         .font(.system(size: 12)).foregroundStyle(isOver ? onSky : Ink.detail)
         .shadow(color: .black.opacity(isOver && isEvening ? 0.8 : 0), radius: 3)
@@ -253,9 +255,47 @@ struct MakerLine: View {
             // It fills first, and then it beats: about 60 times a minute, as a calm heart does.
             guard isOver, !isCalm else { return }
             try? await Task.sleep(for: .seconds(0.3))
-            while !Task.isCancelled { beats += 1; try? await Task.sleep(for: .seconds(1.05)) }
+            var beat = 0
+            while !Task.isCancelled {
+                beats += 1
+                if beat % 4 == 0 { passes += 1 }
+                beat += 1
+                try? await Task.sleep(for: .seconds(1.05))
+            }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in changes += 1 }
         .accessibilityElement(children: .ignore).accessibilityLabel("Made with love by Up So High")
+    }
+
+    private var name: some View {
+        HStack(spacing: 3.5) {
+            ForEach(Array(["Up", "So", "High"].enumerated()), id: \.offset) { i, word in
+                Text(word).font(.system(size: 13, weight: .semibold, design: .serif))
+                    // Only the step up comes one word after the other. The colour changes with the rest.
+                    .animation(.spring(duration: 0.45, bounce: 0.45).delay(isOver ? 0.08 + Double(i) * 0.09 : 0)) { $0.offset(y: isOver && !isCalm ? -[1, 2.5, 4][i] : 0) }
+            }
+        }
+    }
+
+    /// What the heart sends out runs on through the name: a light in its colour, in the letters and softly around them.
+    private var light: some View {
+        Color.clear.keyframeAnimator(initialValue: -0.5, trigger: passes) { _, at in
+            // Off to the side there is nothing to draw.
+            if at > -0.32, at < 1.32 {
+                ZStack {
+                    ForEach(Array([6, 6, 3, 1.2].enumerated()), id: \.offset) { _, wide in name.foregroundStyle(heart).blur(radius: wide) }
+                    name.foregroundStyle(heart)
+                    // On the white letters of the evening it has to be paler than the heart, or it looks like a shadow.
+                    if isEvening { name.foregroundStyle(.white.opacity(0.55)) }
+                }
+                .fixedSize().padding(14)
+                .mask { LinearGradient(colors: [.clear, .white, .clear], startPoint: UnitPoint(x: at - 0.32, y: 0.5), endPoint: UnitPoint(x: at + 0.32, y: 0.5)) }
+            }
+        } keyframes: { _ in
+            MoveKeyframe(-0.35)
+            LinearKeyframe(-0.35, duration: 0.14)
+            CubicKeyframe(1.35, duration: 1.5)
+        }
     }
 
     private func sky(_ which: Range<Int>) -> some View {
@@ -265,14 +305,7 @@ struct MakerLine: View {
 
 /// The heart in that line: an outline, which fills from the middle and beats while the pointer is there.
 struct Heart: View {
-    var isFull: Bool, isCalm: Bool, beats: Int
-    @Environment(\.colorScheme) private var scheme
-    /// Counts the changes of the system's colours, so that the heart looks again.
-    @State private var changes = 0
-    /// The accent colour chosen in System Settings, at rest and on the sky. With Multicolour nobody has chosen one, macOS leaves it to
-    /// each app, and a heart is red: a little lighter in the evening, where the ground is dark.
-    private var colour: Color { changes >= 0 && Self.isAccentChosen ? Color(nsColor: .controlAccentColor) : scheme == .dark ? Color(red: 1, green: 0.29, blue: 0.31) : Color(red: 0.89, green: 0.13, blue: 0.20) }
-    private static var isAccentChosen: Bool { UserDefaults.standard.object(forKey: "AppleAccentColor") != nil }
+    var colour: Color, isFull: Bool, isCalm: Bool, beats: Int
 
     /// One beat: the heart itself, and the push it sends out.
     struct Beat { var size = 1.0, push = 1.0, strength = 0.0 }
@@ -289,7 +322,6 @@ struct Heart: View {
 
     var body: some View {
         drawn(Beat()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Beat(), trigger: beats) { _, now in drawn(now) } keyframes: { _ in Self.beat } }
-            .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in changes += 1 }
     }
 
     func drawn(_ now: Beat) -> some View {
