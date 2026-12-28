@@ -170,6 +170,10 @@ private struct SidebarRow: ButtonStyle {
     /// A hair past the mark and back, which the eye takes for a click.
     private static var close: Animation { .spring(response: 0.26 * SettingsPlace.pace, dampingFraction: 0.68) }
     private static var fade: Animation { .easeOut(duration: 0.14 * SettingsPlace.pace) }
+    /// Leaving is quick and still. The eye is on the new tab already, and nothing should call it back.
+    private static var leave: Animation { .easeOut(duration: 0.06 * SettingsPlace.pace) }
+    /// Out of sight, the marks go back to where they come in from.
+    private static var reset: Animation { .linear(duration: 0.001).delay(0.07 * SettingsPlace.pace) }
 
     func makeBody(configuration: Configuration) -> some View {
         let trim = Self.trim(isSmall), isHeld = configuration.isPressed && !isChosen, isMarked = isChosen || isOver || isHeld
@@ -183,12 +187,12 @@ private struct SidebarRow: ButtonStyle {
         .padding(.leading, 11).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).frame(height: isSmall ? 54 : 32)
         .background {
             RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(isChosen ? 0.10 : isHeld ? 0.06 : 0)).padding(.horizontal, trim.width).padding(.vertical, trim.height)
-                .animation(Self.fade, value: isChosen).animation(Self.fade, value: isHeld)
+                .animation(isChosen ? Self.fade : Self.leave, value: isChosen).animation(Self.fade, value: isHeld)
         }
         .overlay {
             CropMarks(.medium, inset: CGSize(width: trim.width - off.width, height: trim.height - off.height)).foregroundStyle(ink.opacity(isChosen && hasKeys && isByKeys ? 1 : 0.65))
-                .animation(Self.close, value: off)
-                .opacity(isMarked ? 1 : 0).animation(isMarked ? .easeOut(duration: 0.08 * SettingsPlace.pace) : Self.fade, value: isMarked)
+                .animation(isMarked ? Self.close : Self.reset, value: off)
+                .opacity(isMarked ? 1 : 0).animation(isMarked ? .easeOut(duration: 0.08 * SettingsPlace.pace) : Self.leave, value: isMarked)
         }
         .contentShape(Rectangle())
         .onHover { isOver = $0 }

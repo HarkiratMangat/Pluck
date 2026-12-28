@@ -365,8 +365,9 @@ A sidebar and a pane, with a line between them. The window opens at 760 by 640, 
 | The pointer comes | appear in 0.08 s, coming in from 7 to the sides and 2.5 up and down, and stay a little open: 3 and 1 off the slip | nothing |
 | Pressed | 1 to the sides | the slip at 6% |
 | Chosen | close on the slip, on a spring that goes a hair past and back (response 0.26, damping 0.68) | the slip fades in, in 0.14 s. The name is semibold at once, with the click |
-| Left | open again as they fade, in 0.14 s | the slip fades in the same time, the name is regular at once |
+| Left | go out where they stand, in 0.06 s | the slip goes in the same time, the name is regular at once |
 
+- **Leaving is quick and still.** At first the marks opened again as they faded, in 0.14 s: "that moment feels like it lingers too long" (2026-12-27).
 - They open mostly to the sides, since the marks of the next tab are close above and below.
 - With the arrow keys, where no pointer went before, the marks come in from the outside all the same.
 - The ink at the top of the sidebar changes over in 0.26 s. The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
