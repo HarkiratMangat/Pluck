@@ -238,7 +238,12 @@ struct MakerLine: View {
             Text("Made with").shadow(color: shade, radius: 3)
             Heart(colour: heart, isFull: isOver, isCalm: isCalm, rounds: rounds).zIndex(-1)
             Text("by").shadow(color: shade, radius: 3)
-            name.shadow(color: shade, radius: 3).overlay { if isOver && !isCalm { light } }
+            // The glow lies between the letters and their shadow. A second set of letters over it would flash as it comes.
+            name.background {
+                name.foregroundStyle(.black).blur(radius: 3).opacity(isOver && isEvening ? 0.75 : 0)
+                if isOver && !isCalm { light(.glow) }
+            }
+            .overlay { if isOver && !isCalm { light(.tint) } }
         }
         .font(.system(size: 12)).foregroundStyle(isOver ? onSky : Ink.detail)
         .animation(.easeOut(duration: 0.3), value: isOver)
@@ -274,8 +279,8 @@ struct MakerLine: View {
     }
 
     /// When the echoes of the heart have gone, a light passes slowly through the name.
-    private var light: some View {
-        Color.clear.keyframeAnimator(initialValue: -1.0, trigger: rounds) { _, at in LitName(name: name, isEvening: isEvening, at: at).fixedSize() } keyframes: { _ in
+    private func light(_ part: NameLight<AnyView>.Part) -> some View {
+        Color.clear.keyframeAnimator(initialValue: -1.0, trigger: rounds) { _, at in NameLight(name: AnyView(name), part: part, isEvening: isEvening, at: at).fixedSize() } keyframes: { _ in
             MoveKeyframe(-0.62)
             LinearKeyframe(-0.62, duration: 1.6)
             // At an even pace: it comes up and goes by itself, and easing would only make it rush across the letters.
@@ -334,30 +339,35 @@ struct Heart: View {
     }
 }
 
-/// The name, and the light that passes through it. `at` is where the middle of the light is: 0 at the beginning of the name, 1 at its end.
-struct LitName<Name: View>: View {
-    var name: Name, isEvening: Bool, at: Double
+/// The light that passes through the name. `at` is where its middle is: 0 at the beginning of the name, 1 at its end.
+struct NameLight<Name: View>: View {
+    /// The glow around the letters, which lies behind them and is what one sees, and the breath of colour on the letters themselves.
+    enum Part { case glow, tint }
+    var name: Name, part: Part, isEvening: Bool, at: Double
 
     private static var pink: Color { Color(red: 1, green: 0.30, blue: 0.63) }
-    /// Half as wide as the light is, and how much of it there is: it comes up before it reaches the first letter and is gone after the last.
-    static var half: Double { 0.62 }
+    /// Half as wide as the light is.
+    private static var half: Double { 0.62 }
+    /// How much of it there is. It begins at nothing, before the first letter, and ends at nothing after the last.
     private var lift: Double { let k = (at + Self.half) / (1 + 2 * Self.half); return k > 0 && k < 1 ? sin(.pi * k) : 0 }
 
     var body: some View {
         if lift > 0 {
-            ZStack {
-                // Around the letters, and this is what one sees.
-                ZStack {
-                    name.foregroundStyle(Self.pink).blur(radius: 9).opacity(isEvening ? 1 : 0.95)
-                    name.foregroundStyle(Self.pink).blur(radius: 4).opacity(isEvening ? 0.95 : 0.8)
-                    name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(isEvening ? 0.75 : 0.5)
+            Group {
+                switch part {
+                case .glow:
+                    ZStack {
+                        name.foregroundStyle(Self.pink).blur(radius: 9).opacity(isEvening ? 1 : 0.95)
+                        name.foregroundStyle(Self.pink).blur(radius: 4).opacity(isEvening ? 0.95 : 0.8)
+                        name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(isEvening ? 0.75 : 0.5)
+                    }
+                case .tint: name.foregroundStyle(isEvening ? Color(red: 1, green: 0.84, blue: 0.95) : Color(red: 0.42, green: 0.17, blue: 0.42))
                 }
-                .padding(24).mask { band }.padding(-24)
-                name.foregroundStyle(isEvening ? .white : Color(red: 0.24, green: 0.18, blue: 0.36))
-                name.foregroundStyle(isEvening ? Color(red: 1, green: 0.84, blue: 0.95) : Color(red: 0.42, green: 0.17, blue: 0.42)).padding(24).mask { band }.padding(-24)
             }
+            .padding(24).mask { band }.padding(-24)
         }
     }
+
     /// No edge anywhere: it falls off as a bell does.
     private var band: some View {
         GeometryReader { g in
