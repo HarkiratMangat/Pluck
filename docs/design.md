@@ -248,7 +248,7 @@ It is chosen from four small desktops with a window on each, drawn on the wallpa
 - Dark gets the deeper tint. In light mode a deep tint is plain white, and nothing would show through.
 - With Reduce Transparency the sheet is the solid window colour.
 - Words have to be readable with a white page behind the window in dark mode, and a black one in light mode. Check both.
-- Menus, History and the welcome window use macOS's own materials.
+- Menus use macOS's own material.
 
 ## The parts
 
@@ -514,6 +514,7 @@ Five short steps in one window of 500, always the same height, so that the butto
 
 - **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
 - **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with a ground of 8% under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
+- **Below the paper lies the ground of the sidebar in Settings**: the wallpaper, or whatever is chosen under Window background, with `cyan` soaking in from the left. Never the lighter layer that the rows of Settings lie on (2026-12-27). Words in `detail`, as on every such ground.
 - It can be minimized, since the first step sends people to System Settings. No green button: the size never changes.
 - **Skip Welcome** in the corner across from the window's buttons, its middle on the same line, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
 - Not Now turns exact text off, so that nothing asks for it again.

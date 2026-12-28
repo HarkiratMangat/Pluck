@@ -38,7 +38,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.system(size: 20, weight: .semibold))
-                    Text(detail).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).foregroundStyle(Ink.detail).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 extra
                 Spacer(minLength: 0)
@@ -59,6 +59,8 @@ struct WelcomeView: View {
             .frame(height: 226, alignment: .top)
         }
         .frame(width: 500)
+        // The ground of the sidebar in Settings, with its ink soaking in from below the paper.
+        .background { Glass(ink: Color(nsColor: Ink.cyan), from: UnitPoint(x: 0, y: 0.49), reach: 330, isWindow: true) }
         .onAppear { permission.watch() }
         .onDisappear { permission.stop() }
         .onChange(of: step) { _, now in preferences.welcomeStep = now.rawValue }
