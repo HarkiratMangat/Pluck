@@ -41,10 +41,11 @@ struct HistoryActions: View {
 
 private struct HeaderGroup<Tools: View>: View {
     @ViewBuilder var tools: Tools
+    @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         HStack(spacing: 1) { tools }.padding(2)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HeaderLook.group))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.primary.opacity(0.07), lineWidth: 0.5))
+            .glassGround(Capsule(), isEnabled: isEnabled, before: RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HeaderLook.group)
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.primary.opacity(0.07), lineWidth: 0.5)))
     }
 }
 
@@ -65,7 +66,7 @@ private struct HeaderStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.foregroundStyle(Color(nsColor: .labelColor))
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isEnabled ? HeaderLook.ground(isPressed: configuration.isPressed || isOn, isOver: isOver) : .clear))
+            .background(RoundedRectangle(cornerRadius: GlassParts.isHere ? 13 : 7, style: .continuous).fill(isEnabled ? HeaderLook.ground(isPressed: configuration.isPressed || isOn, isOver: isOver) : .clear))
             .contentShape(Rectangle()).opacity(isEnabled ? 1 : 0.35)
     }
 }
@@ -125,9 +126,9 @@ struct LinkSheet: View {
                 if old != nil { Button("Remove") { done(nil) } }
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(old == nil ? "Add" : "Change", action: finish).keyboardShortcut(.defaultAction).disabled(Tidy.address(typed) == nil)
+                Button(old == nil ? "Add" : "Change", action: finish).keyboardShortcut(.defaultAction).glassMain().disabled(Tidy.address(typed) == nil)
             }
-            .padding(.top, 4)
+            .glassButtons().padding(.top, 4)
         }
         .padding(12).frame(width: 270)
         .onAppear { isTyping = true }

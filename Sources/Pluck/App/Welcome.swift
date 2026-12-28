@@ -131,7 +131,7 @@ struct WelcomeView: View {
             if permission.isGranted { main("Continue", goOn) } else if permission.needsRestart { main("Restart Pluck") { Permission.restart() } } else { main("Allow Screen Recording…") { Permission.ask() } }
         case .exact:
             if canShare { main("Continue", goOn) } else {
-                Button("Not Now") { preferences.usesExactText = false; goOn() }
+                Button("Not Now") { preferences.usesExactText = false; goOn() }.glassButtons()
                 main("Allow Accessibility…") { preferences.usesExactText = true; SharedWords.request() }
             }
         case .first:
@@ -142,7 +142,7 @@ struct WelcomeView: View {
         case .places: main("Done", close)
         }
     }
-    private func main(_ title: String, _ action: @escaping () -> Void) -> some View { Button(title, action: action).keyboardShortcut(.defaultAction) }
+    private func main(_ title: String, _ action: @escaping () -> Void) -> some View { Button(title, action: action).keyboardShortcut(.defaultAction).glassMain() }
 
     // MARK: Pictures
 

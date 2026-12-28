@@ -640,7 +640,7 @@ struct AboutPane: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
                 Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
                 Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
-                UpdateRow().padding(.top, 12)
+                UpdateRow().glassButtons().padding(.top, 12)
                 // Quiet while all is well. When something is missing it takes the room to say what.
                 Group { if permissions.allSatisfy({ $0.end == nil }) { PermissionPills(permissions: permissions) } else { PermissionTile(permissions: permissions) } }.padding(.top, 2).zIndex(1)
                 Text("Everything is read on this Mac and stays here.\nPluck goes online only for updates and the extra reader, when you ask.")
@@ -652,7 +652,7 @@ struct AboutPane: View {
                     }
                     Button("GitHub") { NSWorkspace.shared.open(Updater.home) }
                 }
-                .padding(.top, 16)
+                .glassButtons().padding(.top, 16)
                 Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
                     .font(.caption).foregroundStyle(Ink.detail).padding(.top, 16)
             }

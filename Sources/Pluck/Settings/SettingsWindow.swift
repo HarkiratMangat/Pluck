@@ -63,7 +63,7 @@ struct SettingsView: View {
                     .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.10)).frame(width: 1) }
                 }
                 SidebarButton(isCollapsed: place.isCollapsed) { Windows.shared.collapseSettings(place) }
-                    .offset(x: place.isCollapsed ? 104 : 128, y: 14)
+                    .offset(x: place.isCollapsed ? 104 : 128, y: GlassParts.isHere ? 12 : 14)
             }
         }
         .frame(minWidth: Self.smallest(place.isCollapsed).width, maxWidth: .infinity, minHeight: Self.lowest, maxHeight: .infinity)
@@ -102,8 +102,8 @@ struct SidebarButton: View {
     private struct Style: ButtonStyle {
         var isOver: Bool
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label.foregroundStyle(isOver ? Color.primary : Ink.detail).frame(width: 28, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(configuration.isPressed ? 0.20 : isOver ? 0.12 : 0)))
+            configuration.label.foregroundStyle(isOver ? Color.primary : Ink.detail).frame(width: 28, height: GlassParts.isHere ? 28 : 24)
+                .glassGround(Circle(), before: RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(configuration.isPressed ? 0.20 : isOver ? 0.12 : 0)))
                 .contentShape(Rectangle())
         }
     }
@@ -204,7 +204,8 @@ struct QuitPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.quit)).fixedSize()
             .padding(.horizontal, 10).frame(height: 22)
-            .background(Capsule().fill(Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.40 : isOver ? 0.30 : 0.15)))
+            .glassGround(Capsule(), tint: Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.45 : isOver ? 0.36 : 0.22),
+                         before: Capsule().fill(Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.40 : isOver ? 0.30 : 0.15)))
             .contentShape(Capsule())
             .onHover { isOver = $0 }
     }

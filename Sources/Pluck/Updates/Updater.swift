@@ -249,7 +249,7 @@ struct UpdateRow: View {
                     if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout) }
                 }
             case .available(let release):
-                Button("Update to \(release.version)") { updater.install(release) }.buttonStyle(.borderedProminent)
+                Button("Update to \(release.version)") { updater.install(release) }.glassMain()
                 HStack(spacing: 4) {
                     note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
                     Link("What’s new", destination: release.page).font(.callout)

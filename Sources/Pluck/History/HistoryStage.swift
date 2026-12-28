@@ -111,7 +111,8 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         note.frame = NSRect(x: W - 340, y: 46, width: 340, height: 60)
         actions.frame = NSRect(x: W - 12 - 260, y: 0, width: 260, height: Self.bar)
         tools.frame.size = NSSize(width: 262, height: Self.bar)
-        button.frame.size = NSSize(width: 28, height: 24)
+        // Glass has a soft edge that needs room.
+        button.frame.size = NSSize(width: 36, height: 36)
         text.left = isTucked ? 44 : 14
         let from = isTucked ? 0 : Self.sidebar, room = max(100, W - from)
         scroll.frame.size = NSSize(width: room, height: max(0, H - Self.bar - Self.footHeight))
@@ -134,7 +135,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         side.alphaValue = min(1, e * 6)
         ledge.frame = NSRect(x: x, y: Self.bar, width: max(0, W - x), height: 1)
         tools.frame.origin = NSPoint(x: 122 + 130 * e, y: 0)
-        button.frame.origin = NSPoint(x: 86 + 118 * e, y: 14)
+        button.frame.origin = NSPoint(x: 90 + 110 * e, y: 8)
         // How far the text still is from where it was laid out.
         let away = isTucked ? 210 * e : 210 * (e - 1), from = isTucked ? 0 : Self.sidebar
         scroll.frame.origin = NSPoint(x: from + away, y: Self.bar + 1)

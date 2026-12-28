@@ -444,7 +444,7 @@ It never goes back while its search field is in use or one of its menus is open.
 
 With Reduce Motion everything is simply there. Whether the sidebar is hidden is remembered, as in Settings.
 
-**The header** has four groups, each on a ground of its own: Text at the left, then Copy, Pin and Delete at the right:
+**The header** has four groups, each on a ground of its own (glass from macOS 26 on, see What macOS draws): Text at the left, then Copy, Pin and Delete at the right:
 
 | Group | Holds |
 |---|---|
@@ -499,6 +499,17 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the window's own buttons are macOS's, in the look of the macOS that Pluck runs on: glass window buttons, blue tabs and wide switches from macOS 26 on, the older ones on 14 and 15. Decided 2026-12-27: "yeah the other changes are fine. i dont mind them".
 
 - macOS goes by the SDK that a program says it was built with. SwiftPM with the Command Line Tools writes down macOS 14 there, whatever it used, so `scripts/make-app.sh` puts in the true one. Without that step everything above falls back to the look of 2023.
+- **Everything small that can be pressed is macOS's glass**, from macOS 26 on (2026-12-27, chosen as "C" over glass for buttons and toolbars only, where glass and flat would have stood side by side). All of it goes through `Sources/Pluck/App/GlassParts.swift`; nothing else calls macOS's glass.
+
+| Part | Glass | On macOS 14 and 15 |
+|---|---|---|
+| Buttons in Settings, the welcome and the link sheet | `.glass`, and `.glassProminent` for the one that Return presses | macOS's own buttons |
+| The four groups of History's header | a capsule each, 30 high. The ground under a pressed or chosen tool has corners of 13 | corners 9, the greys in the table of the header |
+| The button that hides the sidebar | a circle of 28. With the sidebar hidden, its room begins 90 from the left in History, clear of the green button | 28 by 24, a ground only under the pointer |
+| Select, and Done in the accent colour | a capsule, 24 high | the pill |
+| Quit in Settings | a capsule, red at 22%, 36% under the pointer, 45% pressed | red at 15%, 30%, 40% |
+
+  Not glass: the crop marks and the tabs in the sidebar, which are Pluck's own; the arrows and Skip Welcome in the welcome, which are meant to be quiet; the small tools in the foot and the list of History; menus, which are glass as a whole.
 - The new tabs and buttons are wider. A row that has them gets short words: "What these settings do.", "About 0.1 seconds."
 
 ### Welcome

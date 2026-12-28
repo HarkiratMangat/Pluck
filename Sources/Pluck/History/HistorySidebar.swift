@@ -142,7 +142,7 @@ private struct SelectPill: View {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label.font(.system(size: 12, weight: isPicking ? .semibold : .medium)).foregroundStyle(isPicking ? Color.white : .primary)
                 .padding(.leading, isPicking ? 12 : 7).padding(.trailing, isPicking ? 12 : 10).frame(height: 24)
-                .background(Capsule().fill(isPicking ? AnyShapeStyle(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1)) : AnyShapeStyle(HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver, isAtRest: true))))
+                .glassGround(Capsule(), tint: isPicking ? .accentColor : nil, isEnabled: isEnabled, before: Capsule().fill(isPicking ? AnyShapeStyle(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1)) : AnyShapeStyle(HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver, isAtRest: true))))
                 .contentShape(Capsule()).opacity(isEnabled ? 1 : 0.4)
         }
     }

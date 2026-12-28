@@ -7,7 +7,7 @@ struct Pane<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) { content }
-                .labeledContentStyle(RowStyle()).toggleStyle(RowSwitch()).textFieldStyle(.roundedBorder)
+                .labeledContentStyle(RowStyle()).toggleStyle(RowSwitch()).textFieldStyle(.roundedBorder).glassButtons()
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 22)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
