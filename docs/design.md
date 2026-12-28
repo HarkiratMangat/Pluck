@@ -221,7 +221,7 @@ Settings, History and the notification lie on the same sheet, `Glass`: what is b
 | Tinted | macOS's flat colour of the wallpaper (`windowBackground`), no tint of ours | nothing |
 | Plain | the solid window colour | nothing |
 
-It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. **Each shows what the window really does**: for See-Through the colours were measured on a real window with an orange one behind it, so 24% of what is behind comes through in dark and 26% in light, with its edge blurred by 4. Pressed, a tile answers with its ring at 45% and never dims: dimming thins each layer by itself, and the window behind showed through the one in front. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
+It is chosen from four small desktops with a window on each, drawn on the wallpaper that is there now: 66 high, corners 7, the chosen one in a ring of the accent colour as in System Settings. **Each shows what the window really does**: for Wallpaper as much of it as the window lets through; for See-Through the colours were measured on a real window with an orange one behind it, so 24% of what is behind comes through in dark and 26% in light, with its edge blurred by 4. Pressed, a tile answers with its ring at 45% and never dims: dimming thins each layer by itself, and the window behind showed through the one in front. The window itself changes at once. With Reduce Transparency all of them are plain, and the row says so. It also says so when the wallpaper can't be read and Wallpaper looks like Tinted.
 
 **Behind a window that is always the wallpaper**, whatever other window lies in between, so that Settings and History look the same over a white page as over a dark one. macOS has nothing for this: its materials show either every window behind, or one flat, faint colour of the wallpaper. So Pluck reads the file of the wallpaper (`Wallpaper.swift`), makes it 192 wide, blurs it, raises its colours by 1.6 and lets it stand still while the window moves over it. While a window is dragged macOS tells its app only ten times a second where it is, so for as long as the button is down Pluck asks the window server with every picture the display shows, and lets the ground follow 0.05 s behind. It is not asked at any other time: in Mission Control it tells where the small picture of the window is, and the ground jumped there. It looks again when a window opens or comes to the front, when another wallpaper is chosen, and when light turns to dark, and the new colours come in over 0.24 s.
 
@@ -238,9 +238,10 @@ It is chosen from four small desktops with a window on each, drawn on the wallpa
 
 | | Dark | Light |
 |---|---|---|
-| Blur, under a window | the wallpaper, under `#1A1A1A` at 42% | the wallpaper, under white at 52% |
+| Blur, under a window | the wallpaper, under `#1A1A1A` at 42% | the wallpaper, under white at 64% |
 | Blur, under the notification | macOS's `popover` material | the same |
 | Tint | `#1F1F21` at 66% | white at 36% |
+| What is left of the wallpaper under a window | 20% | 23%. At 31% it was more colour than white, at 16% close to plain |
 | Ink that soaks in | none | the ink of the pane or icon, 18% at the corner or side, gone after 330 pt or 170 pt |
 | Settings side of the divider | black at 18% | white at 32% |
 | Boxes | white at 5% | white at 50% |

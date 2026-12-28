@@ -324,9 +324,9 @@ struct WallpaperGround: NSViewRepresentable {
                 picture.frame = CGRect(origin: goal, size: screen.frame.size)
             }
             veil.frame = bounds
-            // As light, or as dark, as macOS makes what lies under its own glass.
+            // With the tint over it, 23% of the wallpaper is left in light mode and 20% in dark.
             let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            veil.backgroundColor = shown == nil ? nil : isDark ? NSColor(white: 0.10, alpha: 0.42).cgColor : NSColor(white: 1, alpha: 0.52).cgColor
+            veil.backgroundColor = shown == nil ? nil : isDark ? NSColor(white: 0.10, alpha: 0.42).cgColor : NSColor(white: 1, alpha: 0.64).cgColor
         }
     }
 }

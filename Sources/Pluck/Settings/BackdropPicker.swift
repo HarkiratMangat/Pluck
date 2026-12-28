@@ -84,7 +84,7 @@ private struct MiniDesk: View {
     @ViewBuilder private func ground(_ w: CGFloat, _ h: CGFloat) -> some View {
         let isDark = scheme == .dark
         switch backdrop {
-        case .wallpaper: desk(w, h).overlay(isDark ? Color(white: 0.11).opacity(0.62) : Color.white.opacity(0.62))
+        case .wallpaper: desk(w, h).overlay(isDark ? Color(white: 0.115).opacity(0.80) : Color.white.opacity(0.77))
         case .seeThrough:
             // Measured on a real window with an orange one behind it: this much of the colour comes through, and its edge is lost.
             ZStack(alignment: .topLeading) {
