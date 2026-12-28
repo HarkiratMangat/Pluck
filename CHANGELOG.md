@@ -2,7 +2,7 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.4.0
 
 - **A new look.** A new app icon: a slip of glass with lines of text, lifted out from between its crop marks. Every icon in the menu, the notification and Settings is now drawn as one set, in fresher colours, and each colour means one thing everywhere.
 - **The History window is new.** Captures stand in groups by day, each with the icon of what it is. Pin the ones you need often: they stay on top, and no limit removes them. Click a capture's icon to copy it, swipe or drag it aside, or right-click it. Select several to copy, pin or delete them together. What you delete can be undone.
@@ -26,11 +26,14 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Rest the pointer on a button to see what it does, in a note right beside it. VoiceOver says it too.
 - Settings and History no longer drop behind other windows when you click something in the menu bar.
 - General in Settings opens more than twice as fast.
+- When you quit Pluck while macOS is still helping it read, nothing is left running.
 - About says who makes Pluck. Rest the pointer on that line. Its heart takes your accent color.
 - **Choose what windows lie on**, under Appearance in General: your wallpaper, whatever is behind the window, one soft color, or plain light and dark.
 - **Use exact text from apps**, on for new people and off for everyone who updates. Many apps can tell Pluck the text they show, and it corrects what was read with it: 0 and O, l and 1, small print. It needs macOS's Accessibility permission. Chrome and apps built like it, such as Discord, share theirs only when told to, so Pluck tells them while you capture and stops five minutes later. The first capture there may still be read the ordinary way. Where an app doesn't share its text, everything works as before.
 
 ## 1.3.0
+
+Was never out on its own. All of this came with 1.4.0.
 
 - History's app rules work with the Dock in sight. "Every app except these" saved captures from the apps you had listed, because the Dock's clear, screen-sized window was taken for the app you captured.
 - Settings has a new look: a sidebar where the open pane lies between Pluck's crop marks, your desktop showing softly through the whole window, and a Quit button. It can be resized, stays tidy down to its smallest size, and opens again where you left it. The arrow keys and ⌘1 to ⌘6 go from pane to pane.

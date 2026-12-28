@@ -99,8 +99,20 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
         } onCancel: { if process.isRunning { process.terminate() } }
     }
 
+    @MainActor private static var parent: DispatchSourceProcess?
+    /// Nobody waits for an answer once Pluck has quit, and macOS may take minutes, or never answer. A copy left alone would stay for good.
+    @MainActor private static func endWithPluck() {
+        let pluck = getppid(), watch = DispatchSource.makeProcessSource(identifier: pluck, eventMask: .exit, queue: .global())
+        // At once: an ordinary end would wait for what macOS is doing.
+        watch.setEventHandler { _exit(1) }
+        watch.resume()
+        parent = watch
+        if pluck == 1 || getppid() != pluck { _exit(1) }
+    }
+
     /// `Pluck --look places` or `--look text`: a picture comes in, the lines go out, and it ends.
     @MainActor static func run(_ door: Door) {
+        endWithPluck()
         guard let data = try? FileHandle.standardInput.readToEnd(), let image = CGImageSourceCreateWithData(data as CFData, nil).flatMap({ CGImageSourceCreateImageAtIndex($0, 0, nil) }) else { exit(1) }
         func finish(_ lines: [Line]) -> Never {
             try? FileHandle.standardOutput.write(contentsOf: (try? JSONEncoder().encode(lines)) ?? Data())
