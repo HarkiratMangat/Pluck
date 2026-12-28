@@ -238,12 +238,7 @@ struct MakerLine: View {
             Text("Made with").shadow(color: shade, radius: 3)
             Heart(colour: heart, isFull: isOver, isCalm: isCalm, rounds: rounds).zIndex(-1)
             Text("by").shadow(color: shade, radius: 3)
-            // The glow lies between the letters and their shadow. A second set of letters over it would flash as it comes.
-            name.background {
-                name.foregroundStyle(.black).blur(radius: 3).opacity(isOver && isEvening ? 0.75 : 0)
-                if isOver && !isCalm { light(.glow) }
-            }
-            .overlay { if isOver && !isCalm { light(.tint) } }
+            name.hidden().overlay { litName }
         }
         .font(.system(size: 12)).foregroundStyle(isOver ? onSky : Ink.detail)
         .animation(.easeOut(duration: 0.3), value: isOver)
@@ -278,9 +273,9 @@ struct MakerLine: View {
         }
     }
 
-    /// When the echoes of the heart have gone, a light passes slowly through the name.
-    private func light(_ part: NameLight<AnyView>.Part) -> some View {
-        Color.clear.keyframeAnimator(initialValue: -1.0, trigger: rounds) { _, at in NameLight(name: AnyView(name), part: part, isEvening: isEvening, at: at).fixedSize() } keyframes: { _ in
+    /// The name as one sees it. When the echoes of the heart have gone, a light passes slowly through it.
+    private var litName: some View {
+        Color.clear.keyframeAnimator(initialValue: -1.0, trigger: rounds) { _, at in LitName(name: name, isEvening: isEvening, isOver: isOver, at: at).fixedSize() } keyframes: { _ in
             MoveKeyframe(-0.62)
             LinearKeyframe(-0.62, duration: 1.6)
             // At an even pace: it comes up and goes by itself, and easing would only make it rush across the letters.
@@ -339,47 +334,61 @@ struct Heart: View {
     }
 }
 
-/// The light that passes through the name. `at` is where its middle is: 0 at the beginning of the name, 1 at its end.
-struct NameLight<Name: View>: View {
-    /// The glow around the letters, which lies behind them and is what one sees, and the breath of colour on the letters themselves.
-    enum Part { case glow, tint }
-    var name: Name, part: Part, isEvening: Bool, at: Double
+/// The name, and the light that passes through it. `at` is where the middle of the light is: 0 at the beginning of the name, 1 at its end.
+/// From the back to the front: the shadow of the evening, the glow, the letters. There is only one set of letters, and their own colour
+/// changes. Pale ones laid over the dark ones would show a dark edge, and flash as they come.
+struct LitName<Name: View>: View {
+    var name: Name, isEvening: Bool, isOver: Bool, at: Double
+    typealias Tone = SIMD3<Double>
 
-    private static var pink: Color { Color(red: 1, green: 0.30, blue: 0.63) }
-    /// Half as wide as the light is.
-    private static var half: Double { 0.62 }
-    /// How much of it there is. It begins at nothing, before the first letter, and ends at nothing after the last.
-    private var lift: Double { let k = (at + Self.half) / (1 + 2 * Self.half); return k > 0 && k < 1 ? (isEvening ? sin(.pi * k) : min(1, 1.25 * sin(.pi * k))) : 0 }
+    /// What the letters are, what they become in the light, and what they become in the middle of it.
+    private var ink: Tone { isEvening ? Tone(1, 1, 1) : Tone(0.24, 0.18, 0.36) }
+    private var lit: Tone { isEvening ? Tone(1, 0.84, 0.95) : Tone(0.62, 0.40, 0.95) }
+    /// By day nearly white, with a breath of lilac: in pure white they melt into the glow.
+    private var brightest: Tone { isEvening ? lit : Tone(0.895, 0.83, 1) }
+    /// Half as wide as the light is, and how much of that is its middle.
+    private var half: Double { 0.62 }
+    private var middle: Double { 0.62 }
+    /// How much light there is. It begins at nothing, before the first letter, and ends at nothing after the last.
+    private var lift: Double { let k = (at + half) / (1 + 2 * half); return k > 0 && k < 1 ? min(1, (isEvening ? 1 : 1.25) * sin(.pi * k)) : 0 }
+    /// No edge anywhere: it falls off as a bell does.
+    private func bell(_ x: Double, _ steep: Double) -> Double { max(0, exp(-x * x * steep) - 0.015) * lift }
 
     var body: some View {
-        if lift > 0 {
-            Group {
-                switch part {
-                case .glow:
-                    ZStack {
-                        if isEvening {
-                            name.foregroundStyle(Self.pink).blur(radius: 9)
-                            name.foregroundStyle(Self.pink).blur(radius: 4).opacity(0.95)
-                            name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(0.75)
-                        } else {
-                            // By day it is white light. A colour doesn't show between dark letters and pale clouds.
-                            ForEach(Array([8, 5, 3, 3, 2].enumerated()), id: \.offset) { _, wide in name.foregroundStyle(.white).blur(radius: wide) }
-                        }
-                    }
-                // Dark letters stay as they are: white ones would be lost on the clouds.
-                case .tint: if isEvening { name.foregroundStyle(Color(red: 1, green: 0.84, blue: 0.95)) }
-                }
-            }
-            .padding(24).mask { band }.padding(-24)
+        ZStack {
+            name.foregroundStyle(.black).blur(radius: 3).opacity(isOver && isEvening ? 0.75 : 0)
+            if isOver, lift > 0 {
+                glow.fixedSize().padding(24).mask { along { .white.opacity(bell($0, 4.2)) } }.padding(-24)
+                // macOS draws white letters a little bolder than black ones. Cut out in the wrong one they would jump.
+                name.hidden().overlay { along(colour).padding(-24).mask { name.foregroundStyle(isEvening ? .white : .black).fixedSize() } }
+            } else { name }
         }
     }
 
-    /// No edge anywhere: it falls off as a bell does.
-    private var band: some View {
+    /// Pink in the evening. By day white, since a colour doesn't show between dark letters and pale clouds.
+    private var glow: some View {
+        ZStack {
+            if isEvening {
+                let pink = Color(red: 1, green: 0.30, blue: 0.63)
+                name.foregroundStyle(pink).blur(radius: 9)
+                name.foregroundStyle(pink).blur(radius: 4).opacity(0.95)
+                name.foregroundStyle(pink).blur(radius: 1.8).opacity(0.75)
+            } else { ForEach(Array([9, 6, 4, 3, 3, 1.8].enumerated()), id: \.offset) { _, wide in name.foregroundStyle(.white).blur(radius: wide) } }
+        }
+    }
+
+    private func colour(_ x: Double) -> Color {
+        var c = ink + (lit - ink) * bell(x, 4.2)
+        c += (brightest - c) * bell(x, 4.2 / (middle * middle))
+        return Color(red: c.x, green: c.y, blue: c.z).opacity(isEvening ? 0.95 : 1)
+    }
+
+    /// From well before the name to well after it, by how far each place is from the middle of the light.
+    private func along(_ what: @escaping (Double) -> Color) -> some View {
         GeometryReader { g in
-            let w = g.size.width - 48
-            LinearGradient(stops: (0...16).map { i in let x = Double(i) / 8 - 1; return .init(color: .white.opacity((exp(-x * x * 4.2) - 0.015) * lift), location: Double(i) / 16) }, startPoint: .leading, endPoint: .trailing)
-                .frame(width: w * Self.half * 2).position(x: 24 + w * at, y: g.size.height / 2)
+            let w = g.size.width - 48, n = 60
+            LinearGradient(stops: (0...n).map { i in .init(color: what((-0.4 + 1.8 * Double(i) / Double(n) - at) / half), location: Double(i) / Double(n)) }, startPoint: .leading, endPoint: .trailing)
+                .frame(width: w * 1.8).position(x: 24 + w * 0.5, y: g.size.height / 2)
         }
     }
 }
