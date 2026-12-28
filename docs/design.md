@@ -448,19 +448,31 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 - What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
 
 ### Who makes it
-At the very foot of About, 20 from the edge, however tall the window is: "Made with ♡ by Up So High", 12 in `detail`, the name 13 semibold in New York like Pluck's own. Up So High is the name for a family of apps. It isn't a button.
+At the very foot of About, 26 from the edge, however tall the window is: "Made with ♡ by Up So High", 12 in `detail`, the name 13 semibold in New York like Pluck's own. Up So High is the name for a family of apps. It isn't a button.
 
-**Under the pointer a sky opens behind the words**, cotton candy clouds in aqua `#A8E3ED`, lilac `#CFBDEB`, pink `#FFB8C9`, peach `#FFCCB0` and cream (`App/Sky.swift`). His idea, after a photograph of a pastel evening sky; the clouds are worked out, not taken from it.
+**Under the pointer a pastel sky opens around the words, with cotton candy clouds** (both are his names for it). It is in layers, for depth, and never one solid cloud: they have gaps between them and thin places, where the window shows through. Aqua `#87DEF2`, lilac `#C2ADF5`, pink `#FF9EC2`, peach `#FFC299` and cream (`App/Sky.swift`). His idea, after a photograph of an evening sky; the clouds are worked out, not taken from it.
+
+| From the back to the front | |
+|---|---|
+| Light behind the words | 236 by 42, so that they can be read where the sky is open. Behind every cloud, or it washes their colours out |
+| Haze | aqua and lilac, broad and thin. Moves 6 points a second |
+| Far clouds | small, out of focus. 12 a second |
+| Near clouds | larger, sharper, mostly pink. 22 a second |
+| The words | |
+| A veil | cream, 12% at most, before the words. 36 a second |
 
 | | |
 |---|---|
-| The patch of sky | 360 by 92 with a cloud's own edge, in 0.3 s, swelling from 82% on a spring. Gone in 0.3 s |
-| Drifting | two layers, once around in 48 and 26 s, from another place each time |
+| Size | 400 by 92, thinning out evenly towards the rim. The outline is that of the clouds passing |
+| Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
 | The heart | an outline at rest, filled in rose `#DB3D6B` on the sky. It beats twice every 1.3 s |
 | The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
-| The words | `#3D2E5C`, all at once, and only when the sky is there. Dark enough for every cloud |
+| The words | `#3D2E5C` with a soft light glow, all at once, and only when the sky is there |
 
-With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, and out of sight nothing moves. It is the one place in Pluck that is there for fun, and it stays the only one.
+- **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
+- With Reduce Motion the sky is simply there and stands still. macOS moves the clouds, and out of sight nothing moves.
+- It is the one place in Pluck that is there for fun, and it stays the only one.
+- **Turned down:** one patch of solid cloud with an outline of its own (2026-12-28).
 
 ### Hints
 Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
