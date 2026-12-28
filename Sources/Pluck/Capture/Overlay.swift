@@ -236,7 +236,7 @@ final class InkView: NSView {
     private let hint = HintLayer()
 
     /// One level, from the shortcut to the release. Low, so that the area never looks like a white box laid on the page.
-    private static let dimness: Float = 0.12
+    private static let dimness: Float = 0.18
 
     override var isFlipped: Bool { true }
 
