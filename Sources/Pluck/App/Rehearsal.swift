@@ -558,9 +558,6 @@ enum Rehearsal {
                 for i in 0..<200 { let w = from + (to - from) * Double(i) / 200; view.show(CGRect(x: 100, y: 100, width: w, height: w * 0.6)); CATransaction.flush() }
                 print("drawing \(name): \(String(format: "%.3f", (CFAbsoluteTimeGetCurrent() - t) * 5)) ms a step")
             }
-        case "networds": // networds On|Off: other words on the internet pill
-            let w = step.dropFirst(9).split(separator: "|").map(String.init)
-            InternetPill.words = (w[0], w[1])
         case "crosshair": // crosshair file: the pointer over white and over black, as large as on a Retina display
             let image = Ink.crosshair.image, w = Int(image.size.width), h = Int(image.size.height)
             guard let c = CGContext(data: nil, width: 4 * w, height: 2 * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }

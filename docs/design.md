@@ -436,17 +436,16 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
-### Offline pill
-At the foot of the sidebar, above the version and Quit, as wide as both, 22 high. It says how things stand, and a click turns them round.
+### Connection button
+In About, below "Everything is read on this Mac and stays here.": one button of 312 by 48, corners 12, in two lines. It says how things stand and what that means, and a click turns them round. Its size never changes. His words and place (2026-12-28); for an hour it was a pill at the foot of the sidebar, "Online" and "Offline".
 
-| | Icon | Words | Ground |
-|---|---|---|---|
-| Online | Wi-Fi in `cyan` | "Online" in `link` | cyan at 15%, 30% under the pointer, 40% pressed, or glass |
-| Offline | Wi-Fi struck through, in `grey` | "Offline" in `detail` | half as strong, without colour |
+| | Icon, 1.35 times | First line, 13 semibold | Second line, 11 in `detail` | Ground |
+|---|---|---|---|---|
+| Allowed | Wi-Fi in `cyan` | "Connections allowed" in `link` | "For updates and downloads, when you ask." | cyan at 14%, 24% under the pointer, 34% pressed, or glass |
+| Off | Wi-Fi struck through, in `grey` | "Off the grid" | "Pluck can't go online, whatever you press." | 0.4 times as strong, without colour |
 
-- **Offline means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
-- What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is offline, so this can't be used. Click Offline at the bottom left to go online again." In the menu: "Check for Updates: Offline".
-- Collapsed, only the icon is left.
+- **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
+- What needs the internet stays where it is, greyed out, and its hint says why: "Pluck is off the grid, so this can't be used. Allow connections under About." In the menu: "Check for Updates: Off the Grid".
 
 ### Hints
 Every button says what it does when the pointer rests on it, and to VoiceOver (`.help` does both). One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut. Cancel and Done, which everyone knows, have none.

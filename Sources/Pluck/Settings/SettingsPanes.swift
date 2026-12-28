@@ -645,8 +645,8 @@ struct AboutPane: View {
                 UpdateRow().glassButtons().padding(.top, 12)
                 // Quiet while all is well. When something is missing it takes the room to say what.
                 Group { if permissions.allSatisfy({ $0.end == nil }) { PermissionPills(permissions: permissions) } else { PermissionTile(permissions: permissions) } }.padding(.top, 8).zIndex(1)
-                Text("Everything is read on this Mac and stays here.\n" + (preferences.blocksInternet ? "Pluck is offline and makes no connections at all." : "Pluck goes online only for updates and the extra reader, when you ask."))
-                    .multilineTextAlignment(.center).padding(.top, 22)
+                Text("Everything is read on this Mac and stays here.").padding(.top, 22)
+                ConnectionButton().padding(.top, 12)
                 HStack(spacing: 12) {
                     Button("Show Welcome") { Windows.shared.showWelcome() }.help("Go through the five steps again.")
                     Button("Licenses") {
@@ -683,6 +683,40 @@ struct AboutPane: View {
     }
 
     private func open(_ place: String) { if let url = URL(string: place) { NSWorkspace.shared.open(url) } }
+}
+
+/// Whether Pluck may go online at all. It says how things stand and what that means, and a click turns them round.
+private struct ConnectionButton: View {
+    @ObservedObject private var preferences = Preferences.shared
+    @State private var isOver = false
+
+    var body: some View {
+        let isOff = preferences.blocksInternet
+        Button { preferences.blocksInternet.toggle() } label: {
+            HStack(spacing: 11) {
+                IconView(isOff ? .offline : .online).scaleEffect(1.35).foregroundStyle(Color(nsColor: isOff ? Ink.grey : Ink.cyan)).frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(isOff ? "Off the grid" : "Connections allowed").font(.system(size: 13, weight: .semibold)).foregroundStyle(isOff ? Color.primary.opacity(0.8) : Color(nsColor: Ink.link))
+                    Text(isOff ? "Pluck can’t go online, whatever you press." : "For updates and downloads, when you ask.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                }
+                .lineLimit(1)
+            }
+        }
+        .buttonStyle(Style(isOff: isOff, isOver: isOver)).onHover { isOver = $0 }
+        .help(isOff ? "Click to allow connections again. Links open in your browser either way." : "Click to go off the grid. Pluck then makes no connections at all.")
+        .accessibilityLabel(isOff ? "Off the grid. Pluck can’t go online." : "Connections allowed. For updates and downloads, when you ask.").accessibilityAddTraits(.isToggle)
+    }
+
+    private struct Style: ButtonStyle {
+        var isOff: Bool, isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            // As wide with either words, so that nothing moves with a click.
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous), tint = isOff ? Color.primary : Color(nsColor: Ink.cyan), k = isOff ? 0.4 : 1, isDown = configuration.isPressed
+            configuration.label.padding(.leading, 14).padding(.trailing, 14).frame(width: 312, height: 48, alignment: .leading)
+                .glassGround(shape, tint: tint.opacity((isDown ? 0.40 : isOver ? 0.30 : 0.18) * k), before: shape.fill(tint.opacity((isDown ? 0.34 : isOver ? 0.24 : 0.14) * k)))
+                .contentShape(shape)
+        }
+    }
 }
 
 /// Every permission is there: one pill for each, and what it is for when the pointer rests on it.

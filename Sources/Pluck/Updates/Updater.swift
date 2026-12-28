@@ -35,7 +35,7 @@ final class Updater: ObservableObject {
 
     /// Nothing is kept between requests: no cookies, no cache, no identifiers.
     private static func session(_ delegate: URLSessionDelegate? = nil) throws -> URLSession {
-        guard !Preferences.shared.blocksInternet else { throw Problem("Pluck is offline.") }
+        guard !Preferences.shared.blocksInternet else { throw Problem("Pluck is off the grid.") }
         let c = URLSessionConfiguration.ephemeral
         c.httpAdditionalHeaders = ["User-Agent": "Pluck", "Accept": "application/vnd.github+json", "Accept-Language": "en"]
         c.httpCookieAcceptPolicy = .never
@@ -245,7 +245,7 @@ struct UpdateRow: View {
             switch updater.state {
             case _ where preferences.blocksInternet && !isInstalling:
                 Button("Check for Updates") {}.disabled(true).help(ReaderDownload.whyNot)
-                note("Pluck is offline.")
+                note("Pluck is off the grid.")
             case .idle:
                 Button("Check for Updates") { updater.check() }.help(asks)
             case .checking:
