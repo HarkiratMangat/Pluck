@@ -105,6 +105,7 @@ struct CropMarks: View {
     }
     private struct Shape: SwiftUI.Shape {
         var size: Size, inset: CGSize
+        var animatableData: CGSize.AnimatableData { get { inset.animatableData } set { inset.animatableData = newValue } }
         func path(in r: CGRect) -> Path { Path(CropMarks.path(around: r.insetBy(dx: inset.width, dy: inset.height), size)) }
     }
 

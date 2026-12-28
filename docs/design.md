@@ -353,12 +353,25 @@ A sidebar and a pane, with a line between them. The window opens at 760 by 640, 
 | State | Looks like |
 |---|---|
 | At rest | icon in its ink, the name |
-| Pointer on it | medium crop marks in its ink at 65%. No tint |
+| Pointer on it | medium crop marks in its ink at 65%, a little open. No tint |
 | Pressed | the marks, and the slip in its ink at 6% |
 | Chosen | the marks, the slip in its ink at 10%, and the name semibold |
 | Reached with the keyboard | the marks at full strength |
 
-**There is only one highlight.** On the way to another tab the slip and its crop marks glide there together, on a spring without bounce (`smooth(duration: 0.26)`), and take on the new ink as they go. Turned round halfway, they keep their speed. The name changes its weight in 0.16 s, both weights lying on each other so that no letter jumps, and the marks under the pointer give way in the same time. The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
+**The marks close in on a tab, the way a camera finds its focus.** Nothing travels from tab to tab.
+
+| Moment | The marks | The slip and the name |
+|---|---|---|
+| The pointer comes | appear in 0.08 s, coming in from 7 to the sides and 2.5 up and down, and stay a little open: 3 and 1 off the slip | nothing |
+| Pressed | 1 to the sides | the slip at 6% |
+| Chosen | close on the slip, on a spring that goes a hair past and back (response 0.26, damping 0.68) | the slip fades in, in 0.14 s. The name is semibold at once, with the click |
+| Left | open again as they fade, in 0.14 s | the slip fades in the same time, the name is regular at once |
+
+- They open mostly to the sides, since the marks of the next tab are close above and below.
+- With the arrow keys, where no pointer went before, the marks come in from the outside all the same.
+- The ink at the top of the sidebar changes over in 0.26 s. The pane is there at once and comes up in 0.16 s; the old one doesn't fade, since words fading through words can't be read.
+- With Reduce Motion on, the marks don't move, they only fade.
+- **Turned down** (2026-12-27, "it still doesnt feel good/refined"): one highlight that slides to the next tab. The marks of the pointer were there already, so for a moment there were two sets; the slip lay across the names of the tabs on its way; it crept into place for half of its time; and the name, fading between two weights, looked doubled.
 
 The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
