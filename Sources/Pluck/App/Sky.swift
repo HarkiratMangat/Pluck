@@ -349,7 +349,7 @@ struct NameLight<Name: View>: View {
     /// Half as wide as the light is.
     private static var half: Double { 0.62 }
     /// How much of it there is. It begins at nothing, before the first letter, and ends at nothing after the last.
-    private var lift: Double { let k = (at + Self.half) / (1 + 2 * Self.half); return k > 0 && k < 1 ? sin(.pi * k) : 0 }
+    private var lift: Double { let k = (at + Self.half) / (1 + 2 * Self.half); return k > 0 && k < 1 ? (isEvening ? sin(.pi * k) : min(1, 1.25 * sin(.pi * k))) : 0 }
 
     var body: some View {
         if lift > 0 {
@@ -357,11 +357,17 @@ struct NameLight<Name: View>: View {
                 switch part {
                 case .glow:
                     ZStack {
-                        name.foregroundStyle(Self.pink).blur(radius: 9).opacity(isEvening ? 1 : 0.95)
-                        name.foregroundStyle(Self.pink).blur(radius: 4).opacity(isEvening ? 0.95 : 0.8)
-                        name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(isEvening ? 0.75 : 0.5)
+                        if isEvening {
+                            name.foregroundStyle(Self.pink).blur(radius: 9)
+                            name.foregroundStyle(Self.pink).blur(radius: 4).opacity(0.95)
+                            name.foregroundStyle(Self.pink).blur(radius: 1.8).opacity(0.75)
+                        } else {
+                            // By day it is white light. A colour doesn't show between dark letters and pale clouds.
+                            ForEach(Array([8, 5, 3, 3, 2].enumerated()), id: \.offset) { _, wide in name.foregroundStyle(.white).blur(radius: wide) }
+                        }
                     }
-                case .tint: name.foregroundStyle(isEvening ? Color(red: 1, green: 0.84, blue: 0.95) : Color(red: 0.42, green: 0.17, blue: 0.42))
+                // Dark letters stay as they are: white ones would be lost on the clouds.
+                case .tint: if isEvening { name.foregroundStyle(Color(red: 1, green: 0.84, blue: 0.95)) }
                 }
             }
             .padding(24).mask { band }.padding(-24)
