@@ -482,9 +482,14 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 |---|---|
 | Size | 400 by 92. Both ends thin out over a long way, top and bottom over a shorter one |
 | Opening | in 0.3 s, swelling from 82% on a spring, from another place each time. Gone in 0.3 s |
-| The heart | a red outline at rest. On the sky it fills from the middle in 0.35 s, then beats every 1.05 s: it draws together to 93%, strikes to 127%, falls back, strikes again to 114% and settles, 0.8 s in all. With the first strike a thin outline of it runs outwards to twice its size and fades |
+| The heart | an outline at rest. On the sky it fills from the middle in 0.35 s |
+| **One round, every 5 s** | bounce, echo, light, rest. One thing at a time, and nothing beats on and on |
+| 1. The bounce | gentle and only once: to 113%, back past its size to 97.5%, still after 0.8 s |
+| 2. The echo | leaves the heart at the top of the bounce: a thin outline, a third as strong, out to 1.85 times its size, gone after 1.1 s |
+| 3. The light | sets out when the echo has gone, and takes 1.5 s |
+| 4. The rest | 2.3 s in which only the clouds move |
 | The name | Up, So and High climb by 1, 2.5 and 4, one after the other |
-| The light in the name | with every fourth beat, from the first on, a light runs through it: 1.5 s from Up to High, slow at both ends, coming up and going again. One soft pink `#FF73B8` for everyone, never the heart's colour. The letters hardly change (evening: white to `#FFD9F2`; day: 35% of the pink), and the glow around them is faint, 5 wide. **It must not draw the eye.** Turned down: the heart's colour with a strong glow |
+| The light in the name | from Up to High, slow at both ends, coming up and going again. One soft pink `#FF73B8` for everyone, never the heart's colour. The letters hardly change (evening: white to `#FFD9F2`; day: 35% of the pink), and the glow around them is faint, 5 wide. **It must not draw the eye.** Turned down: the heart's colour with a strong glow |
 
 - **No line may show in it.** Each layer is one picture whose end goes over into its beginning; two side by side showed a seam. Clouds taper sideways: an upright end looks like a seam too.
 - **No object may show that isn't a cloud.** No glow, oval or plate behind the words. They stay readable by their colour.

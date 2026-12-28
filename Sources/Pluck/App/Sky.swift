@@ -213,13 +213,13 @@ enum Sky {
     }
 }
 
-/// Who makes Pluck, at the foot of About. Quiet until the pointer comes: then a sky opens behind it, the heart beats, and the name climbs.
+/// Who makes Pluck, at the foot of About. Quiet until the pointer comes: then a sky opens behind it, the name climbs, and the heart sends a light through it.
 struct MakerLine: View {
     @State private var isUnder = false
     /// The pointer is there and the sky is drawn. Before that, dark words would stand on a dark window.
     @State private var isOver = false
-    @State private var beats = 0
-    @State private var passes = 0
+    /// How often it has gone round: the heart bounces, its echo fades, the light runs through the name, and then all is still for a while.
+    @State private var rounds = 0
     /// Counts the changes of the system's colours, so that the heart looks again.
     @State private var changes = 0
     @Environment(\.accessibilityReduceMotion) private var isCalm
@@ -236,7 +236,7 @@ struct MakerLine: View {
     var body: some View {
         HStack(spacing: 3.5) {
             Text("Made with")
-            Heart(colour: heart, isFull: isOver, isCalm: isCalm, beats: beats)
+            Heart(colour: heart, isFull: isOver, isCalm: isCalm, rounds: rounds)
             Text("by")
             name.overlay { if isOver && !isCalm { light } }
         }
@@ -252,16 +252,10 @@ struct MakerLine: View {
             if !Task.isCancelled { isOver = isUnder }
         }
         .task(id: isOver) {
-            // It fills first, and then it beats: about 60 times a minute, as a calm heart does.
+            // It fills first. A round is 2.7 s of movement and 2.3 s of rest.
             guard isOver, !isCalm else { return }
             try? await Task.sleep(for: .seconds(0.3))
-            var beat = 0
-            while !Task.isCancelled {
-                beats += 1
-                if beat % 4 == 0 { passes += 1 }
-                beat += 1
-                try? await Task.sleep(for: .seconds(1.05))
-            }
+            while !Task.isCancelled { rounds += 1; try? await Task.sleep(for: .seconds(5)) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in changes += 1 }
         .accessibilityElement(children: .ignore).accessibilityLabel("Made with love by Up So High")
@@ -277,11 +271,11 @@ struct MakerLine: View {
         }
     }
 
-    /// Now and then a heartbeat runs on through the name: a soft pink light, always the same one, that hardly changes the letters and
+    /// When the echo of the heart has gone, it runs on through the name: a soft pink light, always the same one, that hardly changes the letters and
     /// lies faintly around them.
     private var light: some View {
         let pink = Color(red: 1, green: 0.45, blue: 0.72), glow = isEvening ? 0.8 : 0.55
-        return Color.clear.keyframeAnimator(initialValue: -0.5, trigger: passes) { _, at in
+        return Color.clear.keyframeAnimator(initialValue: -0.5, trigger: rounds) { _, at in
             // Off to the side there is nothing to draw.
             if at > -0.32, at < 1.32 {
                 ZStack {
@@ -296,7 +290,7 @@ struct MakerLine: View {
             }
         } keyframes: { _ in
             MoveKeyframe(-0.35)
-            LinearKeyframe(-0.35, duration: 0.14)
+            LinearKeyframe(-0.35, duration: 1.15)
             CubicKeyframe(1.35, duration: 1.5)
         }
     }
@@ -306,30 +300,27 @@ struct MakerLine: View {
     }
 }
 
-/// The heart in that line: an outline, which fills from the middle and beats while the pointer is there.
+/// The heart in that line: an outline, which fills from the middle and gives a gentle bounce now and then while the pointer is there.
 struct Heart: View {
-    var colour: Color, isFull: Bool, isCalm: Bool, beats: Int
+    var colour: Color, isFull: Bool, isCalm: Bool, rounds: Int
 
-    /// One beat: the heart itself, and the push it sends out.
-    struct Beat { var size = 1.0, push = 1.0, strength = 0.0 }
+    /// One bounce: the heart itself, and the echo it sends out.
+    struct Bounce { var size = 1.0, echo = 1.0, strength = 0.0 }
 
-    /// It draws itself together, strikes hard, falls back, strikes again more softly, and comes to rest slowly.
-    @KeyframesBuilder<Beat> static var beat: some Keyframes<Beat> {
-        KeyframeTrack(\.size) {
-            CubicKeyframe(0.93, duration: 0.08); CubicKeyframe(1.27, duration: 0.10); CubicKeyframe(1.03, duration: 0.13)
-            CubicKeyframe(1.14, duration: 0.09); CubicKeyframe(0.985, duration: 0.18); CubicKeyframe(1, duration: 0.22)
-        }
-        KeyframeTrack(\.push) { LinearKeyframe(1.1, duration: 0.12); CubicKeyframe(2.05, duration: 0.55, startVelocity: 4.2, endVelocity: 0) }
-        KeyframeTrack(\.strength) { LinearKeyframe(0, duration: 0.12); LinearKeyframe(0.45, duration: 0.05); LinearKeyframe(0, duration: 0.42) }
+    /// It swells softly and sinks back past its size, once. The echo leaves it at the top and has faded when the light sets out.
+    @KeyframesBuilder<Bounce> static var bounce: some Keyframes<Bounce> {
+        KeyframeTrack(\.size) { CubicKeyframe(1.13, duration: 0.22); CubicKeyframe(0.975, duration: 0.26); CubicKeyframe(1, duration: 0.30) }
+        KeyframeTrack(\.echo) { LinearKeyframe(1.05, duration: 0.18); CubicKeyframe(1.85, duration: 0.95, startVelocity: 1.8, endVelocity: 0) }
+        KeyframeTrack(\.strength) { LinearKeyframe(0, duration: 0.18); LinearKeyframe(0.34, duration: 0.12); LinearKeyframe(0, duration: 0.80) }
     }
 
     var body: some View {
-        drawn(Beat()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Beat(), trigger: beats) { _, now in drawn(now) } keyframes: { _ in Self.beat } }
+        drawn(Bounce()).hidden().overlay { Color.clear.keyframeAnimator(initialValue: Bounce(), trigger: rounds) { _, now in drawn(now) } keyframes: { _ in Self.bounce } }
     }
 
-    func drawn(_ now: Beat) -> some View {
+    func drawn(_ now: Bounce) -> some View {
         ZStack {
-            Image(systemName: "heart").scaleEffect(now.push).opacity(isFull ? now.strength : 0)
+            Image(systemName: "heart").scaleEffect(now.echo).opacity(isFull ? now.strength : 0)
             Group {
                 Image(systemName: "heart")
                 Image(systemName: "heart.fill").scaleEffect(isFull || isCalm ? 1 : 0.3).opacity(isFull ? 1 : 0)
