@@ -30,8 +30,6 @@ Settings/BackdropPicker.swift | Color(red: Double(b[0]) / 255, green: Double(b[1
 Settings/BackdropPicker.swift | Color(white: 0.115) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: 0.88) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: scheme == .dark ? 0.30 : 0.74) | 1 | drawn: the lines of text in a small window
-Settings/Languages.swift | text 10 | 1 | open: not in the table of sizes
-Settings/SettingsPanes.swift | .red | 1 | open: a warning in the red of macOS, not that of Ink
 Settings/SettingsPanes.swift | text .callout | 1 | open: macOS picks the size, 12 today
 Settings/SettingsPanes.swift | text .caption | 1 | open: macOS picks the size, 10 today
 Settings/SettingsPanes.swift | text 10 | 1 | open: not in the table of sizes

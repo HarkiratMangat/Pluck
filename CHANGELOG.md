@@ -4,7 +4,10 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
-- Nothing changes in how Pluck looks or works. Its colours and text sizes are checked against the design document on every push, so they stay one set.
+- Coloured words are easier to read: "Allowed", "Recommended" and the warning about a shortcut that is taken. The state of a permission stands on a small pill.
+- The bottom line of History is level from end to end.
+- A shortcut is removed with the same icon as everything else.
+- Colours and text sizes are checked against the design document on every push, so they stay one set.
 
 ## 1.4.1
 

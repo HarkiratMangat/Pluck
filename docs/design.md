@@ -130,6 +130,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
 | Tidy, in History | the Clean Up wand | History |
+| Remove | `minus.circle` | a shortcut, a rule, an app, a phrase. Until 2026-12-29 a shortcut had a cross. The cross is only for emptying a search field |
 | Pinned | `pin`, `pin.fill` | History |
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
 | Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
@@ -163,7 +164,10 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
-| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill |
+| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill, and words that say something is wrong |
+| `greenWords` | `#236C39` | `#70DB8C` | words in green: "Allowed", "Recommended" |
+| `yellowWords` | `#845502` | `#FFCC47` | words in yellow: "Allowed after a restart" |
+| `greyWords` | `#5A5A62` | `#B8B8BF` | words in grey: "Off" |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 | `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
@@ -172,7 +176,8 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
 
 - They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`. **On light ground every ink has a contrast of about 3.6 to 1 on white**, no more: enough to see a thin icon, and as fresh as it gets. Yellow has to turn brown for that. Grey is deeper, since it has no colour to be seen by.
-- Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`.
+- Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`, and the state on a pill.
+- **A coloured word never takes the ink of an icon.** In light mode those are too pale to read, about 3.3 to 1. `Ink.words` gives the deeper one, at least 4.5 to 1, on a pill of the icon's ink too (2026-12-29, "sure we can do b"). Until then "Allowed", "Recommended" and the warning in Shortcuts had 3.3, 2.7 and 3.3, and the warning was macOS's red.
 - Switches, sliders, default buttons and chosen menu rows keep the system's accent colour.
 - The pointer has a blue of its own, `#0A86C8`, that shows on white and on black. It is used for nothing else.
 - Colour is never the only sign. There is always a word or a shape as well.
@@ -406,7 +411,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 - Right, **Copied**: a slip of paper. It lights up for 0.7 s when a setting has changed it.
 - Both sides are as tall as the longer text. A setting that matters to one kind of text brings up that example.
 
-**The language list** opens as a small window of 290 by 372: a search field, then Automatic with a green "Recommended", then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
+**The language list** opens as a small window of 290 by 372: a search field, then Automatic with "Recommended" on a green pill, then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
@@ -501,7 +506,7 @@ At the very foot of About, 26 from the edge, however tall the window is: "Made w
 - **Turned down (2026-12-28):** one patch of solid cloud with an outline of its own; an oval of light behind the words, which showed in the gaps; the day's colours in dark mode; a colour of its own for each cloud, which stood still; a light that crosses in 17 s, too much.
 
 ### Hints
-Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name, with its shortcut; those VoiceOver doesn't say twice. Cancel and Done, which everyone knows, have none.
+Every button says what it does when the pointer rests on it, and to VoiceOver. One short sentence that adds something to the name on the button: what happens, what it leaves alone, or that you're asked first. An icon alone gets its name in Title Case, as a button would, with its shortcut: Write Email, More Formatting, Tidy, Copy As. VoiceOver doesn't say those twice. Cancel and Done, which everyone knows, have none.
 
 **All of them are one bubble** (`App/Hint.swift`, `.hint` in place of `.help`). macOS's own slip comes up wherever the pointer happens to be, over the words next to it, and can't be placed.
 
@@ -509,11 +514,12 @@ Every button says what it does when the pointer rests on it, and to VoiceOver. O
 |---|---|---|
 | Where | the permission and connection pills have notes, everything else sentences | |
 | Ground | `bubble`, corners 8, 10 and 7 of room, shadow 22% | `bubble`, corners 10, 12 of room, shadow 28% |
-| Words | 11, at most 212 wide, and only as wide as the same number of lines needs, so that no word is left alone | 12 semibold with the state in its ink, 11, and what a click does in `detail`; 236 wide |
+| Words | 11, at most 212 wide, and only as wide as the same number of lines needs, so that no word is left alone | the name, 12 semibold, and the state on a pill beside it; 11; and what a click does in `detail`. 236 wide |
 
 - **It stands 7 from the button, in the middle of it**: above, where the hand doesn't cover it; below along the top of a window; to the right in the sidebar. Without room on the screen it goes to the other side.
 - It comes after 0.5 s, in 0.12 s, and leaves in 0.08 s. From one button to the next there is no second wait. A click, a key or scrolling ends it.
 - What can't be used has a hint too, and it says why.
+- **A state is a word on a pill** (`StatePill`), the same in every place: 11 medium in the deeper ink for words, on the icon's ink at 20%, 6 of room at the sides and 1 above and below. "Allowed" in a note, "Recommended" in the language list (his: "also implement the pill behind \"allowed\"", 2026-12-29).
 
 ### Quit pill
 Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
@@ -557,7 +563,7 @@ With Reduce Motion everything is simply there. Whether the sidebar is hidden is 
 | More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H, Link… ⌘K · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
 | Lists *(`list.bullet`)* | Bulleted ⇧⌘7, Numbered ⇧⌘9 · Indent ⌘], Outdent ⌘[ |
 | Tidy *(the Clean Up wand)* | Join Lines, Remove Blank Lines, Remove Extra Spaces, Use Plain Quotes and Dashes · Apply My Clean Up Settings |
-| Copy as | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
+| Copy As | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
 
 Tidy is what makes this Pluck and not a notes app: it mends what text off a screen usually needs, with the code that Clean Up already has. A tool works on what is selected, or else on all of the text, and Undo takes it back. Tables and code keep their lines.
 
@@ -593,6 +599,8 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 **The foot of the sidebar** says how many captures there are, and has **Clear History…** in small grey words: it is there, but never the first thing seen. It asks "Clear all saved captures?" and says that pinned ones stay, with a box to clear those too. The same in Settings.
 
 **The foot of the text** says how many words, characters and lines there are, or are selected, and at the right exactly when it was captured: "26 December 2026 at 10:24 PM". Never "3 days ago"; the headings in the list say that already. The order and the 12 or 24 hours follow the Mac's own settings. 11, `detail`.
+
+**Both feet are one line:** everything in them is 11, and its middle stands 17.5 from the edge (`HistoryStage.footLine`). Until 2026-12-29 the right side stood 2.5 lower, and "Clear History…" was 12.
 
 ### What macOS draws
 Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the window's own buttons are macOS's, in the look of the macOS that Pluck runs on: glass window buttons, blue tabs and wide switches from macOS 26 on, the older ones on 14 and 15. Decided 2026-12-27: "yeah the other changes are fine. i dont mind them".
@@ -678,6 +686,7 @@ Under a quarter of a second. It shows where something came from or that somethin
 - **Short, everyday words.** No jargon, no "please", no "simply".
 - "…" on a button means that Pluck will ask something first.
 - Pluck is "Pluck", never "the app", "we" or "I".
+- **American spelling in the app**, examples included: color, license, math, harbor (his choice, 2026-12-29). These documents may spell as they like.
 
 ## For everyone
 

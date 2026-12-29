@@ -107,13 +107,13 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "HARBOUR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    private static let example = "HARBOR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
 
     var body: some View {
         Pane {
             Card("Leave out") {
                 toggle(\.removesEmoji, "Emoji", nil)
-                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and maths stay.")
+                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and math stay.")
                 toggle(\.removesBullets, "Bullets and list numbers", nil)
                 toggle(\.removesBlankLines, "Blank lines", nil)
             }
@@ -344,7 +344,7 @@ struct ShortcutsPane: View {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
-                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(.red) }
+                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
                     }
                 }
             } footer: {
@@ -399,9 +399,9 @@ struct ShortcutField: View {
             .hint(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
             .accessibilityLabel("\(action.title) shortcut")
             .accessibilityValue(shortcut?.symbols.joined() ?? "None")
-            Button { preferences.shortcuts[action] = nil; stop() } label: { Image(systemName: "xmark.circle.fill") }
+            Button { preferences.shortcuts[action] = nil; stop() } label: { ControlIcon(.remove).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Ink.detail)
                 .opacity(shortcut == nil ? 0 : 1)
                 .disabled(shortcut == nil)
                 .accessibilityLabel("Remove shortcut").hint("Remove this shortcut", isSpoken: false)

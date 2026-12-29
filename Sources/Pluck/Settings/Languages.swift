@@ -168,8 +168,7 @@ struct LanguageList: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 7) {
                         Text("Automatic").fontWeight(isOn ? .semibold : .regular)
-                        Text("Recommended").font(.system(size: 10, weight: .medium)).foregroundStyle(Color(nsColor: Ink.green))
-                            .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color(nsColor: Ink.green).opacity(0.20)))
+                        StatePill("Recommended", Ink.green)
                     }
                     Text("Choose another only if it guesses wrong").font(.system(size: 11)).foregroundStyle(Ink.detail)
                 }

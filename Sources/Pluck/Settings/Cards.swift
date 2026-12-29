@@ -195,6 +195,16 @@ struct RemoveButton: View {
     var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").hint("Remove", isSpoken: false) }
 }
 
+/// How something stands, in a word or two on a pill of its ink.
+struct StatePill: View {
+    var word: String, ink: NSColor
+    init(_ word: String, _ ink: NSColor) { (self.word, self.ink) = (word, ink) }
+    var body: some View {
+        Text(word).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(nsColor: Ink.words(ink))).lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color(nsColor: ink).opacity(0.20)))
+    }
+}
+
 struct Labelled: View {
     var title: String, detail: String
     init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }

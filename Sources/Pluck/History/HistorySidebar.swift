@@ -19,7 +19,7 @@ struct HistorySidebar: View {
             field.padding(.horizontal, 9).padding(.top, 7).padding(.bottom, 6)
             list
             Rectangle().fill(.primary.opacity(0.10)).frame(height: 1)
-            foot.frame(height: 35).padding(.leading, 16).padding(.trailing, 8)
+            foot.frame(height: HistoryStage.footLine * 2).padding(.leading, 16).padding(.trailing, 8)
         }
         .frame(width: 240)
         .onChange(of: desk.wantsSearch) { focus = .search }
@@ -158,7 +158,7 @@ private struct FootButton<Words: View>: View {
         var isOver: Bool, isIcon: Bool
         @Environment(\.isEnabled) private var isEnabled
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label.font(.system(size: 12)).padding(.horizontal, isIcon ? 2 : 8).frame(minHeight: 24)
+            configuration.label.font(.system(size: 11)).padding(.horizontal, isIcon ? 2 : 8).frame(minHeight: 24)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isEnabled ? HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver) : .clear))
                 .contentShape(Rectangle()).opacity(isEnabled ? 1 : 0.4)
         }

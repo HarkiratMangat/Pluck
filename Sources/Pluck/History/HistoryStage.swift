@@ -8,6 +8,8 @@ import SwiftUI
 final class HistoryStage: NSView, NSPopoverDelegate {
     static let smallest = NSSize(width: 720, height: 360), usual = NSSize(width: 758, height: 586)
     private static let sidebar: CGFloat = 240, bar: CGFloat = 52, footHeight: CGFloat = 26
+    /// How far the middle of the words at the foot is from the edge, on both sides of the line.
+    static let footLine: CGFloat = 17.5
     /// How much of the hidden sidebar is in sight: at rest, with the pointer near, and out.
     private static let edge: CGFloat = 11, near: CGFloat = 25, full: CGFloat = 248
 
@@ -118,7 +120,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         scroll.frame.size = NSSize(width: room, height: max(0, H - Self.bar - Self.footHeight))
         nothing.frame.size = NSSize(width: room, height: 18)
         measure.sizeToFit(); date.sizeToFit()
-        date.frame.origin = NSPoint(x: W - 12 - date.frame.width, y: H - Self.footHeight + 4)
+        date.frame.origin = NSPoint(x: W - 12 - date.frame.width, y: H - Self.footLine - date.frame.height / 2)
         panel.frame.size = NSSize(width: Self.sidebar, height: floats ? max(0, H - 62 - 10) : H)
         cut.frame = panel.bounds
         list.frame = NSRect(x: 0, y: floats ? 14 : 46, width: Self.sidebar, height: max(0, cut.bounds.height - (floats ? 14 : 46)))
@@ -139,7 +141,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         // How far the text still is from where it was laid out.
         let away = isTucked ? 210 * e : 210 * (e - 1), from = isTucked ? 0 : Self.sidebar
         scroll.frame.origin = NSPoint(x: from + away, y: Self.bar + 1)
-        measure.frame.origin = NSPoint(x: from + text.left + away - 2, y: H - Self.footHeight + 4)
+        measure.frame.origin = NSPoint(x: from + text.left + away - 2, y: H - Self.footLine - measure.frame.height / 2)
         nothing.frame.origin = NSPoint(x: from + away * 0.57, y: (H - Self.bar) / 2 + Self.bar - 9)
         // The panel.
         guard let sheet = panel.layer, let hole = cut.layer else { return CATransaction.commit() }

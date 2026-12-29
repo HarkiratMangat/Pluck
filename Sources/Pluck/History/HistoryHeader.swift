@@ -8,9 +8,9 @@ struct HistoryTools: View {
             tool(.bold, "Bold ⌘B", isOn: desk.on.contains(.bold)) { desk.use(.look(.bold)) }
             tool(.italic, "Italic ⌘I", isOn: desk.on.contains(.italic)) { desk.use(.look(.italic)) }
             tool(.underline, "Underline ⌘U", isOn: desk.on.contains(.underline)) { desk.use(.look(.underline)) }
-            MenuTool(icon: .format, name: "More formatting", anchor: { desk.stage?.linkAnchor = $0 }) { desk.menu(.more) }
+            MenuTool(icon: .format, name: "More Formatting", anchor: { desk.stage?.linkAnchor = $0 }) { desk.menu(.more) }
             MenuTool(icon: .bullets, name: "Lists") { desk.menu(.lists) }
-            MenuTool(icon: .cleanUp, name: "Tidy up") { desk.menu(.tidy) }
+            MenuTool(icon: .cleanUp, name: "Tidy") { desk.menu(.tidy) }
             // Only on a Mac that has them.
             if Writing.hasWritingTools { tool(.writingTools, "Writing Tools") { desk.use(.writingTools) } }
         }
@@ -27,9 +27,9 @@ struct HistoryActions: View {
         let isPinned = desk.allPinned
         HStack(spacing: 10) {
             HeaderGroup {
-                if let link = desk.current?.link { HeaderButton(icon: .open, name: link.scheme == "mailto" ? "Write email" : "Open Link") { NSWorkspace.shared.open(link) } }
+                if let link = desk.current?.link { HeaderButton(icon: .open, name: link.scheme == "mailto" ? "Write Email" : "Open Link") { NSWorkspace.shared.open(link) } }
                 HeaderButton(icon: desk.hasCopied ? .done : .copy, name: "Copy ⇧⌘C") { desk.copy(desk.ids) }
-                MenuTool(icon: nil, name: "Copy as", anchor: { desk.stage?.shareAnchor = $0 }) { desk.menu(.copy) }
+                MenuTool(icon: nil, name: "Copy As", anchor: { desk.stage?.shareAnchor = $0 }) { desk.menu(.copy) }
             }
             HeaderGroup { HeaderButton(icon: isPinned ? .pinned : .pin, name: isPinned ? "Unpin" : "Pin") { desk.pin(desk.ids) } }
             HeaderGroup { HeaderButton(icon: .delete, name: "Delete ⌫") { desk.delete(desk.ids) } }
