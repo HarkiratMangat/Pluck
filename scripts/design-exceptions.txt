@@ -1,0 +1,40 @@
+# What check-design.py lets through: file | what | how often | why
+# doc: described in docs/design.md, outside its tables. drawn: part of a small picture. open: not decided yet.
+App/Glass.swift | Color(red: 0.122, green: 0.122, blue: 0.129) | 1 | doc: the tint of the dark sheet, under Glass
+App/Icon.swift | text h | 1 | drawn: letters inside an icon, as large as the icon needs
+App/MenuParts.swift | Color.systemRed | 1 | doc: the ground of Quit, under Quit pill
+App/Sky.swift | Color(red: 0.24, green: 0.18, blue: 0.36) | 1 | doc: the words on the sky by day, under Who makes it
+App/Sky.swift | Color(red: 0.89, green: 0.13, blue: 0.20) | 1 | doc: the heart by day, under Who makes it
+App/Sky.swift | Color(red: 1, green: 0.29, blue: 0.31) | 1 | doc: the heart in the evening, under Who makes it
+App/Sky.swift | Color(red: 1, green: 0.30, blue: 0.63) | 1 | doc: the light in the name, under Who makes it
+App/Sky.swift | Color(red: c.x, green: c.y, blue: c.z) | 1 | doc: the clouds, mixed from the colours under Who makes it
+App/Sky.swift | text 10.5 | 1 | open: not in the table of sizes
+App/Wallpaper.swift | NSColor(white: 0.10, alpha: 0.42) | 1 | doc: over the blurred wallpaper in dark mode, under Glass
+App/Welcome.swift | Color(white: 0.93) | 1 | open: the ground of a sample in the welcome
+App/Welcome.swift | NSColor(srgbRed: 0.985, green: 0.99, blue: 0.995, alpha: 1) | 1 | doc: the paper of the welcome picture, under Colour
+Capture/KeysTip.swift | text 11.5 | 1 | open: not in the table of sizes
+Capture/Overlay.swift | NSColor(white: 0.08, alpha: 0.9) | 1 | open: the ground of the label by the pointer
+History/HistorySidebar.swift | text .callout | 1 | open: macOS picks the size, 12 today
+History/HistoryStage.swift | NSColor(srgbRed: 0.169, green: 0.169, blue: 0.184, alpha: 1) | 2 | open: is bubble, written out by hand
+History/HistoryStage.swift | NSColor(srgbRed: 0.957, green: 0.961, blue: 0.965, alpha: 1) | 2 | open: is bubble, written out by hand
+History/HistoryStage.swift | text size | 1 | open: a size this check cannot read
+History/Looks.swift | NSColor(srgbRed: 1, green: 0.92, blue: 0.6, alpha: 1) | 1 | open: the highlight of a formatted copy, not the marker in the window
+History/Looks.swift | text NSFont(name: "Helvetica", size: 13) | 1 | open: the font of a formatted copy
+Settings/BackdropPicker.swift | .gray | 1 | drawn: only until the wallpaper is known
+Settings/BackdropPicker.swift | Color(red: 0.14, green: 0.133, blue: 0.145) | 1 | drawn: the small desktops under Window Background show what macOS makes
+Settings/BackdropPicker.swift | Color(red: 0.16, green: 0.79, blue: 0.25) | 1 | drawn: the green button of a small window
+Settings/BackdropPicker.swift | Color(red: 1, green: 0.37, blue: 0.34) | 1 | drawn: the red button of a small window
+Settings/BackdropPicker.swift | Color(red: 1, green: 0.62, blue: 0.26) | 1 | drawn: something for a small window to lie on
+Settings/BackdropPicker.swift | Color(red: 1, green: 0.74, blue: 0.18) | 1 | drawn: the yellow button of a small window
+Settings/BackdropPicker.swift | Color(red: Double(b[0]) / 255, green: Double(b[1]) / 255, blue: Double(b[2]) / 255) | 1 | drawn: the middle colour of the wallpaper
+Settings/BackdropPicker.swift | Color(white: 0.115) | 1 | drawn: the small desktops under Window Background show what macOS makes
+Settings/BackdropPicker.swift | Color(white: 0.88) | 1 | drawn: the small desktops under Window Background show what macOS makes
+Settings/BackdropPicker.swift | Color(white: scheme == .dark ? 0.30 : 0.74) | 1 | drawn: the lines of text in a small window
+Settings/Languages.swift | text 10 | 1 | open: not in the table of sizes
+Settings/SettingsPanes.swift | .red | 1 | open: a warning in the red of macOS, not that of Ink
+Settings/SettingsPanes.swift | text .callout | 1 | open: macOS picks the size, 12 today
+Settings/SettingsPanes.swift | text .caption | 1 | open: macOS picks the size, 10 today
+Settings/SettingsPanes.swift | text 10 | 1 | open: not in the table of sizes
+Settings/SettingsPanes.swift | text 11.5 | 1 | open: not in the table of sizes
+Settings/SettingsWindow.swift | .systemRed | 2 | doc: the ground of Quit in the sidebar, under What macOS draws
+Updates/Updater.swift | text .callout | 4 | open: macOS picks the size, 12 today

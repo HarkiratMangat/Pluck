@@ -166,6 +166,8 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
+| `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
+| `pointer` | `#0A86C8` | the same | the pointer while an area is drawn. Used for nothing else |
 | `marker` | `#FFCC47` at 35% | the same | Highlight, in the text of a capture |
 | `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
 
@@ -736,7 +738,7 @@ So that nobody has to try them again without a reason.
 ## Before it ships
 
 1. Does it follow the six rules? Could a new user find it without being told? Has the surface still only one thing between crop marks?
-2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
+2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? `scripts/check-design.py` tells, in the tests and on GitHub, and what it lets through stands in `scripts/design-exceptions.txt` with the reason. Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
 4. Settings: at 684 by 526, collapsed at 608 by 526, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
 5. The newest macOS by hand, everything. Then every window and every menu once on macOS 14, open and in sight: it lacks some of Apple's symbols and draws others differently.

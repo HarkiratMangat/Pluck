@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- Nothing changes in how Pluck looks or works. Its colours and text sizes are checked against the design document on every push, so they stay one set.
+
 ## 1.4.1
 
 - Nothing changes in how Pluck looks or works. Its own checks take half the time, every push is checked for private files and stray networking, and the check that keeps the handwriting helper offline can no longer miss anything.
