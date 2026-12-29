@@ -108,7 +108,7 @@ final class ResultCard {
     func show(_ message: Message, near area: CGRect?, isExample: Bool = false) {
         if !isExample { happened(message); if message.isProblem { Chime.fail() } }
         #if DEBUG
-        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return print("card:", String(describing: message).prefix(600)) }
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { Rehearsal.cards.append("\(message)"); return print("card:", String(describing: message).prefix(600)) }
         #endif
         let panel = panel ?? makePanel()
         self.panel = panel

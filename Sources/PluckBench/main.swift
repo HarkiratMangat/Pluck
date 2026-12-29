@@ -13,60 +13,48 @@ func distance(_ a: String, _ b: String) -> Int {
     }
     return row[b.count]
 }
-/// Pass or fail, for running after a change. Exits with 1 when anything is off.
-func check(_ engine: Engine) throws {
+/// Pass or fail, for running after a change.
+final class Tally {
     var failures = 0
     func expect(_ name: String, _ ok: Bool, _ got: @autoclosure () -> String = "") {
         print(ok ? "pass  \(name)" : "FAIL  \(name)\n\(got())")
         if !ok { failures += 1 }
     }
-    func text(_ image: CGImage, _ change: (inout TextOptions) -> Void = { _ in }) throws -> String {
-        var o = TextOptions(); change(&o)
-        return try engine.read(image).text(o)
-    }
+}
+
+/// What a model reads. Once for each model. `doubt` is where the app starts to doubt it.
+func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
+    func expect(_ name: String, _ ok: Bool, _ got: @autoclosure () -> String = "") { tally.expect(name, ok, got()) }
+    func text(_ image: CGImage, _ change: (inout TextOptions) -> Void = { _ in }) throws -> String { text(try engine.read(image), change) }
+    func text(_ page: Page, _ change: (inout TextOptions) -> Void = { _ in }) -> String { var o = TextOptions(); change(&o); return page.text(o) }
+    // Each picture is read once, however many things are asked about it.
+    let all = specimens(), pages = try all.map { try engine.read($0.render()) }
     var errors = 0, total = 0
-    for s in specimens() {
+    for (s, page) in zip(all, pages) {
         let truth = s.lines.joined(separator: "\n")
-        errors += distance(try text(s.render()).replacingOccurrences(of: "…", with: "..."), truth.replacingOccurrences(of: "…", with: "..."))
+        errors += distance(text(page).replacingOccurrences(of: "…", with: "..."), truth.replacingOccurrences(of: "…", with: "..."))
         total += truth.count
     }
     let rate = Double(errors) / Double(total) * 100
     expect(String(format: "specimens, %.2f%% wrong", rate), rate < 0.8)
     let columns = try text(columnsScene()) { $0.keepLineBreaks = false }
     expect("columns are read one after the other", columns.contains("the ferries stopped running before the end of November") && columns.contains("a man with a sledge went over twice a day"), columns)
-    let table = try text(tableScene()) { $0.tables = .tabs }
+    let priced = try engine.read(tableScene()), table = text(priced) { $0.tables = .tabs }
     expect("table cells are split by tabs", table.contains("Fountain pen\t1\t$48.50"), table)
-    let csv = try text(tableScene()) { $0.tables = .csv }
+    let csv = text(priced) { $0.tables = .csv }
     expect("a table as CSV", csv.contains("Fountain pen,1,$48.50") && csv.contains("\"Ink, blue\",2,$17.25"), csv)
-    let gaps = try text(gappyTableScene()) { $0.tables = .markdown }
+    let ferries = try engine.read(gappyTableScene()), gaps = text(ferries) { $0.tables = .markdown }
     expect("a table as Markdown, with its empty cells and the text around it", gaps == "Ferries this week\n\n| Island | Monday | Friday |\n| --- | --- | --- |\n| Skerry | 09:00 | 14:30 |\n| Hallan |  | 11:40 |\n| Northport | 07:15 |  |\n\nTickets are sold on board.", gaps)
-    let gapped = try text(gappyTableScene()) { $0.tables = .tabs }
+    let gapped = text(ferries) { $0.tables = .tabs }
     expect("empty cells keep their place between tabs", gapped.contains("Hallan\t\t11:40"), gapped)
     let wrapped = try text(wrappedTableScene()) { $0.tables = .csv }
     expect("wrapped cells stay in their row", wrapped == "Day,Plan,Who\nMonday,Fix the harbour gate and paint the benches,Ana\nTuesday,Rest,Everyone\nFriday,Market in the morning then fish by the boats,Ben", wrapped)
-    func line(_ text: String, _ sure: Float, _ y: CGFloat) -> TextLine { TextLine(text: text, confidence: sure, bounds: CGRect(x: 10, y: y, width: 300, height: 20)) }
-    func seen(_ text: String, _ y: CGFloat? = nil, _ sure: Float = 1) -> Sighting { Sighting(text, confidence: sure, bounds: y.map { CGRect(x: 12, y: $0, width: 290, height: 18) }) }
-    let mixed = Page([line("Ferry to Hallan", 0.99, 10), line("bat t h hey arerer", 0.6, 50), line("⌘ Paste", 0.7, 90), line("|| .:", 0.3, 130)])
-    let placed = mixed.joined(with: [seen("Ferrv to Hallan", 11), seen("but to a child they are", 51), seen("# Paste", 91), seen("Gate four", 171), seen("%x", 211, 0.3)]).text().replacingOccurrences(of: "\n\n", with: "\n")
-    expect("macOS counts only for lines in doubt, and for ones nobody saw", placed == "Ferry to Hallan\nbut to a child they are\n⌘ Paste\nGate four", placed)
-    let unplaced = Page([line("Ferry to Hallan at nine", 0.99, 10)]).joined(with: [seen("Ferrv to Hallan at nine"), seen("Harbour market")]).text()
-    expect("without places, only what is missing is added", unplaced.hasPrefix("Ferry to Hallan at nine") && unplaced.contains("Harbour market") && !unplaced.contains("Ferrv"), unplaced)
-    let greek = Page([line("Καλημέρα σε όλους", 0.6, 10)]).joined(with: [seen("KaAnuepa oe oAouc", 10)]).text()
-    expect("another script stays as Pluck read it", greek == "Καλημέρα σε όλους", greek)
-    let arabic = Page([line("تم نقل الاجتماع إلى الساعة", 0.95, 10)]).joined(with: [seen("تم نقل الاجتماع إلى الساعة 3", 10)]).text()
-    expect("Arabic is macOS's", arabic.contains("3"), arabic)
-    let doubt: Float = CommandLine.arguments[1].hasSuffix("fast") ? 0.88 : 0.95
-    let read = try specimens().map { try engine.read($0.render()) }, sure = read.filter { $0.isDoubtful || $0.wantsExtraReader(below: doubt) }.count
+    let sure = pages.filter { $0.isDoubtful || $0.wantsExtraReader(below: doubt) }.count
     expect("ordinary text never asks macOS or the extra reader", sure == 0, "\(sure) specimens do")
-    let letter = Page([line("hid did our forbears home from", 0.8, 10), line("the chase we giv him the", 0.85, 40)]), sign = Page([line("GEOX", 0.6, 10), line("NGEE ANN", 0.6, 40)])
-    expect("handwriting goes to the extra reader, a sign doesn't", letter.wantsExtraReader(below: 0.95) && !sign.wantsExtraReader(below: 0.95) && !Page([]).wantsExtraReader(below: 0.95) && !Page([line("تم نقل الاجتماع إلى الساعة", 0.9, 10)]).wantsExtraReader(below: 0.95))
-    let better = letter.replaced(by: "# A letter\n\nhide, did our forebears\nhome from the chase")?.text() ?? "nothing"
-    expect("its lines and paragraphs stay, its Markdown goes", better == "A letter\n\nhide, did our forebears\nhome from the chase", better)
-    expect("nothing, or far too much, isn't believed", letter.replaced(by: " \n") == nil && letter.replaced(by: String(repeating: "and so on ", count: 40)) == nil)
-    let notTable = try text(specimens()[0].render()) { $0.tables = .markdown }
+    let notTable = text(pages[0]) { $0.tables = .markdown }
     expect("prose is no table", !notTable.contains("|"), notTable)
-    let codeTable = try text(specimens()[8].render()) { $0.tables = .csv }
-    expect("nor is code", codeTable == (try text(specimens()[8].render())), codeTable)
+    let codeTable = text(pages[8]) { $0.tables = .csv }
+    expect("nor is code", codeTable == text(pages[8]), codeTable)
     let tilted = try text(scene(420, 120, [("Slide text at a slight tilt", 30, 80, 20, 8)]))
     expect("tilted text", tilted == "Slide text at a slight tilt", tilted)
     let sideways = try text(scene(120, 300, [("Vertical axis label", 70, 280, 16, 90)]))
@@ -87,14 +75,35 @@ func check(_ engine: Engine) throws {
     }
     let odd = try tryAwkward(engine, quiet: true)
     expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
-    let slowest = anyArea(2000)
-    expect("any area of any picture comes through", slowest.slowest < 150, "\(slowest)")
     let hand = try edges(engine, 240, slip: 1.6, seed: 7, verbose: false, quiet: true), every = hand["all"]!, exact = hand["exact"]!
     expect("selections by an unsteady hand, \(every.settled) of \(every.of) right, \(every.plain) when cut off", every.settled * 100 >= every.of * 82 && every.settled > every.plain)
     expect("careful selections stay as they were", exact.settled >= exact.plain - 1, "\(exact)")
     let art = ["⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀⠀⠀⡠⠒⠤⡀", "⠁⠀⠀⠈⠒⠊⠀⠀⠀⠈⠒⠊⠀⠀⠀⠈", "⠀⠀⢀⠔⠉⠢⡀⠀⠀⢀⠔⠉⠢⡀", "⠤⠔⠁⠀⠀⠀⠈⠢⠤⠊⠀⠀⠀⠈⠢"].joined(separator: "\n")
     let dots = try text(draw(360, 130, 2, .white) { (art as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 18)]) })
     expect("a picture made of dots", dots == art, dots)
+}
+
+/// What happens to the text and the pictures around a model. The same whichever one reads, so once is enough.
+func checkRest(_ tally: Tally) {
+    func expect(_ name: String, _ ok: Bool, _ got: @autoclosure () -> String = "") { tally.expect(name, ok, got()) }
+    func line(_ text: String, _ sure: Float, _ y: CGFloat) -> TextLine { TextLine(text: text, confidence: sure, bounds: CGRect(x: 10, y: y, width: 300, height: 20)) }
+    func seen(_ text: String, _ y: CGFloat? = nil, _ sure: Float = 1) -> Sighting { Sighting(text, confidence: sure, bounds: y.map { CGRect(x: 12, y: $0, width: 290, height: 18) }) }
+    let mixed = Page([line("Ferry to Hallan", 0.99, 10), line("bat t h hey arerer", 0.6, 50), line("⌘ Paste", 0.7, 90), line("|| .:", 0.3, 130)])
+    let placed = mixed.joined(with: [seen("Ferrv to Hallan", 11), seen("but to a child they are", 51), seen("# Paste", 91), seen("Gate four", 171), seen("%x", 211, 0.3)]).text().replacingOccurrences(of: "\n\n", with: "\n")
+    expect("macOS counts only for lines in doubt, and for ones nobody saw", placed == "Ferry to Hallan\nbut to a child they are\n⌘ Paste\nGate four", placed)
+    let unplaced = Page([line("Ferry to Hallan at nine", 0.99, 10)]).joined(with: [seen("Ferrv to Hallan at nine"), seen("Harbour market")]).text()
+    expect("without places, only what is missing is added", unplaced.hasPrefix("Ferry to Hallan at nine") && unplaced.contains("Harbour market") && !unplaced.contains("Ferrv"), unplaced)
+    let greek = Page([line("Καλημέρα σε όλους", 0.6, 10)]).joined(with: [seen("KaAnuepa oe oAouc", 10)]).text()
+    expect("another script stays as Pluck read it", greek == "Καλημέρα σε όλους", greek)
+    let arabic = Page([line("تم نقل الاجتماع إلى الساعة", 0.95, 10)]).joined(with: [seen("تم نقل الاجتماع إلى الساعة 3", 10)]).text()
+    expect("Arabic is macOS's", arabic.contains("3"), arabic)
+    let letter = Page([line("hid did our forbears home from", 0.8, 10), line("the chase we giv him the", 0.85, 40)]), sign = Page([line("GEOX", 0.6, 10), line("NGEE ANN", 0.6, 40)])
+    expect("handwriting goes to the extra reader, a sign doesn't", letter.wantsExtraReader(below: 0.95) && !sign.wantsExtraReader(below: 0.95) && !Page([]).wantsExtraReader(below: 0.95) && !Page([line("تم نقل الاجتماع إلى الساعة", 0.9, 10)]).wantsExtraReader(below: 0.95))
+    let better = letter.replaced(by: "# A letter\n\nhide, did our forebears\nhome from the chase")?.text() ?? "nothing"
+    expect("its lines and paragraphs stay, its Markdown goes", better == "A letter\n\nhide, did our forebears\nhome from the chase", better)
+    expect("nothing, or far too much, isn't believed", letter.replaced(by: " \n") == nil && letter.replaced(by: String(repeating: "and so on ", count: 40)) == nil)
+    let slowest = anyArea(2000)
+    expect("any area of any picture comes through", slowest.slowest < 150, "\(slowest)")
     func tidy(_ name: String, _ text: String, _ wanted: String, _ set: (inout Polish) -> Void) {
         var p = Polish()
         set(&p)
@@ -162,7 +171,6 @@ func check(_ engine: Engine) throws {
     agree("a single letter inside a word", "X", ["Extensions"], "X")
     agree("a short word with a slip", "naive", ["a naïve plan"], "naïve")
     agree("nothing to compare with", "Hello", [""], "Hello")
-    if failures > 0 { exit(1) }
 }
 /// What is left once the models are let go, which is what a menu bar app costs all day.
 func memory(_ directory: URL) throws {
@@ -287,10 +295,18 @@ func run() throws {
     if let i = args.firstIndex(of: "--set") { return try readSet(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2])) }
     if let i = args.firstIndex(of: "--join") { return try joinSet(URL(fileURLWithPath: args[1]), args[(i + 1)...].map { URL(fileURLWithPath: $0) }) }
     if args.contains("--memory") { return try memory(URL(fileURLWithPath: args[1])) }
+    if args.contains("--check") {  // One model or several: PluckBench Models/balanced Models/fast --check. Exits with 1 when anything is off.
+        let tally = Tally(), models = args.dropFirst().filter { !$0.hasPrefix("-") }
+        checkRest(tally)
+        for model in models {
+            print("— \(model)")
+            try autoreleasepool { try checkReading(Engine(directory: URL(fileURLWithPath: model)), doubt: model.hasSuffix("fast") ? 0.88 : 0.95, tally) }
+        }
+        exit(tally.failures > 0 || models.isEmpty ? 1 : 0)
+    }
     let t0 = CFAbsoluteTimeGetCurrent()
     let engine = try Engine(directory: URL(fileURLWithPath: args[1]))
     print(String(format: "load %.0f ms", (CFAbsoluteTimeGetCurrent() - t0) * 1000))
-    if args.contains("--check") { return try check(engine) }
     if let i = args.firstIndex(of: "--any") { print(anyArea(Int(args[i + 1])!)); return }
     if args.contains("--awkward") { let r = try tryAwkward(engine); print("\(r.right) right, \(r.worse) worse"); return }
     if let i = args.firstIndex(of: "--edges") { for slip in [0.8, 1.6, 2.6] as [CGFloat] { print("slip \(slip) pt"); _ = try edges(engine, Int(args[i + 1])!, slip: slip, seed: UInt64(args.count > i + 2 ? args[i + 2] : "") ?? 7, verbose: args.contains("-v")) }; return }

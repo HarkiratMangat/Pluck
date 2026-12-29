@@ -28,7 +28,9 @@ libraries=(); while IFS= read -r -d '' a; do libraries+=("$a"); done < <(find "$
 clang++ -std=c++17 -Oz -Wall -Wextra -arch arm64 -mmacosx-version-min="$macos" -isystem "$source/include" -isystem "$source/ggml/include" -isystem "$source/tools/mtmd" \
   Sources/Scribe/main.cpp "${libraries[@]}" -framework Metal -framework MetalKit -framework Foundation -framework Accelerate -Wl,-dead_strip -o "$work/scribe"
 strip -x "$work/scribe"
-if nm -u "$work/scribe" | grep -qE '_(socket|connect|getaddrinfo|gethostbyname|CFSocketCreate|popen|system|posix_spawn|execv[pe]*)$'; then
+# Not a pipe: grep -q stops at the first match, which can end nm early, and with pipefail that would look like no match.
+calls=$(nm -u "$work/scribe")
+if grep -qE '_(socket|connect|getaddrinfo|gethostbyname|CFSocketCreate|popen|system|posix_spawn|execv[pe]*)$' <<< "$calls"; then
   echo "The helper could go online or start other programs. Not used." >&2; exit 1
 fi
 { cat "$source/LICENSE"; for l in "$source"/licenses/LICENSE-*; do [ -f "$l" ] && { echo; echo "$(basename "$l"):"; cat "$l"; }; done; } > Vendor/scribe/LICENSE

@@ -10,7 +10,7 @@ keeper=$(codesign -dvvv Resources/Helpers/app.pluck.mac.keeper.xpc 2>&1)
 [[ $'\n'"$keeper"$'\n' == *$'\nCDHash=a0b0feec179a8af3d466259c22cb4e9247ae5342\n'* ]] && codesign --verify --strict Resources/Helpers/app.pluck.mac.keeper.xpc || { echo "The key service has changed. Restore it." >&2; exit 1; }
 VERSION="$version" SIGN_IDENTITY="${SIGN_IDENTITY:-Pluck}" scripts/make-app.sh
 scripts/build.sh PluckBench
-for model in balanced fast; do .build/out/Products/Release/PluckBench "Models/$model" --check; done
+.build/out/Products/Release/PluckBench Models/balanced Models/fast --check
 # Nothing in the app may know an address to report to.
 if grep -rlaE 'events\.data\.microsoft|OneCollector' dist/Pluck.app; then echo "Telemetry code in the app." >&2; exit 1; fi
 rm -f "dist/Pluck-$version.zip"

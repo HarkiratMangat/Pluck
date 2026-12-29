@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.4.1
+
+- Nothing changes in how Pluck looks or works. Its own checks take half the time, every push is checked for private files and stray networking, and the check that keeps the handwriting helper offline can no longer miss anything.
+
 ## 1.4.0
 
 - **A new look.** A new app icon: a slip of glass with lines of text, lifted out from between its crop marks. Every icon in the menu, the notification and Settings is now drawn as one set, in fresher colours, and each colour means one thing everywhere.
