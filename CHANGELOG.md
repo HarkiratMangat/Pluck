@@ -2,9 +2,9 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.4.1
 
-- Nothing changes in the app itself. Its own checks run in about half the time, so changes can reach you sooner.
+- Nothing changes in how Pluck looks or works. Its own checks take half the time, every push is checked for private files and stray networking, and the check that keeps the handwriting helper offline can no longer miss anything.
 
 ## 1.4.0
 
