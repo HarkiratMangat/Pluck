@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- Nothing changes in the app itself. Its own checks run in about half the time, so changes can reach you sooner.
+
 ## 1.4.0
 
 - **A new look.** A new app icon: a slip of glass with lines of text, lifted out from between its crop marks. Every icon in the menu, the notification and Settings is now drawn as one set, in fresher colours, and each colour means one thing everywhere.
