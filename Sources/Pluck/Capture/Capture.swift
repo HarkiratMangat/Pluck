@@ -426,7 +426,8 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
-        let outcome = intent.pastesInto.map(Paster.paste)
+        // Nobody can see what a QR code says before it is typed, and in Terminal it could run. Such text is only copied.
+        let outcome = result.codes.isEmpty ? intent.pastesInto.map(Paster.paste) : nil
         let what: Copied = if added { .added }
             else if outcome == .pasted { .pasted }
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }

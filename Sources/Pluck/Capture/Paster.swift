@@ -25,11 +25,14 @@ enum Paster {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app else { return .movedOn }
         let keys = keys()
         guard keys.count == 2 else { return .notAllowed }
+        let written = Place.clipboard.changeCount
         // The selection has only just given the keyboard back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             #if DEBUG
             if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return pressed = keys }
             #endif
+            // A moment is enough to go elsewhere, or for something else to be copied.
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app, Place.clipboard.changeCount == written else { return }
             keys.forEach { $0.post(tap: .cgSessionEventTap) }
         }
         return .pasted
