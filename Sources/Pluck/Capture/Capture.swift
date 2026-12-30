@@ -7,6 +7,9 @@ struct Intent: Equatable {
     var joinsLines = false
     var addsToClipboard = false
     var isUnsaved = false
+    var isFormula = false
+    /// The app that gets the text typed in as well.
+    var pastesInto: pid_t?
     var source = Source.screen
     enum Source { case screen, lastArea, image }
 }
@@ -93,7 +96,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         under?.makeFirstResponder(under?.surface)
         Ink.crosshair.set()
         // Captures that were started to add or to join have their key already.
-        if !intent.addsToClipboard, !intent.joinsLines, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
+        if !intent.addsToClipboard, !intent.joinsLines, !intent.isFormula, intent.pastesInto == nil, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
         // Windows below may still be handing the pointer back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.panels.isEmpty == false { Ink.crosshair.set() } }
         if frozen.isEmpty {
@@ -107,6 +110,12 @@ final class CaptureController: NSObject, OverlayDelegate {
             }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(lostKeyboard(_:)), name: NSWindow.didResignKeyNotification, object: nil)
+    }
+
+    func beginFormula() {
+        // Without the model there is nothing to capture with, and this is where it is to be had.
+        guard isSelecting || FormulaReader.isHere else { return Windows.shared.showSettings(.text) }
+        begin(Intent(isFormula: true))
     }
 
     func cancel() {
@@ -159,13 +168,15 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     private func resolved(_ modifiers: NSEvent.ModifierFlags) -> Intent {
         var i = intent
+        if i.isFormula { return i }
         if modifiers.contains(.option) { i.joinsLines.toggle() }
-        if modifiers.contains(.shift) { i.addsToClipboard = true }
+        // Pasting would bring what was copied before along.
+        if modifiers.contains(.shift), i.pastesInto == nil { i.addsToClipboard = true }
         return i
     }
 
     func overlay(_ view: OverlayView, isResting rect: CGRect) {
-        guard let panel = view.window as? OverlayPanel, early?.rect != rect else { return }
+        guard let panel = view.window as? OverlayPanel, early?.rect != rect, !intent.isFormula else { return }
         early?.work.cancel()
         early = (rect, panel.displayID, .now, read(rect, display: panel.displayID, scale: panel.backingScaleFactor))
     }
@@ -178,9 +189,9 @@ final class CaptureController: NSObject, OverlayDelegate {
         let ready = early.flatMap { $0.rect == rect && $0.display == panel.displayID && $0.taken.timeIntervalSinceNow > -1.5 ? $0.work : nil }
         // An outdated one would only stand in the way of the one that counts.
         if ready == nil { early?.work.cancel() }
-        let work = ready ?? read(rect, display: panel.displayID, scale: panel.backingScaleFactor)
+        let work = ready ?? read(rect, display: panel.displayID, scale: panel.backingScaleFactor, isFormula: final.isFormula)
         early = nil
-        Preferences.shared.lastArea = (panel.displayID, rect)
+        if !final.isFormula { Preferences.shared.lastArea = (panel.displayID, rect) }
 
         // Gone the moment the button is up. Whatever comes next happens out of sight, and the notification reports it.
         let area = CGRect(x: panel.frame.minX + rect.minX, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
@@ -198,7 +209,7 @@ final class CaptureController: NSObject, OverlayDelegate {
     /// can then be seen whole. What lies out there is never read otherwise.
     private static let around: CGFloat = 32
 
-    private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat) -> Task<Result, Error> {
+    private func read(_ rect: CGRect, display: CGDirectDisplayID, scale: CGFloat, isFormula: Bool = false) -> Task<Result, Error> {
         let more = rect.insetBy(dx: -Self.around, dy: -Self.around).intersection(CGRect(origin: .zero, size: CGDisplayBounds(display).size))
         func pixels(_ r: CGRect) -> CGRect { CGRect(x: r.minX * scale, y: r.minY * scale, width: r.width * scale, height: r.height * scale).integral }
         let area = pixels(rect.offsetBy(dx: -more.minX, dy: -more.minY))
@@ -206,7 +217,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         let hidden = Set(panels.flatMap(\.windowIDs)).union(leftovers)
         let still = frozen[display], content = content
         let model = Preferences.shared.model, codes = Preferences.shared.readsCodes, language = Preferences.shared.language
-        let exact = Preferences.shared.usesExactText && SharedWords.isAllowed
+        let exact = !isFormula && Preferences.shared.usesExactText && SharedWords.isAllowed
         return Task {
             let image: CGImage, owners: Set<String>
             // A frozen screen shows a moment that the apps have left behind.
@@ -226,6 +237,11 @@ final class CaptureController: NSObject, OverlayDelegate {
             }
             Trace.mark("picture taken")
             try Task.checkCancellation()
+            if isFormula {
+                var result = try await FormulaReader.result(image.cropping(to: area) ?? image, model: model, language: language)
+                result.owners = owners
+                return result
+            }
             var result = try await Reader.shared.read(image, area: area, model: model, language: language, codes: codes)
             result.owners = owners
             var isExact = false
@@ -308,6 +324,10 @@ final class CaptureController: NSObject, OverlayDelegate {
     }
 
     func read(_ image: CGImage) { read([{ image }]) }
+    #if DEBUG
+    /// So that pasting can be tried with a file, without the screen.
+    static var pastesFiles: pid_t?
+    #endif
 
     func read(_ pages: [() -> CGImage?]) {
         if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
@@ -326,7 +346,11 @@ final class CaptureController: NSObject, OverlayDelegate {
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
-                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: Intent(source: .image), near: nil, owners: nil)
+                var intent = Intent(source: .image)
+                #if DEBUG
+                intent.pastesInto = Self.pastesFiles
+                #endif
+                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: intent, near: nil, owners: nil)
             }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
@@ -377,10 +401,11 @@ enum Delivery {
         let preferences = Preferences.shared
         var options = preferences.textOptions
         if intent.joinsLines { options.keepLineBreaks.toggle() }
-        let text = result.text(options)
+        // LaTeX is left as it is. Clean Up would take its signs apart.
+        let text = result.formula ?? result.text(options)
         Trace.mark("laid out")
-        if let script = result.page.unreadable, result.codes.isEmpty {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !ReaderDownload.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
+        if let script = result.page.unreadable, result.codes.isEmpty, result.formula == nil {
+            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !Parcel.handwriting.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
             return false
         }
         guard !text.isEmpty else {
@@ -401,7 +426,7 @@ enum Delivery {
         (untouched.tables, untouched.polish) = (.text, Polish())
         // And as it stood each time before an app, macOS or the extra reader had its say.
         let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
-        let isPrivate = intent.isUnsaved || ([text, options == untouched ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
+        let isPrivate = intent.isUnsaved || ([text, options == untouched && result.formula == nil ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
@@ -415,16 +440,22 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
+        // Nobody can see what a QR code says before it is typed, and in Terminal it could run. Such text is only copied.
+        let outcome = result.codes.isEmpty ? intent.pastesInto.map(Paster.paste) : nil
         let what: Copied = if added { .added }
+            else if outcome == .pasted { .pasted }
+            else if result.formula != nil { .formula }
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
-        let message = ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
-        if preferences.showsResult { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
+        let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)
+            : ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
+        // That nothing was pasted is said whatever the settings are.
+        if preferences.showsResult || outcome == .notAllowed { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-            .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            .announcement: (added ? "Added to clipboard: " : outcome == .pasted ? "Pasted: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
         Trace.mark("shown")
         return true

@@ -193,6 +193,11 @@ final class Windows: NSObject, NSWindowDelegate {
     }
 }
 
+/// Lies on top without the keyboard, and its buttons work with the first click all the same.
+private final class FirstClickView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 enum LoginItem {
     /// macOS takes a while to say, so nothing that is drawn waits for it.
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }

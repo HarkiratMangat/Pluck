@@ -38,7 +38,7 @@ cp Vendor/scribe/scribe "$app/Contents/Helpers/scribe"
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp $icon "$app/Contents/Resources/AppIcon.icns"
-cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
+cp Resources/Sounds/Failed.flac CHANGELOG.md "$app/Contents/Resources/"  # The changelog is what the Updates tab shows.
 {
   echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
   echo "Source code: https://github.com/HarkiratMangat/Pluck"
@@ -50,6 +50,8 @@ cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
   echo; echo "llama.cpp, copyright 2023-2026 The ggml authors, MIT License. It runs the extra reader for handwriting. The reader itself,"
   echo "PaddleOCR-VL, copyright PaddlePaddle Authors, Apache License 2.0, isn't part of Pluck. Pluck downloads it when you ask for it."
+  echo "PP-FormulaNet_plus-S, copyright PaddlePaddle Authors, Apache License 2.0, isn't part of Pluck either. Modified for Pluck: its numbers"
+  echo "were stored in 8 bits, and its words as a plain list."
   echo; cat Vendor/scribe/LICENSE
   echo; echo "The sound for a problem is made from \"UI click - bubble pop\" by Brukowskij."
 } > "$app/Contents/Resources/Licenses.txt"

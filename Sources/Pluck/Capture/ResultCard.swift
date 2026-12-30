@@ -4,11 +4,13 @@ import SwiftUI
 
 /// What a capture brought. The notification says this much and never shows the text itself, which others may see.
 enum Copied: Equatable {
-    case text, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
+    case text, pasted, formula, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
 
     var title: String {
         switch self {
         case .text: "Text copied"
+        case .pasted: "Text pasted"
+        case .formula: "Formula copied"
         case .lastArea: "Last area copied"
         case .image: "Image text copied"
         case .added: "Added to clipboard"
@@ -20,7 +22,8 @@ enum Copied: Equatable {
     }
     var icon: Icon {
         switch self {
-        case .text: .text
+        case .text, .pasted: .text
+        case .formula: .formula
         case .lastArea: .again
         case .image: .picture
         case .added: .added
@@ -38,7 +41,8 @@ enum Copied: Equatable {
         switch self {
         case .link(let url): return url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
         case .email: return ""
-        case .added where Entry(text: text).link?.host != nil: return Copied.link(Entry(text: text).link!).detail(text)
+        case .formula: return "As LaTeX"
+        case .added where Entry(text: text).link?.host != nil, .pasted where Entry(text: text).link?.host != nil: return Copied.link(Entry(text: text).link!).detail(text)
         case .table(let style): return [.csv: "As CSV", .markdown: "As Markdown", .tabs: "With tabs"][style] ?? ""
         default:
             let lines = text.split(separator: "\n").count, words = text.split(whereSeparator: \.isWhitespace).count
@@ -61,6 +65,8 @@ final class ResultCard {
         case nothing
         case failure(String, String)
         case note(String, String, Icon, NSColor)
+        /// Found by itself. A click shows what is new.
+        case update(String)
 
         /// What the notification and the menu bar both show. Nothing while it is still reading.
         var icon: Icon? {
@@ -70,6 +76,7 @@ final class ResultCard {
             case .nothing: .nothing
             case .failure: .failure
             case .note(_, _, let icon, _): icon
+            case .update: .update
             }
         }
         var ink: NSColor {
@@ -78,6 +85,7 @@ final class ResultCard {
             case .copied(_, let what, _, let isPrivate): isPrivate ? Ink.magenta : what.color
             case .failure: Ink.red
             case .note(_, _, _, let ink): ink
+            case .update: Ink.teal
             }
         }
         var isProblem: Bool { switch self { case .nothing, .failure: true; default: false } }
@@ -98,6 +106,7 @@ final class ResultCard {
     private var turn = 0
     var windowID: CGWindowID? { panel.flatMap { $0.isVisible ? CGWindowID($0.windowNumber) : nil } }
     var openEntry: (Entry) -> Void = { _ in }
+    var openUpdates: () -> Void = {}
     /// Told of everything that is shown, and of successes that nobody wants to see a notification for.
     var happened: (Message) -> Void = { _ in }
 
@@ -157,6 +166,7 @@ final class ResultCard {
         switch message {
         case .copied(let entry, _, _, _): entry.link == nil ? 2 * stay.factor : min(8, max(3, 4 * stay.factor))
         case .failure: min(10, 5 * max(1, stay.factor))
+        case .update: min(10, max(4, 5 * stay.factor))
         default: 2.2 * stay.factor
         }
     }
@@ -194,6 +204,9 @@ final class ResultCard {
         }, follow: { [weak self] url in
             self?.hide()
             NSWorkspace.shared.open(url)
+        }, update: { [weak self] in
+            self?.hide()
+            self?.openUpdates()
         }))
         return panel
     }
@@ -216,6 +229,7 @@ struct CardView: View {
     var hover: (Bool) -> Void
     var open: (Entry) -> Void
     var follow: (URL) -> Void
+    var update: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOver = false
     @State private var isOverLink = false
@@ -243,6 +257,7 @@ struct CardView: View {
             else { (what.title, [what.detail(entry.text), "not saved"].filter { !$0.isEmpty }.joined(separator: ", ")) }
         case .nothing: ("No text found", "Try a slightly larger area")
         case .failure(let title, let detail), .note(let title, let detail, _, _): (title, detail)
+        case .update(let version): ("Pluck \(version) is ready", "Click to see what’s new")
         }
     }
     private var ink: Color { Color(nsColor: state.message.ink) }
@@ -270,6 +285,9 @@ struct CardView: View {
                 }
             }
             .animation(.easeOut(duration: 0.12), value: [isOver, isOverLink])
+        } else if case .update = state.message {
+            Button(action: update) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
+                .background(.primary.opacity(isOver ? 0.06 : 0)).onHover { isOver = $0 }.animation(.easeOut(duration: 0.12), value: isOver)
         } else { words }
     }
 

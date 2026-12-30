@@ -17,7 +17,7 @@ enum Rehearsal {
         guard let script = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] else { return }
         setbuf(stdout, nil)
         Task {
-            for step in script.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) { await perform(step) }
+            for step in script.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !step.isEmpty { await perform(step) }
         }
     }
 
@@ -45,9 +45,19 @@ enum Rehearsal {
         case "wait": try? await Task.sleep(for: .milliseconds(Int(words[1])!))
         case "say": print("## \(step.dropFirst(4))")  // Several things tried in one start of the app: what follows belongs to this one.
         case "shown": // shown copied|nothing|failure: until such a notification has come
-            await wait(3) { cards.contains { $0.hasPrefix(words[1]) } }
+            await wait(10) { cards.contains { $0.hasPrefix(words[1]) } }
         case "begin": CaptureController.shared.begin()
         case "begin-append": CaptureController.shared.begin(Intent(addsToClipboard: true))
+        case "begin-paste": CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
+        case "pasting": // pasting yes|no|elsewhere|off: files are pasted from now on, with or without the permission, or after a change of app
+            Paster.pretend = words[1] == "off" ? nil : words[1] != "no"
+            Paster.pretendFront = words[1] == "off" ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 2
+            CaptureController.pastesFiles = words[1] == "elsewhere" ? 1 : Paster.pretendFront
+        case "pressed": // which keys would have been pressed since the last time, as another app would see them
+            try? await Task.sleep(for: .milliseconds(120))
+            await wait(3) { !Paster.isAboutToPress }
+            print("pressed", Paster.pressed.compactMap { e in NSEvent(cgEvent: e).map { ($0.type == .keyDown ? "down " : "up ") + ($0.modifierFlags.contains(.command) ? "⌘" : "") + ($0.charactersIgnoringModifiers ?? "") } })
+            Paster.pressed = []
         case "begin-join": CaptureController.shared.begin(Intent(joinsLines: true))
         case "again": CaptureController.shared.again()
         case "set":
@@ -111,6 +121,26 @@ enum Rehearsal {
             for _ in 0..<100 { if case .checking = Updater.shared.state { try? await Task.sleep(for: .milliseconds(50)) } else { break } }
             print("update: \(Updater.shared.state)".prefix(170))
             if case .available(let r) = Updater.shared.state { print("size: \(r.size)") }
+        case "weekly": // weekly on|off|due|ago N: the check that nobody presses. `due` is what the clock does every hour
+            switch words[1] {
+            case "on": Preferences.shared.checksWeekly = true
+            case "off": Preferences.shared.checksWeekly = false
+            case "ago": Place.defaults.set(Date().addingTimeInterval(-86400 * Double(words[2])!), forKey: "lastUpdateCheck")
+            case "skip": Updater.shared.skip()
+            case "blocked", "overtaken":
+                Updater.isSlow = true
+                Updater.shared.checkIfDue()
+                try? await Task.sleep(for: .milliseconds(100))
+                if words[1] == "blocked" { Preferences.shared.blocksInternet = true } else { Updater.shared.check(); Updater.shared.cancel() }
+            default: Updater.shared.checkIfDue()
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            print("weekly \(Preferences.shared.checksWeekly): \(Updater.shared.state)".prefix(90), "news", Updater.shared.news.map(\.version), "says", Preferences.shared.checksWeekly ? Updater.nextCheck() : Updater.lastCheck(), "waiting", Updater.shared.waiting ?? "none", "told", cards.filter { $0.hasPrefix("update") }.count)
+        case "pretend": Updater.shared.pretend(words[1]) // idle|checking|current|new|told|loading|installing|failed: the Updates tab as it would be then
+        case "retry": Updater.shared.retry(); await Updater.shared.settle(); print("retried: \(Updater.shared.state)".prefix(120))
+        case "news": print("news", Updater.shared.news.first?.notes.map { Change($0).kind?.rawValue ?? "none" } ?? [], "risky", Updater.shared.isRiskyToGoBack)
+        case "editions": print("editions", Edition.own.map { "\($0.version) \($0.changes.count)" }, "without a kind", Edition.own.flatMap(\.changes).filter { $0.kind == nil }.map(\.text))
+        case "notes": print("notes", Updater.shared.news.map { "\($0.version): " + $0.notes.joined(separator: " | ") }.joined(separator: " || "))
         case "install", "goback":
             let chosen: Updater.Release? = if words[0] == "goback" { Updater.shared.previous } else if case .available(let r) = Updater.shared.state { r } else { nil }
             guard let release = chosen else { return print("nothing to install") }
@@ -337,6 +367,14 @@ enum Rehearsal {
             }
             try? JSONSerialization.data(withJSONObject: ["results": results]).write(to: URL(fileURLWithPath: words[2]))
             print("read \(results.count)")
+        case "formula": // formula file: read as LaTeX, by the same way as a selection
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1])) else { return print("no file") }
+            let start = CFAbsoluteTimeGetCurrent()
+            do {
+                let result = try await FormulaReader.result(image, model: Preferences.shared.model, language: Preferences.shared.language)
+                print("formula in \(Int((CFAbsoluteTimeGetCurrent() - start) * 1000)) ms: \(result.formula!)")
+                _ = Delivery.deliver(result, intent: Intent(isFormula: true), near: nil, owners: nil)
+            } catch { print("no formula: \(error.localizedDescription)") }
         case "reader": // reader start|stop|state|wait|cut: the download of the extra reader. `cut` waits until some of it is here
             let d = ReaderDownload.shared
             switch words[1] {
@@ -346,7 +384,7 @@ enum Rehearsal {
             case "cut": for _ in 0..<200 { if case .loading(let n) = d.state, n > 0 { break }; try? await Task.sleep(for: .milliseconds(20)) }
             default: break
             }
-            print("reader \(d.state), here \(ReaderDownload.isHere), on \(ExtraReader.isOn), intact \(words[1] == "state" && ReaderDownload.isHere && ReaderDownload.areIntact())")
+            print("reader \(d.state), here \(Parcel.handwriting.isHere), on \(ExtraReader.isOn), intact \(words[1] == "state" && Parcel.handwriting.isHere && Parcel.handwriting.areIntact())")
         case "picture": // picture history|cleanup|kept|welcome|card|link|unsaved|nothing|failure file [dark]: other windows as pictures, without showing them
             let view: NSView, size: NSSize
             switch words[1] {
@@ -402,6 +440,47 @@ enum Rehearsal {
             windows[1].orderOut(nil); windows[2].orderFrontRegardless()
             try? await Task.sleep(for: .seconds(1.6))
             windows.forEach { $0.orderOut(nil) }
+        case "film": // film [dark]: the moving picture in the README, each of its frames held until /tmp/frame names a later one, and numbered below
+            let isDark = words.contains("dark"), look = NSAppearance(named: isDark ? .darkAqua : .aqua), corner = NSScreen.main!.frame.origin
+            let stage = NSRect(x: corner.x + 40, y: corner.y + 240, width: 860, height: 400), poster = NSRect(x: stage.minX + 24, y: stage.minY + 76, width: 500, height: 248)
+            let text = "Harbor Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine", state = ResultCard.State()
+            (state.isShown, state.message) = (true, .copied(Entry(text: text), .text, isKept: true))
+            let ink = InkView(frame: NSRect(origin: .zero, size: stage.size), scale: 2, frozen: nil), scene = FilmScene.Now(), room = CardView.room
+            func sheet(_ frame: NSRect, _ view: NSView) -> NSPanel {
+                let w = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                (w.contentView, w.isOpaque, w.backgroundColor, w.hasShadow, w.level, w.ignoresMouseEvents, w.isReleasedWhenClosed) = (view, false, .clear, false, .floating, true, false)
+                w.appearance = look
+                return w
+            }
+            let place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 14 + CardView.margin - room.height, width: room.width, height: room.height)
+            let back = sheet(NSRect(x: stage.minX, y: stage.minY - 60, width: 860, height: 460), NSHostingView(rootView: FilmScene(now: scene))), picture = sheet(poster, NSHostingView(rootView: Poster().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)))), front = sheet(stage, ink)  // The whole screen goes dim, as it really does.
+            let keys = sheet(NSRect(x: stage.minX, y: stage.minY, width: 860, height: 70), NSHostingView(rootView: FilmKeys(now: scene)))  // Over it: they are a caption, and not on the screen.
+            let card = sheet(place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))
+            picture.appearance = NSAppearance(named: .aqua)
+            [back, picture, front, keys].forEach { $0.orderFrontRegardless() }
+            ink.clear()
+            func ease(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
+            let whole = CGRect(x: poster.minX - stage.minX + 66, y: stage.maxY - poster.maxY + 74, width: 368, height: 132)
+            for frame in 0..<200 {
+                let t = Double(frame) / 30
+                scene.keys = t > 0.5 && t < 1.25 ? ["⇧", "⌘", "2"] : t > 3.9 && t < 4.65 ? ["⌘", "V"] : []
+                scene.words = t > 4.35 ? text : ""
+                scene.frame = frame
+                if t > 0.95, t < 2.35 {
+                    if t < 1.0 { ink.dim() }
+                    front.alphaValue = ease((t - 0.93) / 0.24)
+                    let e = ease((t - 1.2) / 0.95)
+                    scene.pointer = CGPoint(x: whole.minX + whole.width * e, y: whole.minY + whole.height * e)
+                    ink.show(CGRect(x: whole.minX, y: whole.minY, width: max(1, whole.width * e), height: max(1, whole.height * e)))
+                } else if front.isVisible, t >= 2.35 { front.orderOut(nil) }
+                let up = ease((t - 2.45) / 0.2) * (1 - ease((t - 5.4) / 0.25))
+                card.alphaValue = up
+                card.setFrameOrigin(NSPoint(x: place.minX, y: place.minY + 8 * (1 - up)))
+                if up > 0, !card.isVisible { card.orderFrontRegardless() }
+                while (Int((try? String(contentsOfFile: "/tmp/frame", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0) <= frame { try? await Task.sleep(for: .milliseconds(8)) }
+            }
+            print("filmed")
+            [back, picture, front, keys, card].forEach { $0.orderOut(nil) }
         case "underneath": // underneath light|dark [over] [against]: every notification over a made-up desktop, below the wallpaper where only a window capture sees it. macOS draws the blur only with `over`, in sight. `against` puts dark cards on a light desk and light ones on a dark desk.
             let isDark = words[1] == "dark", look = NSAppearance(named: isDark ? .darkAqua : .aqua), low = words.contains("over") ? NSWindow.Level.floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 20)
             let origin = NSScreen.main!.frame.origin, stage = NSRect(x: origin.x, y: origin.y, width: 1200, height: 560)
@@ -599,7 +678,7 @@ enum Rehearsal {
             }
             for round in ["first", "again"] {
                 var times: [String] = []
-                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .about, .general] {
+                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .updates, .about, .general] {
                     try? await Task.sleep(for: .milliseconds(250))
                     let t = CFAbsoluteTimeGetCurrent()
                     place.pane = pane
@@ -683,7 +762,7 @@ enum Rehearsal {
         case "tall": // tall w...: how tall each pane's content is at a width; the same as at another width when nothing wraps
             func first(_ v: NSView) -> NSScrollView? { v as? NSScrollView ?? v.subviews.lazy.compactMap(first).first }
             let rows = words.dropFirst().map { width in
-                SettingsPane.allCases.filter { $0 != .about }.map { pane in
+                SettingsPane.allCases.filter { ![.updates, .about].contains($0) }.map { pane in
                     let host = NSHostingView(rootView: Group { switch pane {
                         case .general: GeneralPane()
                         case .shortcuts: ShortcutsPane()
@@ -804,7 +883,7 @@ enum Rehearsal {
         case "file": cards = []; (NSApp.delegate as? AppDelegate)?.application(NSApp, open: [URL(fileURLWithPath: words[1...].joined(separator: " "))])
         case "until": // until the clipboard changes
             let before = Place.clipboard.changeCount
-            while Place.clipboard.changeCount == before, CFAbsoluteTimeGetCurrent() - started < 5 { try? await Task.sleep(for: .milliseconds(1)) }
+            while Place.clipboard.changeCount == before, CFAbsoluteTimeGetCurrent() - started < 10 { try? await Task.sleep(for: .milliseconds(1)) }
             print("clipboard after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
         case "paste": print("clipboard: [\(Place.clipboard.string(forType: .string) ?? "nothing")]")
         case "state": print("overlays \(overlays.count) ink \(NSApp.windows.filter { $0 is InkPanel && $0.isVisible }.count) keywindow \(NSApp.keyWindow.map { "\(type(of: $0))" } ?? "none") key \(overlays.contains(where: \.isKeyWindow)) active \(NSApp.isActive) selecting \(CaptureController.shared.isSelecting) cursor \(NSCursor.currentSystem?.image.size ?? .zero) front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-")")
@@ -826,15 +905,63 @@ enum Rehearsal {
 
 #if DEBUG
 /// A window with a picture in it, for the README.
+/// What lies behind the poster in the film: a desk, a note that the text is pasted into, the keys as they are pressed, and the number of the frame.
+private struct FilmScene: View {
+    final class Now: ObservableObject { @Published var keys: [String] = []; @Published var words = ""; @Published var frame = 0; @Published var pointer = CGPoint.zero }
+    @ObservedObject var now: Now
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let isDark = scheme == .dark
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: isDark ? [Color(red: 0.16, green: 0.18, blue: 0.24), Color(red: 0.09, green: 0.10, blue: 0.14)] : [Color(red: 0.87, green: 0.91, blue: 0.95), Color(red: 0.77, green: 0.84, blue: 0.91)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 0) {
+                TitleBar(title: "Note")
+                HStack(alignment: .bottom, spacing: 1) {
+                    Text(now.words.isEmpty ? " " : now.words).font(.system(size: 14)).lineSpacing(5)
+                    if now.words.isEmpty { Rectangle().fill(Color.accentColor).frame(width: 2, height: 17) }
+                }
+                .padding(.horizontal, 14).padding(.top, 12)
+                Spacer(minLength: 0)
+            }
+            .frame(width: 282, height: 248, alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isDark ? Color(white: 0.16) : .white).shadow(color: .black.opacity(0.18), radius: 10, y: 4))
+            .offset(x: 554, y: 76)
+            // The poster lies on this one, in a window of its own.
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.5)).frame(width: 498, height: 246).shadow(color: .black.opacity(0.18), radius: 10, y: 4).offset(x: 25, y: 77)
+        }
+        .frame(width: 860, height: 400).padding(.bottom, 60).frame(height: 460, alignment: .top)
+        .overlay(alignment: .bottomLeading) { HStack(spacing: 0) { ForEach(0..<8) { bit in Rectangle().fill(now.frame >> bit & 1 == 1 ? Color.black : .white).frame(width: 20, height: 20) } } }
+        .background(Color(white: 0.5))
+    }
+}
+
+private struct TitleBar: View {
+    var title: String
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.78, blue: 0.25)], id: \.self) { Circle().fill($0).frame(width: 12, height: 12) }
+            Text(title).font(.system(size: 13, weight: .semibold)).padding(.leading, 8)
+            Spacer()
+        }
+        .padding(.horizontal, 12).frame(height: 30).background(Color(white: scheme == .dark ? 0.22 : 0.94))
+    }
+}
+
+private struct FilmKeys: View {
+    @ObservedObject var now: FilmScene.Now
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: 6) { ForEach(now.keys, id: \.self) { k in Text(k).font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(scheme == .dark ? Color(white: 0.24) : .white).shadow(color: .black.opacity(0.2), radius: 3, y: 1)) } }
+            .frame(width: 860, height: 70)
+    }
+}
+
 private struct Poster: View {
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.78, blue: 0.25)], id: \.self) { Circle().fill($0).frame(width: 12, height: 12) }
-                Text("Poster.png").font(.system(size: 13, weight: .semibold)).padding(.leading, 8)
-                Spacer()
-            }
-            .padding(.horizontal, 12).frame(height: 30).background(Color(white: 0.94))
+            TitleBar(title: "Poster.png")
             VStack(spacing: 5) {
                 Text("Harbor Market").font(.custom("Georgia-Bold", size: 40)).padding(.bottom, 8)
                 Text("Every Saturday, 9 to 4").font(.custom("Georgia", size: 21))

@@ -4,15 +4,12 @@ import PluckCore
 /// The extra reader for handwriting and for scripts that Pluck's own model doesn't know, for whoever has downloaded it.
 /// It runs in a program of its own (Sources/Scribe) that ends with its answer, and the 2 GB it needs go with it.
 enum ExtraReader {
-    static var isOn: Bool { Preferences.shared.usesExtraReader && ReaderDownload.isHere }
+    static var isOn: Bool { Preferences.shared.usesExtraReader && Parcel.handwriting.isHere }
 
     /// The small model is less sure of everything. Measured on 470 pictures: with these, no English, code or European text
     /// from a screen is taken for handwriting, by either model.
     static var limit: Float { Preferences.shared.model == .fast ? 0.88 : 0.95 }
 
-    private static let lock = NSLock()
-    /// The files as they were when they were last found to be the right ones.
-    private static var checked: [[Int]]?
     #if DEBUG
     static var last: Double?
     #endif
@@ -22,7 +19,7 @@ enum ExtraReader {
         guard min(image.width, image.height) >= 16, let picture = packed(image) else { return nil }
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/scribe")
-        process.arguments = ReaderDownload.paths.map(\.path)
+        process.arguments = Parcel.handwriting.paths.map(\.path)
         // It needs nothing of what Pluck was started with.
         process.environment = ["TMPDIR": NSTemporaryDirectory(), "HOME": NSHomeDirectory()]
         (process.standardInput, process.standardOutput, process.standardError) = (input, output, FileHandle.nullDevice)
@@ -54,20 +51,10 @@ enum ExtraReader {
         return text
     }
 
-    /// Looked at before the files are first used, and again whenever one of them has changed since.
     private static func intact() -> Bool {
-        lock.withLock {
-            let marks = ReaderDownload.marks
-            if let marks, marks == checked { return true }
-            // A change while they were being read counts as one too.
-            guard marks != nil, ReaderDownload.areIntact(), ReaderDownload.marks == marks else {
-                checked = nil
-                Task { @MainActor in ReaderDownload.shared.spoiled() }
-                return false
-            }
-            checked = marks
-            return true
-        }
+        if Parcel.handwriting.canBeTrusted() { return true }
+        Task { @MainActor in ReaderDownload.shared.spoiled() }
+        return false
     }
     /// Called when the files have just come and been checked. The first time ever, macOS prepares the program for this Mac's
     /// graphics chip, which takes some ten seconds. Better now than with the first capture.

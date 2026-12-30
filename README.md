@@ -20,13 +20,13 @@
 
 Press a shortcut, drag across the text, let go. It's on your clipboard about a tenth of a second later, whether it came from a video, a picture, an error dialog or a scanned page.
 
-<img src="docs/images/in-use.png" alt="Left: a selection drawn around the words on a poster. Right: a notification says that three lines were copied" width="100%">
+<img src="docs/images/in-use.webp" alt="A short film: the shortcut is pressed, the screen dims, a selection is drawn around the words on a poster, a notification says that three lines were copied, and they are pasted into a note" width="100%">
 
 ## Free for real
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app. For handwriting, photos and Arabic it also asks the reader built into macOS.
 
-Pluck goes online in exactly two cases: when you press **Check for Updates**, and when you download the extra reader for handwriting. It then asks GitHub for the latest version number, or gets two files from Hugging Face, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
+**Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models.** It asks GitHub for the latest version when you press Check, or once a week if you turn that on. The extra models are a reader for handwriting, from Hugging Face, and one for formulas, from GitHub. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
 
 ## Install
 
@@ -52,6 +52,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Cancel | <kbd>Esc</kbd>, a right-click, or the shortcut again |
 | Capture the same area again | menu bar, **Capture Last Area** |
 | Copy something from earlier | menu bar, **History** |
+| Capture and paste where your cursor is | set a shortcut under Settings, Shortcuts, **Capture and Paste** |
+| Copy a formula as LaTeX | Settings, Text, download **Formulas** (59 MB), and give **Capture Formula** a shortcut |
 | Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
 | Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |

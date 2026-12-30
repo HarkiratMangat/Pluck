@@ -9,6 +9,8 @@ struct Result {
     var owners: Set<String> = []
     /// The page as it stood before each time that something better was used on it: the apps' own text, macOS, the extra reader.
     var earlier: [Page] = []
+    /// Instead of a page, the LaTeX of one formula.
+    var formula: String?
     /// How far the page lies from the area that was asked for, in pixels.
     var shift = CGPoint.zero
 

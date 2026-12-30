@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Nothing in the design is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
+Nothing in the design is settled but not built, and nothing is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
 
 ## The idea
 
@@ -82,6 +82,20 @@ Apple's symbols, in line style, and a few of Pluck's own where Apple has none. *
 
 Every icon has both, whether condensed is used yet or not. **An icon's lines are as thick as the crop marks beside it**, so they don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point.
 
+**Icons that stand together look equally large.** The same height isn't enough: a bolt as high as a bug is a sliver beside it. What counts is the area inside a line stretched tight around the icon.
+
+| | Regular | Condensed |
+|---|---|---|
+| Area inside the tight line, within 5% | 165 square points, as for the gear, or a ring of 14.5 | 64, as for a ring of 9 |
+| Longest side, at most | 17.5 | 11 |
+
+- An icon that reaches the longest side first stops there and stays a little smaller: a bolt, or `</>`.
+- Its lines stay as thick as the table above says, however much the shape is scaled. An icon of Apple's with fine parts, such as `ladybug`, takes the heaviest weight in which they stay open.
+- The middle of its ink lies in the middle of its box, 20 for regular.
+- Measure it on the drawing, for the whole set, whenever one icon in it is new or changes.
+
+Turned down 2026-12-30: fitting each icon into the same box, 18 by 16. The areas came out between 56 and 127, so one icon looked twice as large as another.
+
 **Condensed is the same icon.** It only leaves out what nobody would see at its size:
 
 | Icon | Condensed |
@@ -105,7 +119,7 @@ A new icon:
 2. One of Apple's: draw it at 100 points and make it smaller. macOS stretches a small symbol to whole points, by up to an eighth of its size. Take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
 3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
 4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
-5. Look at both side by side, at the same height, and then at their real size.
+5. Give it the size of the others: the area and the longest side above. Look at the whole set side by side, and then at its real size.
 6. Where a line is broken, such as between a tip and its tail, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
 
 The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
@@ -116,17 +130,18 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 
 | Meaning | Icon | Where |
 |---|---|---|
-| Text | three lines, the last one short *(own)* | Capture Text, "Text copied", Text in Settings |
+| Text | three lines, the last one short *(own)* | Capture Text, "Text copied", "Text pasted", Text in Settings |
 | The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
 | A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
+| Formula | `x.squareroot` | Capture Formula, "Formula copied" |
 | Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
 | Link, email address | `link`, `at` | what was found |
 | History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
 | Nothing found | `magnifyingglass` | the notification |
 | A problem | `exclamationmark.triangle` | the notification |
-| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the notification |
+| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, Updates in Settings, the notification |
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
 | Tidy, in History | the Clean Up wand | History |
@@ -135,6 +150,24 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
 | Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
 | Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
+
+#### Kinds of change
+
+Settled 2026-12-30. Every line of the changelog in the Updates tab starts with the icon of its kind, 20 wide and 8 before the words. In `CHANGELOG.md` and in the notes on GitHub the line begins with the name and a colon: "Fixed: Button hints no longer cover open menus." A line that begins with "Security fix:" closes a hole: it looks like Security, and going back from that version warns. A line without a kind gets a grey dot.
+
+| Kind | Icon | Ink, light and dark | For |
+|---|---|---|---|
+| New | sparkles: a large one on the left, two small ones on the right *(own)* | `cyan` | something Pluck couldn't do |
+| Improved | two chevrons *(own, after `chevron.up.2`, which macOS 14 lacks)* | orange, `#F27A1F` and `#FFA057` | works or looks better |
+| Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
+| Fixed | `ladybug` | `green` | something that went wrong |
+| Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
+| Housekeeping | `</>` *(own)* | `grey` | tests and tidying nobody notices |
+
+- The name shows when the pointer rests on the icon, on its left: the bubble of a hint with the kind's ink over it, 24% in light mode and 16% in dark, an edge of the ink at 55%, and the name in 11 semibold in the ink's word colour. That way every name has a contrast of 4.5 to 1. It is a bubble of its own that lies over the list and the sidebar, since "Housekeeping" is wider than the room beside the icon. VoiceOver reads the kind before the line.
+- All six have the one size under Icons. The keyhole is a circle of 1.7 radius with a foot that ends 5.8 below the top of the circle, 2.2 wide at its end.
+- On light ground the orange has a contrast of 2.8 to 1 on white, a little under the other inks. A deeper one, 3.6 to 1, looks like the yellow of the bolt beside it. The dark orange in both modes was turned down 2026-12-30: 2 to 1, too pale.
+- Turned down for New: a rocket, which says speed and stands beside the bolt; confetti, too busy when small; a gift, which nobody understood; a plus, which means "Added to clipboard". For Improved: sparkles, which say new. For Security: a lock, which says "locked" or "needs a password", and a plain shield, which stands for permissions on About.
 
 In the menu only Capture Text stands between crop marks. It is the everyday action, and marks round the others would take that from it.
 
@@ -160,7 +193,9 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
 | `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
 | `green` | `#329950` | `#70DB8C` | a finished update, Clean Up |
-| `violet` | `#8972F6` | `#BAA3FF` | History, in the menu and in Settings |
+| `violet` | `#8972F6` | `#BAA3FF` | History, in the menu and in Settings; Security in the changelog |
+| `teal` | `#00958D` | `#40D0C6` | Updates: the tab, a version that waits, its row in the menu |
+| `orange` | `#F27A1F` | `#FFA057` | Improved, in the changelog. Used for nothing else |
 | `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
@@ -168,6 +203,9 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `greenWords` | `#236C39` | `#70DB8C` | words in green: "Allowed", "Recommended" |
 | `yellowWords` | `#845502` | `#FFCC47` | words in yellow: "Allowed after a restart" |
 | `greyWords` | `#5A5A62` | `#B8B8BF` | words in grey: "Off" |
+| `tealWords` | `#006660` | `#40D0C6` | the number of a newer version |
+| `orangeWords` | `#8A3D00` | `#FFA057` | "Improved", the name of a kind of change |
+| `violetWords` | `#5A41BD` | `#BAA3FF` | "Security", the name of a kind of change |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 | `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
@@ -189,6 +227,8 @@ The system font, at these sizes. Weight and colour do more than size.
 
 | Role | Size, weight | Where |
 |---|---|---|
+| Version | 46 medium **serif** | the number on the sheet of the Updates tab |
+| Version in a list | 22 medium **serif** | the changelog in the Updates tab |
 | Specimen | 30 medium **serif** | the line in the welcome picture |
 | Name | 27 bold **serif** on About, 25 in the sidebar | "Pluck" |
 | Title | 20 semibold in the welcome, 19 for a pane and for History | what this page is |
@@ -204,7 +244,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Heading in a list | 11 semibold, `detail` | the days in History, the languages |
 | State | 11 medium | on a pill, see Hints |
 
-**The serif is Pluck's voice**, and it is only for the name, the welcome line, and Up So High, the name behind it. Rows, titles and buttons are never set in it.
+**The serif is Pluck's voice**, and it is only for the name, the welcome line, the number of a new version, and Up So High, the name behind it. Rows, titles and buttons are never set in it.
 
 - **A place takes a role, never a number.** Something new that fits no role is a reason to think again, not to add a size.
 - **A small line is 11, whatever it says.** Until 2026-12-29 the last line in About was 10, the one under the preview in Clean Up, those about updates and those in an empty History were 12, and code in a preview was 11.5.
@@ -313,9 +353,10 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Capture Text | cyan | the big row |
 | Capture Last Area | cyan | |
 | Capture Without Saving | magenta | not there while history is off |
+| Capture Formula | cyan | only once the formula reader is downloaded |
 | OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
 | History | violet | the last eight captures, a click copies one; then Show History |
-| About Pluck, Check for Updates…, Settings… | grey | |
+| About Pluck, Check for Updates…, Settings… | grey | teal while a new version waits: "Update to 1.6.0…" |
 
 - A row wears the ink that its subject has everywhere else. All icons are regular. Capture Text has the condensed one between small crop marks, exactly as in the menu bar.
 - It opens with **nothing chosen**. Up to macOS 15 the icon of the chosen row turns white, or its colour would be lost on the blue.
@@ -363,6 +404,8 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 | What happened | Icon ink | It says |
 |---|---|---|
 | Text, a table or a QR code copied | cyan | "Text copied", and how much |
+| A formula | cyan | "Formula copied", "As LaTeX" |
+| Text pasted with Capture and Paste | cyan | "Text pasted", and how much. Without the permission, yellow: "Copied, not pasted", "Allow Accessibility first" |
 | A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
 | Text from a picture | yellow | "Image text copied", and how much |
 | Kept out of history | magenta | "Copied, not saved" |
@@ -375,7 +418,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 - How long it stays is one of four moments between Shorter and Longer. Never a number.
 
 ### Settings
-A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, About.
+A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, Updates, About.
 
 **The top of the sidebar.** The window's three buttons have the first line to themselves, with the button that collapses the sidebar at its right end. Icon and name stand below them.
 
@@ -404,9 +447,9 @@ A sidebar and a pane, with a line between them. The window opens at 684 by 661, 
 - With Reduce Motion on, the marks don't move, they only fade.
 - **Turned down** (2026-12-27, "it still doesnt feel good/refined"): one highlight that slides to the next tab. The marks of the pointer were there already, so for a moment there were two sets; the slip lay across the names of the tabs on its way; it crept into place for half of its time; and the name, fading between two weights, looked doubled.
 
-The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
+The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 
-**Collapsed**, the sidebar is 92 wide and shows icons only, on square slips of 44, one every 60. Icons are 1.45 times as large, and Pluck's own 1.28 times. Names, version and the word "Pluck" are gone; an icon says its name when the pointer rests on it, and to VoiceOver. The button moves to the left of the pane's title. It says Collapse Sidebar or Expand Sidebar and answers to ⌃⌘S, as in other Mac apps. The window keeps its width, unless the pane would get narrower than 516. The width never depends on the window's: the sidebar changes only when someone asks. Pluck remembers it, after quitting too.
+**Collapsed**, the sidebar is 92 wide and shows icons only, on square slips of 44, one every 60, or a little closer where a low window has no room. Icons are 1.45 times as large, and Pluck's own 1.28 times. Names, version and the word "Pluck" are gone; an icon says its name when the pointer rests on it, and to VoiceOver. The button moves to the left of the pane's title. It says Collapse Sidebar or Expand Sidebar and answers to ⌃⌘S, as in other Mac apps. The window keeps its width, unless the pane would get narrower than 516. The width never depends on the window's: the sidebar changes only when someone asks. Pluck remembers it, after quitting too.
 
 **A box** (`Card`) holds rows with a line between each two. It can have a heading, a description under the heading, and a footer. Pluck draws these itself, because macOS draws its grouped forms in greys that get lost on glass and that nothing can change.
 
@@ -431,6 +474,37 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 - Both sides are as tall as the longer text. A setting that matters to one kind of text brings up that example.
 
 **The language list** opens as a small window of 290 by 372: a search field, then Automatic with "Recommended" on a green pill, then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
+
+**What Pluck says about going online** (2026-12-30, from his draft): "Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models." That is the README, PRIVACY.md and docs/product.md, word for word. About has one line: "Nothing you copy is ever sent anywhere." Turned down: a list of the cases, and "offline" beside "goes online".
+
+**Updates have a tab of their own**, teal, between Shortcuts and About (2026-12-30, his idea: "what if we move about's "update" and the update window into a tab of its own? so no additional window, it all sits on its own dedicated tab?"). Nothing about versions is anywhere else.
+
+| Part | What it is |
+|---|---|
+| On top, one box | a sheet of ruled `paper`, 124 high, with the version between large crop marks: teal while a new one waits, else `grey`. Below it a row of 60 with how things stand (14 semibold, then 11 in `detail`) and what can be done about it. Then a line, and a row of 48 with "Check once a week", off until turned on |
+| In the middle | the whole changelog, back to 1.0.0, and the only part that scrolls. It fades out over 14 above and 28 below. The numbers stand in a column of 56, 16 before the icons, on the baseline of the first line: a newer version in `tealWords`, this one in the text colour, older ones in `detail`. 7 between lines, 13 above and below the line between two versions |
+| At the foot | "Go back to 1.4.3", 20 from the edge of the window, however tall it is |
+
+| When | It says | Buttons |
+|---|---|---|
+| Nobody has asked yet | "You have Pluck 1.5.0", "Last checked 3 days ago." | Check |
+| Asking | "Asking GitHub…", "Nothing about you is sent." | a spinner |
+| Nothing new | "Pluck is up to date", "Last checked today." | Check |
+| Something new | "A new Pluck is ready", "Current: v1.5.0 · Update: 8.6 MB · Pluck restarts by itself" | Skip, **Update** |
+| The same, after Pluck has been restarted | "A new Pluck is ready", "Check again to see what's new." | **Check** |
+| Skipped | "You skipped 1.6.0", "Pluck stays quiet until the next one.", and the marks turn grey | **Update** |
+| Downloading | "Downloading 1.6.0", a thin bar, "3.6 of 8.6 MB" | Cancel |
+| Installing | "Installing 1.6.0", "Pluck restarts in a moment." | none |
+| It failed | "That didn't work", and why | Download Page, **Try Again** |
+| Off the grid | "You have Pluck 1.5.0", "Pluck is off the grid." | Check, greyed out |
+
+- The box never changes its size, so the list below stays where it is.
+- **What says that a new version waits:** a teal dot of 7 at the end of the tab's row (on the shoulder of the icon while the sidebar is collapsed), and "Update to 1.6.0…" in teal in place of "Check for Updates…" in the menu. Both stay after a restart, and go when it is skipped. The weekly check also shows a notification, once for each version: "Pluck 1.6.0 is ready", "Click to see what's new". It never opens a window by itself.
+- Under "Check once a week": "Next check: Wednesday, January 6." with a date, since nobody knows what a week is counted from. While it is off, "Pluck tells you when a new version is out."
+- Pluck carries the changelog, so it is there without going online. Only the lines of newer versions come from GitHub.
+- Return doesn't press Update: a key pressed by accident should never restart Pluck.
+- **How the changelog is written:** short and straight to the point, one or two sentences, what changed for the person and not how. A wink now and then where it fits, never on every line (his: "like humor when its warranted, not always. people dont want to read long sentences for bug fixes").
+- Turned down: a card on About together with a window of its own, which said the same things twice ("would the about page vs the update window basically be redundant?"); the news inside About; a window like Sparkle's; rows like in the other tabs without the sheet; the buttons beside every version in the list; blue, which is General's, and a second grey, which is About's; "Pluck looks only when you ask."
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
@@ -458,6 +532,8 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
+| Capture and Paste, in Shortcuts | below its name "Types the text where your cursor is.". With a shortcut but without the permission: "Needs Accessibility to paste." and the link "Allow…" |
+| Formulas | The same row and the same states, with Download 59 MB and "Copies an equation as LaTeX, for papers and notes." There: "Capture Formula", "Select one equation, and its LaTeX is copied.", with its shortcut right there |
 | Better handwriting | Not there: "Reads messy writing better. Adds Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
@@ -468,7 +544,7 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 
 | | Icon, regular | First line, 12 medium | Second line, 10 in `detail` | Ink |
 |---|---|---|---|---|
-| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads, when you ask." | `cyan` |
+| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads you choose." | `cyan` |
 | Off | Wi-Fi struck through | "Off the grid" | "Pluck can't go online, whatever you press." | `grey` |
 
 - **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.
@@ -785,6 +861,8 @@ So that nobody has to try them again without a reason.
 | Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
+| The Updates tab, the kinds of change | `Sources/Pluck/Updates/UpdatesPane.swift`, `Changelog.swift` |
+| The small bubble with a name | `Sources/Pluck/App/Hint.swift` |
 | History: the window and its motion | `Sources/Pluck/History/HistoryStage.swift` |
 | History: list, header, text | `Sources/Pluck/History/HistorySidebar.swift`, `HistoryHeader.swift`, `Writing.swift`, `Looks.swift` |
 | Selection | `Sources/Pluck/Capture/Overlay.swift`, the tip in `KeysTip.swift` |

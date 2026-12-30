@@ -8,6 +8,7 @@ enum Ink {
     /// Printing inks for icons and marks, deeper on light surfaces: about 3.6 to 1 on white, and no more.
     static let cyan = tone((0.110, 0.561, 0.788), (0.36, 0.80, 0.97)), magenta = tone((0.898, 0.314, 0.533), (1, 0.48, 0.70)), yellow = tone((0.733, 0.475, 0.012), (1, 0.80, 0.28))
     static let red = tone((0.906, 0.337, 0.263), (1, 0.55, 0.50)), green = tone((0.196, 0.600, 0.314), (0.44, 0.86, 0.55)), grey = tone((0.40, 0.40, 0.43), (0.72, 0.72, 0.75)), violet = tone((0.537, 0.447, 0.965), (0.73, 0.64, 1))
+    static let teal = tone((0, 0.584, 0.553), (0.251, 0.816, 0.776)), orange = tone((0.949, 0.478, 0.122), (1, 0.627, 0.341))
     /// The words of the way out, in the menu and in Settings, and of what is wrong.
     static let quit = tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
     /// Small words that explain, on see-through ground, where the system's own grey is too faint.
@@ -21,7 +22,8 @@ enum Ink {
 
     /// Words in the colour of an icon: deeper in light mode, or they can't be read. 4.5 to 1 at least, on a pill of the icon's ink too.
     static let greenWords = tone((0.137, 0.424, 0.224), (0.44, 0.86, 0.55)), yellowWords = tone((0.518, 0.333, 0.008), (1, 0.80, 0.28)), greyWords = tone((0.353, 0.353, 0.384), (0.72, 0.72, 0.75))
-    static func words(_ ink: NSColor) -> NSColor { ink === green ? greenWords : ink === yellow ? yellowWords : ink === grey ? greyWords : ink === red ? quit : ink }
+    static let tealWords = tone((0, 0.40, 0.376), (0.251, 0.816, 0.776)), orangeWords = tone((0.541, 0.239, 0), (1, 0.627, 0.341)), violetWords = tone((0.353, 0.255, 0.741), (0.73, 0.64, 1))
+    static func words(_ ink: NSColor) -> NSColor { ink === green ? greenWords : ink === yellow ? yellowWords : ink === grey ? greyWords : ink === red ? quit : ink === cyan ? link : ink === teal ? tealWords : ink === orange ? orangeWords : ink === violet ? violetWords : ink }
 
     /// The ground of something that lies on top of a window, such as History's sidebar when it floats: solid, or words below would show.
     static let bubble = tone((0.957, 0.961, 0.965), (0.169, 0.169, 0.184))

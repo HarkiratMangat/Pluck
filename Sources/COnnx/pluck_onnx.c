@@ -54,6 +54,8 @@ PluckSession *pluck_session_open(const char *path, int threads, char *error, siz
     if (failed(api->AddSessionConfigEntry(options, "session.force_spinning_stop", "1"), error, size)) goto fail;
     // Input sizes change on every capture, so a memory plan for the last one is no use.
     if (failed(api->DisableMemPattern(options), error, size)) goto fail;
+    // Numbers kept in 8 bits are only turned back. Reckoning with them as they are would need operations this build leaves out.
+    if (failed(api->AddSessionConfigEntry(options, "session.disable_quant_qdq", "1"), error, size)) goto fail;
     if (failed(pluck_register_ops(api, options), error, size)) goto fail;
 
     if (failed(api->CreateSession(env, path, options, &s->session), error, size)) goto fail;
@@ -131,4 +133,42 @@ fail:
 void pluck_tensor_release(PluckTensor *tensor) {
     if (tensor->handle) api->ReleaseValue((OrtValue *)tensor->handle);
     memset(tensor, 0, sizeof *tensor);
+}
+
+int pluck_session_run_many(PluckSession *s, const PluckInput *inputs, size_t input_count, const char *const *names, size_t count,
+                           PluckTensor *results, char *error, size_t size) {
+    enum { most = 8 };
+    if (input_count > most || count > most) { if (error) strlcpy(error, "Too many tensors", size); return 1; }
+    OrtValue *in[most] = { NULL }, *out[most] = { NULL };
+    const char *in_names[most];
+    OrtRunOptions *run = NULL;
+    int bad = 0;
+    memset(results, 0, count * sizeof *results);
+
+    for (size_t i = 0; i < input_count && !bad; i++) {
+        size_t n = inputs[i].is_whole ? sizeof(int64_t) : sizeof(float);
+        for (size_t k = 0; k < inputs[i].rank; k++) n *= (size_t)inputs[i].shape[k];
+        in_names[i] = inputs[i].name;
+        bad = failed(api->CreateTensorWithDataAsOrtValue(s->memory, (void *)inputs[i].data, n, inputs[i].shape, inputs[i].rank,
+                     inputs[i].is_whole ? ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in[i]), error, size);
+    }
+    if (!bad) bad = failed(api->CreateRunOptions(&run), error, size);
+    if (!bad) bad = failed(api->Run(s->session, run, in_names, (const OrtValue *const *)in, input_count, names, count, out), error, size);
+    for (size_t i = 0; i < count && !bad; i++) {
+        OrtTensorTypeAndShapeInfo *info = NULL;
+        float *data = NULL;
+        bad = failed(api->GetTensorTypeAndShape(out[i], &info), error, size) || failed(api->GetDimensionsCount(info, &results[i].rank), error, size);
+        if (!bad && results[i].rank > 5) { if (error) strlcpy(error, "Unexpected output shape", size); bad = 1; }
+        if (!bad) bad = failed(api->GetDimensions(info, results[i].shape, results[i].rank), error, size) || failed(api->GetTensorMutableData(out[i], (void **)&data), error, size);
+        if (info) api->ReleaseTensorTypeAndShapeInfo(info);
+        results[i].data = data;
+        results[i].handle = out[i];
+    }
+    for (size_t i = 0; i < input_count; i++) if (in[i]) api->ReleaseValue(in[i]);
+    if (run) api->ReleaseRunOptions(run);
+    if (bad) {
+        for (size_t i = 0; i < count; i++) if (out[i]) api->ReleaseValue(out[i]);
+        memset(results, 0, count * sizeof *results);
+    }
+    return bad;
 }

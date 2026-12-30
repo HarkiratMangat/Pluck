@@ -2,7 +2,19 @@
 
 Pluck reads text on your Mac. It has no account, no analytics, no ads and no server.
 
-**What leaves your Mac:** nothing, unless you press **Check for Updates** or download the **extra reader for handwriting**. Then Pluck asks GitHub for the list of releases, and downloads one if you choose to install it. GitHub sees that request the way it sees any visit to its site, your internet address included. Pluck adds nothing about you, your Mac or your text. While Pluck is **Off the grid**, a button in Settings, About, not even that can happen.
+**Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models.**
+
+This is every time that Pluck goes online:
+
+| When | What it does | Who sees the request |
+|---|---|---|
+| You press **Check** or **Go Back** under Settings, Updates, or **Check for Updates** in the menu | gets the list of releases, and one of them if you choose to install it | GitHub |
+| Once a week, only if you turn on **Check once a week** (it is off) | gets the list of releases, and shows you a new one | GitHub |
+| You press **Download** beside **Better handwriting** or **Formulas** | gets that reader | Hugging Face or GitHub |
+
+They see such a request the way they see any visit to their site, your internet address included. Pluck adds nothing about you, your Mac or your text. While Pluck is **Off the grid**, a button in Settings, About, none of this can happen.
+
+The formula reader is optional. If you press Download beside Formulas under Settings, Text, Pluck gets three files (59 MB) from its own page on GitHub, checks that they are exactly the ones it was tested with, and reads formulas with them on your Mac.
 
 The extra reader is optional. If you press Download under Settings, Text, Pluck gets two files (1.8 GB) from its makers' page on Hugging Face, which sees that request like any visit too. Pluck checks that they are exactly the files it was tested with. Your pictures are never sent anywhere: the reader comes to your Mac and runs there, in a helper that is built without any networking.
 
@@ -25,7 +37,7 @@ The extra reader is optional. If you press Download under Settings, Text, Pluck 
 
 **Screen recording:** macOS uses this name for any app that takes a picture of the screen. Pluck takes one when you select an area, and only of that area. With **Freeze the screen while selecting** turned on, it takes the whole screen for as long as you're selecting.
 
-**Accessibility:** only if you want **exact text from apps**. The welcome asks, and Not Now turns it off. macOS uses this name for apps that may look inside other apps, and it allows far more than Pluck does with it. While you make a capture, Pluck asks the apps under your selection for the text they show there, uses it to correct what it read, and forgets it. Password fields are skipped. It never clicks or types. The one thing it changes: Chrome, and apps built like it, share their text only when told that something reads it, so Pluck switches that on when you capture from them, and off again five minutes after the last capture, or when it quits. Turn the switch off and Pluck stops asking; you can take the permission back in System Settings.
+**Accessibility:** only if you want **exact text from apps** or **Capture and Paste**. For the first, the welcome asks, and Not Now turns it off. For the second, macOS asks when you give it a shortcut. macOS uses this name for apps that may look inside other apps, and it allows far more than Pluck does with it. While you make a capture, Pluck asks the apps under your selection for the text they show there, uses it to correct what it read, and forgets it. Password fields are skipped. It never clicks, and types one thing only: ⌘V, right after a capture you started with Capture and Paste, in the app you were in. For exact text it changes one thing: Chrome, and apps built like it, share their text only when told that something reads it, so Pluck switches that on when you capture from them, and off again five minutes after the last capture, or when it quits. Turn the switch off and Pluck stops asking; you can take the permission back in System Settings.
 
 **Exported settings** are a plain file that includes your blocked phrases and find and replace rules, so keep it somewhere safe. History and keys are never in it.
 

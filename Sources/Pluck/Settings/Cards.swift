@@ -146,11 +146,11 @@ private struct Row<Words: View, Thing: View>: View {
     }
 }
 
-private struct RowStyle: LabeledContentStyle {
+struct RowStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View { Row { configuration.label } thing: { configuration.content.foregroundStyle(Ink.detail) } }
 }
 
-private struct RowSwitch: ToggleStyle {
+struct RowSwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Row { configuration.label } thing: {
             Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch).controlSize(.mini)
