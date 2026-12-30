@@ -66,6 +66,13 @@ private final class HintPanel {
         let work = DispatchWorkItem { [weak self, weak view] in if let view, self?.over === view { self?.show(view, isNext: isNext) } }
         due = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (isNext ? 0.05 : Self.wait), execute: work)
+        // Whoever has clicked, typed or scrolled doesn't need it any more, or it would come up over the menu they have just opened.
+        if watch == nil {
+            watch = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]) { event in
+                MainActor.assumeIsolated { HintPanel.shared.hide() }
+                return event
+            }
+        }
     }
 
     func leave(_ view: HintView) {
@@ -113,13 +120,6 @@ private final class HintPanel {
         if !panel.isVisible { panel.alphaValue = 0 }
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = isNext ? 0.06 : 0.12; panel.animator().alphaValue = 1 }
-        // Whoever has clicked, typed or scrolled doesn't need it any more.
-        if watch == nil {
-            watch = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]) { event in
-                MainActor.assumeIsolated { HintPanel.shared.hide() }
-                return event
-            }
-        }
     }
 
     private func make() -> NSPanel {

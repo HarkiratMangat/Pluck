@@ -384,7 +384,7 @@ enum Rehearsal {
         case "poster": // the picture in the README, in sight for three seconds: selecting, then the notification
             let corner = NSScreen.main!.frame.origin, stage = NSRect(x: corner.x + 40, y: corner.y + 120, width: 500, height: 248)
             let state = ResultCard.State(); state.isShown = true
-            state.message = .copied(Entry(text: "Harbour Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine"), .text, isKept: true)
+            state.message = .copied(Entry(text: "Harbor Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine"), .text, isKept: true)
             let ink = InkView(frame: NSRect(origin: .zero, size: stage.size), scale: 2, frozen: nil)
             let room = CardView.room, place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 12 + CardView.margin - room.height, width: room.width, height: room.height)
             let sheets: [(NSRect, NSView)] = [(stage, NSHostingView(rootView: Poster())), (stage, ink), (place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))]
@@ -409,7 +409,7 @@ enum Rehearsal {
             var windows = [desk], x: CGFloat = 0, y = stage.maxY - 150
             let link = URL(string: "https://www.example.com/help?id=42")!, mail = URL(string: "mailto:ferry@example.com")!, prosaic = Entry(text: "One line\nand another\nand a third")
             let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
-                .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbour"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
+                .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbor"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
                 .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
                 .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
             for message in messages {
@@ -835,7 +835,7 @@ private struct Poster: View {
             }
             .padding(.horizontal, 12).frame(height: 30).background(Color(white: 0.94))
             VStack(spacing: 5) {
-                Text("Harbour Market").font(.custom("Georgia-Bold", size: 40)).padding(.bottom, 8)
+                Text("Harbor Market").font(.custom("Georgia-Bold", size: 40)).padding(.bottom, 8)
                 Text("Every Saturday, 9 to 4").font(.custom("Georgia", size: 21))
                 Text("Pier 7, rain or shine").font(.custom("Georgia", size: 21))
             }

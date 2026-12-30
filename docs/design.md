@@ -4,7 +4,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 | | |
 |---|---|
-| ![Clean Up in Settings, in light mode](images/clean-up.png) | ![General in Settings, in dark mode, with the pointer on another row](images/settings-dark.png) |
+| ![Clean Up in Settings, in light mode](images/clean-up.png) | ![General in Settings, in dark mode](images/settings-dark.png) |
 
 ## Where it stands
 
