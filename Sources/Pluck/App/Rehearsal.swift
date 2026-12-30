@@ -125,6 +125,11 @@ enum Rehearsal {
             case "off": Preferences.shared.checksWeekly = false
             case "ago": Place.defaults.set(Date().addingTimeInterval(-86400 * Double(words[2])!), forKey: "lastUpdateCheck")
             case "skip": Updater.shared.skip()
+            case "blocked", "overtaken":
+                Updater.isSlow = true
+                Updater.shared.checkIfDue()
+                try? await Task.sleep(for: .milliseconds(100))
+                if words[1] == "blocked" { Preferences.shared.blocksInternet = true } else { Updater.shared.check(); Updater.shared.cancel() }
             default: Updater.shared.checkIfDue()
             }
             try? await Task.sleep(for: .milliseconds(500))

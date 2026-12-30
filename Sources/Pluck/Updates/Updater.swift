@@ -58,23 +58,30 @@ final class Updater: ObservableObject {
     func check(byItself: Bool = false) {
         guard !Preferences.shared.blocksInternet else { return }
         switch state { case .checking, .downloading, .installing: return; default: break }
-        let before = state
+        quiet?.cancel()
         if !byItself { state = .checking }
-        work = Task {
+        let task = Task {
             do {
                 let releases = try await Self.releases()
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !Preferences.shared.blocksInternet, !byItself || Preferences.shared.checksWeekly else { return }
                 previous = Self.stepBack(in: releases)
                 isRiskyToGoBack = releases.first { $0.version == Self.version }?.isSecurityFix ?? false
                 Place.defaults.set(Date(), forKey: "lastUpdateCheck")
                 news = releases.filter { Self.isNewer($0.version, than: Self.version) }
-                guard let newest = news.first else { state = byItself ? before : .current; return }
+                guard let newest = news.first else {
+                    if byItself, case .idle = state { return }
+                    state = .current
+                    return
+                }
                 if byItself, Place.defaults.string(forKey: "skippedVersion") == newest.version { return }
                 state = .available(newest)
                 Windows.shared.showUpdate(quietly: byItself)
             } catch { if !byItself { fail(error) } }
         }
+        if byItself { quiet = task } else { work = task }
     }
+    /// The check that nobody asked for. Nothing shows that it runs, so whatever is pressed meanwhile, or going off the grid, has to stop it.
+    private var quiet: Task<Void, Never>?
 
     /// Not brought up by itself again. The next version is.
     func skip() {
@@ -99,7 +106,7 @@ final class Updater: ObservableObject {
         check(byItself: true)
     }
 
-    func stopForBlock() { switch state { case .checking, .downloading: cancel(); default: break } }
+    func stopForBlock() { quiet?.cancel(); switch state { case .checking, .downloading: cancel(); default: break } }
 
     func cancel() {
         work?.cancel()
@@ -112,6 +119,11 @@ final class Updater: ObservableObject {
         return releases.first { isNewer(version, than: $0.version) }
     }
 
+    #if DEBUG
+    /// An answer that takes its time, so a test can do something meanwhile.
+    static var isSlow = false
+    #endif
+
     /// Finished releases, newest first.
     private static func releases() async throws -> [Release] {
         struct Reply: Decodable {
@@ -119,6 +131,9 @@ final class Updater: ObservableObject {
             var tag_name: String, html_url: URL, assets: [Asset], body: String?, draft: Bool?, prerelease: Bool?
         }
         let (data, response) = try await session().data(from: feed)
+        #if DEBUG
+        if isSlow { try? await Task.sleep(for: .milliseconds(200)) }
+        #endif
         switch (response as? HTTPURLResponse)?.statusCode ?? 200 {
         case 200: break
         case 404: return []  // Nothing published yet.
@@ -165,6 +180,7 @@ final class Updater: ObservableObject {
         let goesBack = release == previous
         switch state { case .available, .current: break; default: return }
         guard goesBack || Self.isNewer(release.version, than: Self.version) else { return }
+        quiet?.cancel()
         state = .downloading(release, 0)
         work = Task {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
