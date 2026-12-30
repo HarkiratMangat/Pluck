@@ -25,6 +25,8 @@ enum Ink {
 
     /// The ground of something that lies on top of a window, such as History's sidebar when it floats: solid, or words below would show.
     static let bubble = tone((0.957, 0.961, 0.965), (0.169, 0.169, 0.184))
+    /// The sheet the pictures of the welcome lie on.
+    static let paper = tone((0.985, 0.99, 0.995), (0.13, 0.14, 0.155))
     /// A highlighter over the text of a capture.
     static let marker = NSColor(srgbRed: 1, green: 0.8, blue: 0.28, alpha: 0.35)
     /// Behind a capture that is swiped aside, under white icons.

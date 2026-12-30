@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Nothing in the design is open.
+Nothing in the design is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
 
 ## The idea
 
@@ -53,7 +53,7 @@ A mark is **three squares long**. Where the marks themselves lead, in the pointe
 |---|---|---|---|---|
 | Small | 3 | 1.25 | 3.75 | inside an icon: the menu bar, Capture Text in the menu |
 | Medium | 3 | 1.5 | 4.5 | round something in the interface: the notification's icon, the open tab, a preview, the selection |
-| Large | 4 | 1.75 | 7 | alone: the pointer, the line in the welcome picture, and the app icon, where it is drawn 16 times larger |
+| Large | 4 | 1.75 | 7 | alone: the pointer, the line in the welcome picture, and the app icon, where it is drawn 16 times larger. Also round the menu bar icon on the welcome's last page: "it acts more like the logos cropmark" (2026-12-29) |
 
 - **Choose a size, never a number.** A new place that fits none of the three is a reason to think again, not to add a fourth.
 - For drawing: measured from the point where the two marks would cross, a mark begins after 1½ squares.
@@ -151,7 +151,7 @@ The name beside it is always "Pluck" in the serif.
 
 ## Colour
 
-All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is written anywhere else, apart from the paper of the welcome picture and the icon.
+All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is written anywhere else, apart from the tints under Glass, the sky under Who makes it, and what is part of a small picture. Each of those stands in `scripts/design-exceptions.txt`.
 
 | Token | Light | Dark | For |
 |---|---|---|---|
@@ -171,6 +171,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 | `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
+| `paper` | `#FBFCFE` | `#212428` | the sheet the pictures of the welcome lie on |
 | `pointer` | `#0A86C8` | the same | the pointer while an area is drawn. Used for nothing else |
 | `marker` | `#FFCC47` at 35% | the same | Highlight, in the text of a capture |
 | `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
@@ -188,24 +189,40 @@ The system font, at these sizes. Weight and colour do more than size.
 
 | Role | Size, weight | Where |
 |---|---|---|
-| Name | 25 bold **serif**; 27 on About | "Pluck" in Settings |
 | Specimen | 30 medium **serif** | the line in the welcome picture |
-| Title | 19–20 semibold | the open pane, the welcome window |
-| Main action | 15 semibold | Capture Text in the menu |
-| Row | 13 | rows in Settings, titles in the notification |
+| Name | 27 bold **serif** on About, 25 in the sidebar | "Pluck" |
+| Title | 20 semibold in the welcome, 19 for a pane and for History | what this page is |
+| Main action | 15 semibold | Capture Text in the menu, and the line to read on the welcome's second page |
 | Tab | 14; semibold when chosen | the sidebar |
-| Heading of a group | 12 semibold, `heading` | Settings |
-| Pill | 12 medium | Quit |
-| Description | 11, `detail` | under a row, in the notification, the version |
 | Captured text | 14, or 13 fixed-width for code | History |
+| Row | 13; semibold as the title of a notification | rows in Settings, captures in the list, buttons, lists to choose from |
+| Heading of a group | 12 semibold, `heading` | above a box in Settings |
+| Name on a pill | 12 medium | Quit, Select, the permissions, the connection. In a note, semibold |
+| Example | 12, or 11 fixed-width for code | in a preview |
+| Key | 12 semibold for a sign, 11 for a word | see Keys |
+| **Every small line** | 11, `detail` | a description, a hint, what is said under or beside something, the foot of History, the version (medium) |
+| Heading in a list | 11 semibold, `detail` | the days in History, the languages |
+| State | 11 medium | on a pill, see Hints |
 
-**The serif is Pluck's voice**, and it is only for the name and the welcome line. Rows, titles and buttons are never set in it.
+**The serif is Pluck's voice**, and it is only for the name, the welcome line, and Up So High, the name behind it. Rows, titles and buttons are never set in it.
+
+- **A place takes a role, never a number.** Something new that fits no role is a reason to think again, not to add a size.
+- **A small line is 11, whatever it says.** Until 2026-12-29 the last line in About was 10, the one under the preview in Clean Up, those about updates and those in an empty History were 12, and code in a preview was 11.5.
+- One exception: the second line of the connection pill is 10. At 11 its words are cut off.
+- `scripts/check-design.py` refuses a size that isn't in this table.
+
+## Keys
+
+`KeyCap`, the same wherever a key is shown: the tip, the welcome, and Shortcuts. **A square of 20, corners 5**, flat: the text colour at 10%, with an edge of 0.5 at 18%. Space and Esc are words, 7 of room at the sides, as high as the rest and as wide as they need, like the keys of a keyboard (2026-12-29).
+
+Until then the tip had 19 by 17, the welcome about 26 by 24, and Shortcuts only words. Turned down: raised white keys, which vanish on white paper; outlined ones; signs for Space and Esc, since hardly anyone knows the second.
 
 ## Space, corners and lines
 
 | | |
 |---|---|
-| Corners | paper slip 1.5 to 2 · preview and tile 10 · hover in the menu by macOS · box in Settings 10 · notification 16 · pill fully round · windows by macOS |
+| Corners | paper slip 1.5 to 2 · tiny windows in a picture, and the selection, 4 · key 5 · **row, field, small button and the label by the pointer 6** · small desktop 7 · hint 8 · **box, preview, note 10** · History's floating sidebar 12 · notification 16 · pill fully round · hover in the menu and windows by macOS |
+| Under the pointer | white at 12%, black at 8% in light mode. Pressed 20% and 14%. The same in History, the language list and the welcome (`HeaderLook`) |
 | Lines between rows | 1 pt, black or white at 10% |
 | Edge of a box | 0.5 pt, black or white at 12% |
 | Row in a box | 12 at the sides, 8 above and below, at least 36 high |
@@ -309,11 +326,11 @@ The screen dims by only 8%, and **the area is a little lighter than it was**: wh
 
 It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks, and his first numbers from that page (`#BEE2FF` at 2%, the line at 10%, dimming by 24%). TextSniper and macOS do the opposite: no dimming, gray at 25% on the area, a white line around it. Any even tint with a hard edge looks like a slab laid on the page.
 
-While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
+While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below: white, 12 medium, on `#141414` at 90% in both modes, corners 6, since it can lie on anything. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
 **The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the edge and the shadow come in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
 
-**The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys as small caps.
+**The tip for the keys** (`KeysTip.swift`) comes in the first three captures, where notifications appear and looking like one: a light bulb in `cyan` between medium crop marks, "Tip: hold a key while you select", and below it the two keys (see Keys).
 
 | Key | It says |
 |---|---|
@@ -594,7 +611,8 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 
 - **Swipe a capture to the left** with two fingers, or drag it with the mouse: Copy (`#1A83B8`), Pin (`#7A62EA`) and Delete (`#D8453A`) come out from the right, 126 wide together. Past 45% they stay, else they go back. Only one row is open at a time. A swipe alone never deletes, however far.
 - **Several at once:** ⌘-click, ⇧-click, ⌘A, or Select, which gives every row a round box. The foot of the sidebar then says how many are selected, with All, Copy, Pin and Delete. Copied together, they are joined with a new line between them.
-- **Deleting can be undone** for 6 s, in a small note at the top right, and with ⌘Z.
+- **Deleting can be undone** for 6 s, in a small note at the top right, on the ground of the hints with corners of 10, and with ⌘Z.
+- **What a formatted copy looks like elsewhere:** Helvetica 13, and a highlight of `#FFEB99`, a little stronger than `marker`, since it lands on white. Browsers use a yellow of their own.
 
 **The foot of the sidebar** says how many captures there are, and has **Clear History…** in small grey words: it is there, but never the first thing seen. It asks "Clear all saved captures?" and says that pinned ones stay, with a box to clear those too. The same in Settings.
 
@@ -620,21 +638,21 @@ Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the wind
 - The new tabs and buttons are wider. A row that has them gets short words: "What these settings do.", "About 0.1 seconds."
 
 ### Welcome
-Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a paper sheet, white in both looks and ruled in `pencil`, with one picture. Below it a title, one to three sentences, five dots for the way between a chevron back and one forward, and at most two buttons. The blue one always goes on.
+Five short steps in one window of 500, always the same height, so that the buttons stay where they are. On top a sheet of `paper`, ruled in `pencil`, with one picture. **The sheet is white, and dark in dark mode**, with everything on it: slips at 13% white, words, icons and marks in their dark inks. The ruling is 22% on white and only 4.5% on dark, where it is quickly too much (his, 2026-12-29: "reduce the strength of the grid"). Until then it was white in both, and the icons in the drawing of the menu were too pale for it. Below it a title, one to three sentences, five dots for the way between a chevron back and one forward, and at most two buttons. The blue one always goes on.
 
 | Step | On the sheet | Buttons |
 |---|---|---|
 | Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck. Gone back to when it is allowed: "Pluck can see the screen", Continue |
 | Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
-| Try it on the text above | the line again. After a capture it lies in `pencil` | Capture Text, then Continue. Without the first permission: Go to the First Step |
+| Try it on the text above | the line again. After a capture it lies in `pencil`, 40% strong, 28% on dark paper | Capture Text, then Continue. Without the first permission: Go to the First Step |
 | Two keys worth knowing | the whole way for each key, in three columns: You copied before, Now you select, On your clipboard. ⌥ has nothing in the first, since nothing is added to | Continue |
 | Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu with the very icons of the menu. Start Pluck at login below | Done |
 
 - **It goes on where it was.** macOS has Pluck quit and reopen for the first permission, whether by our button or its own. The welcome counts as seen only when it is closed by hand after that permission.
-- **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with a ground of 8% under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
+- **Back and forward** (2026-12-27): chevrons of 11 semibold in 24 by 24, `primary` at 72%, at 22% where there is no step, with the usual ground under the pointer. The chevron, not its room, lines up with the words above. ← and → do the same. They only look at another step and decide nothing: forward past exact text leaves it as it is, and only Not Now turns it off.
 - **Below the paper lies the ground of the sidebar in Settings**: the wallpaper, or whatever is chosen under Window background, with `cyan` soaking in from the left. Never the lighter layer that the rows of Settings lie on (2026-12-27). Words in `detail`, as on every such ground.
 - It can be minimized, since the first step sends people to System Settings. No green button: the size never changes.
-- **Skip Welcome** in the corner across from the window's buttons, its middle on the same line, 11 medium, black at 60%, 80% under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
+- **Skip Welcome** in the corner across from the window's buttons, its middle on the same line, 11 medium, `detail`, at full strength under the pointer. Quiet, since the welcome takes a minute and most people are better off with it. It counts as seen from then on. Without the first permission the welcome still comes when Pluck starts, since nothing works without that. Not on the last step, where Done says the same. There is no Skip for a single step: that is what forward is for.
 - Not Now turns exact text off, so that nothing asks for it again.
 - The tip for the keys waits until the welcome is closed.
 - From one step to the next the picture and the words fade over in 0.18 s.
@@ -654,12 +672,12 @@ Under a quarter of a second. It shows where something came from or that somethin
 | The pointer becomes the selection | no time: the first 14 pt of the drag |
 | The menu bar icon says what happened | 0.28 s there, 0.3 s back; it stays 1.6 or 3 s |
 | The sidebar opens or collapses | 0.24 s |
-| The highlight goes to another tab | about 0.26 s, a spring; the pane comes up in 0.16 s |
+| Crop marks close in on a tab | 0.22 s, gone in 0.06 s; the pane comes up in 0.16 s |
 | A preview shows what changed | 0.7 s, fading, the one exception |
 
 - Nothing moves while an area is being drawn, except the frame itself.
 - **Nothing that is drawn waits for macOS to answer.** Whether Pluck starts at login and may record the screen is asked in the background, and a tab begins with the last answer. Asked first, they held General back by 0.1 s.
-- Nothing in a pane moves when the tab changes. Only the highlight travels.
+- Nothing travels when the tab changes, neither in the pane nor in the sidebar.
 - With Reduce Motion the notification only fades, and everything else changes at once.
 - Nothing runs while Pluck rests.
 
@@ -679,7 +697,7 @@ Under a quarter of a second. It shows where something came from or that somethin
 
 ## Words
 
-- **Case.** Sentence case for sentences, settings and notifications. Title Case for menus and buttons, as macOS does.
+- **Case.** Sentence case for sentences, settings and notifications. Title Case for menus and buttons, as macOS does. **A command keeps its name everywhere**: the rows in Shortcuts read exactly as the menu does, Capture Text, Show History (2026-12-29).
 - **Say what happened, then what to do.** "No text found. Try a slightly larger area." No apologies, no exclamation marks.
 - **Name things by what people see**, not by how they work: "Keep line breaks", not "Preserve newline characters".
 - **A setting says what it does when it is on.** Its description adds what the name can't: an exception, or why. One line.

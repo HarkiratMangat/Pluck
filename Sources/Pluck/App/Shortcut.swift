@@ -7,12 +7,12 @@ enum Action: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .capture: "Capture text"
-        case .captureJoined: "Capture without line breaks"
-        case .captureAdding: "Capture and add to what you copied"
-        case .captureAgain: "Capture last area"
-        case .captureUnsaved: "Capture without saving"
-        case .history: "Open history"
+        case .capture: "Capture Text"
+        case .captureJoined: "Capture Without Line Breaks"
+        case .captureAdding: "Capture and Add to What You Copied"
+        case .captureAgain: "Capture Last Area"
+        case .captureUnsaved: "Capture Without Saving"
+        case .history: "Show History"
         }
     }
 }

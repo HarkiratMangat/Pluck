@@ -200,7 +200,7 @@ struct LanguageList: View {
         @State private var isOver = false
         func makeBody(configuration: Configuration) -> some View {
             configuration.label.padding(.leading, 2).padding(.trailing, 9).frame(maxWidth: .infinity, alignment: .leading).frame(height: height)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.primary.opacity(configuration.isPressed ? 0.18 : isOver || isLit ? 0.11 : 0)))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver || isLit)))
                 .contentShape(Rectangle()).onHover { isOver = $0 }
         }
     }

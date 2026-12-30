@@ -2,11 +2,13 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.4.2
 
+- **The welcome is dark in dark mode**, pictures included. Its paper used to stay white.
+- Keys look the same everywhere: in the tip, the welcome and Shortcuts, where they were only words.
 - Coloured words are easier to read: "Allowed", "Recommended" and the warning about a shortcut that is taken. The state of a permission stands on a small pill.
-- The bottom line of History is level from end to end.
-- A shortcut is removed with the same icon as everything else.
+- The rows in Shortcuts have the names of the menu: Capture Text, Show History.
+- Small text has one size, the bottom line of History is level from end to end, and a shortcut is removed with the same icon as everything else.
 - Colours and text sizes are checked against the design document on every push, so they stay one set.
 
 ## 1.4.1

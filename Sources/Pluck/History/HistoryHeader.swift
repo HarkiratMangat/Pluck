@@ -148,8 +148,8 @@ struct HistoryNote: View {
                     if note.canUndo { Button("Undo") { desk.undoDelete() }.buttonStyle(UndoStyle()).hint("Bring back what you deleted.") }
                 }
                 .font(.system(size: 13)).padding(.leading, 13).padding(.trailing, note.canUndo ? 7 : 13).frame(height: 34)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.regularMaterial).shadow(color: .black.opacity(0.22), radius: 8, y: 4))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.primary.opacity(0.10), lineWidth: 0.5))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(0.22), radius: 8, y: 4))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
                 .padding(12)
                 .transition(.opacity)
             }

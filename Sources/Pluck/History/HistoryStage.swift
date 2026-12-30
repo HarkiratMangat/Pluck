@@ -19,7 +19,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
     private let glass: NSView, tools: NSView, actions: NSView, list: NSView, button: NSView, note: NSView
     private let ground = Sheet(Ink.tone(NSColor(white: 1, alpha: 0.32), NSColor(white: 0, alpha: 0.18)))
     private let side = Sheet(Ink.tone(NSColor(white: 0, alpha: 0.10), NSColor(white: 1, alpha: 0.10))), ledge = Sheet(Ink.tone(NSColor(white: 0, alpha: 0.10), NSColor(white: 1, alpha: 0.10)))
-    private let measure = HistoryStage.small(), date = HistoryStage.small(), nothing = HistoryStage.small(13)
+    private let measure = HistoryStage.small(), date = HistoryStage.small(), nothing = HistoryStage.small()
     /// The sidebar: its ground, and its words cut to the same shape.
     private let panel = Flipped(), cut = Flipped()
     private let stand = Stand()
@@ -67,6 +67,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         cut.addSubview(list)
         panel.addSubview(cut)
         nothing.alignment = .center
+        nothing.font = .systemFont(ofSize: 13)
         for v in [glass, ground, side, ledge, scroll, nothing, measure, date, tools, actions, panel, button, note] { addSubview(v) }
         for v in subviews { v.wantsLayer = true; v.layerContentsRedrawPolicy = .onSetNeedsDisplay }
         text.changed = { [weak self] in self?.save() }
@@ -148,7 +149,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         if floats {
             let p = min(1, max(0, (v - Self.near) / (Self.full - Self.near)))
             panel.frame.origin = NSPoint(x: v - Self.sidebar, y: 62)
-            let solid = isDark ? NSColor(srgbRed: 0.169, green: 0.169, blue: 0.184, alpha: 1) : NSColor(srgbRed: 0.957, green: 0.961, blue: 0.965, alpha: 1), faint = NSColor(white: isDark ? 1 : 0, alpha: 0.09 + v * 0.002)
+            let solid = bubble, faint = NSColor(white: isDark ? 1 : 0, alpha: 0.09 + v * 0.002)
             sheet.backgroundColor = (faint.blended(withFraction: min(1, p * 7), of: solid) ?? solid).withAlphaComponent(max(faint.alphaComponent, min(1, p * 7))).cgColor
             (sheet.cornerRadius, hole.cornerRadius) = (12, 12)
             sheet.borderWidth = 0.5
@@ -159,7 +160,7 @@ final class HistoryStage: NSView, NSPopoverDelegate {
             list.frame.origin = NSPoint(x: 0, y: 14)
         } else {
             panel.frame.origin = NSPoint(x: settles ? 0 : Self.sidebar * (e - 1), y: 0)
-            sheet.backgroundColor = settles ? (isDark ? NSColor(srgbRed: 0.169, green: 0.169, blue: 0.184, alpha: 1) : NSColor(srgbRed: 0.957, green: 0.961, blue: 0.965, alpha: 1)).withAlphaComponent(min(1, max(0, (1 - e) * 5))).cgColor : nil
+            sheet.backgroundColor = settles ? bubble.withAlphaComponent(min(1, max(0, (1 - e) * 5))).cgColor : nil
             (sheet.cornerRadius, hole.cornerRadius) = (settles ? 12 * (1 - e) : 0, 0)
             (sheet.borderWidth, sheet.shadowOpacity) = (0, 0)
             list.alphaValue = settles ? 1 : min(1, max(0, e * 1.6))
@@ -356,9 +357,12 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         NSSharingServicePicker(items: [desk.chosen.map(\.text).joined(separator: "\n")]).show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
     }
 
-    private static func small(_ size: CGFloat = 11) -> NSTextField {
+    /// The ground of the floating panel, in the look of this window.
+    private var bubble: NSColor { var c = Ink.bubble; effectiveAppearance.performAsCurrentDrawingAppearance { c = Ink.bubble.usingColorSpace(.sRGB) ?? c }; return c }
+
+    private static func small() -> NSTextField {
         let l = NSTextField(labelWithString: "")
-        l.font = .systemFont(ofSize: size)
+        l.font = .systemFont(ofSize: 11)
         l.textColor = Ink.detailText
         l.lineBreakMode = .byTruncatingTail
         return l

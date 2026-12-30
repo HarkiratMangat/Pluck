@@ -254,13 +254,13 @@ struct UpdateRow: View {
                 Button("Check Again") { updater.check() }.hint(asks)
                 HStack(spacing: 4) {
                     note("Pluck is up to date.")
-                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.callout).hint("Install the version before this one. Your settings and history stay.") }
+                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.system(size: 11)).hint("Install the version before this one. Your settings and history stay.") }
                 }
             case .available(let release):
                 Button("Update to \(release.version)") { updater.install(release) }.glassMain().hint("Download it, check that it’s genuine, and reopen Pluck.")
                 HStack(spacing: 4) {
                     note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
-                    Link("What’s new", destination: release.page).font(.callout).hint("Read about this version in your browser.")
+                    Link("What’s new", destination: release.page).font(.system(size: 11)).hint("Read about this version in your browser.")
                 }
             case .downloading(_, let fraction):
                 Button("Cancel") { updater.cancel() }.hint("Stop the download. Nothing is changed.")
@@ -270,7 +270,7 @@ struct UpdateRow: View {
             case .failed(let reason):
                 Button("Try Again") { updater.check() }.hint(asks)
                 note(reason)
-                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.callout).hint("Get the newest version yourself, in your browser.")
+                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.system(size: 11)).hint("Get the newest version yourself, in your browser.")
             }
         }
         .frame(minHeight: 52, alignment: .top)
@@ -285,6 +285,6 @@ struct UpdateRow: View {
     private var isInstalling: Bool { if case .installing = updater.state { true } else { false } }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 11)).foregroundStyle(Ink.detail).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
 }

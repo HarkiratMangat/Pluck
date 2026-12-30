@@ -78,7 +78,7 @@ final class MenuFooter: NSView {
     private var isByKeys = false
 
     override func draw(_ dirtyRect: NSRect) {
-        let label = NSAttributedString(string: version, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor])
+        let label = NSAttributedString(string: version, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: Ink.detailText])
         label.draw(at: NSPoint(x: Self.inset, y: bounds.midY - label.size().height / 2))
         NSColor.systemRed.withAlphaComponent(isLit ? 0.30 : 0.15).setFill()
         NSBezierPath(roundedRect: pill, xRadius: 11, yRadius: 11).fill()
