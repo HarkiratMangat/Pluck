@@ -10,7 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Nothing in the design is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
+Settled but not built: the [kinds of change](#kinds-of-change) (2026-12-30). Nothing else in the design is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
 
 ## The idea
 
@@ -150,6 +150,23 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
 | Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
 | Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
+
+#### Kinds of change
+
+Settled 2026-12-30, not built yet. Every line of a changelog shown in the app starts with the icon of its kind. The icon's name shows when the pointer rests on it.
+
+| Kind | Icon | Ink, light and dark | For |
+|---|---|---|---|
+| New | sparkles: a large one on the left, two small ones on the right *(own)* | `cyan` | something Pluck couldn't do |
+| Improved | `chevron.up.2` | orange, `#FFA057` in both | works or looks better |
+| Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
+| Fixed | `ladybug` | `green` | something that went wrong |
+| Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
+| Housekeeping | `</>` *(own)* | `grey` | tests and tidying nobody notices |
+
+- All six have the one size under Icons. The keyhole is a circle of 1.7 radius with a foot that ends 5.8 below the top of the circle, 2.2 wide at its end.
+- The orange is paler than the other inks on light ground, 2 to 1 on white.
+- Turned down for New: a rocket, which says speed and stands beside the bolt; confetti, too busy when small; a gift, which nobody understood; a plus, which means "Added to clipboard". For Improved: sparkles, which say new. For Security: a lock, which says "locked" or "needs a password", and a plain shield, which stands for permissions on About.
 
 In the menu only Capture Text stands between crop marks. It is the everyday action, and marks round the others would take that from it.
 
