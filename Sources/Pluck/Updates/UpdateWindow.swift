@@ -135,7 +135,7 @@ struct UpdateRow: View {
             Rectangle().fill(isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more)).frame(height: 0.5).padding(.leading, 12)
             Toggle(isOn: $preferences.checksWeekly) { Text("Check once a week").frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch).controlSize(.mini).disabled(preferences.blocksInternet)
-                .hint(preferences.blocksInternet ? "Pluck is off the grid, so this can’t be used. Allow connections below." : "Pluck asks GitHub once a week, and tells you when there’s a new version. Nothing about you is sent.")
+                .hint(preferences.blocksInternet ? "Pluck is off the grid, so this can’t be used. Allow connections below." : "A week after the last check, Pluck asks GitHub again, and tells you when there’s a new version. Nothing about you is sent.")
                 .padding(.horizontal, 12).frame(height: 36)
         }
         .frame(width: 350)
@@ -173,7 +173,7 @@ struct UpdateRow: View {
     private var detail: String {
         if isOff { return "Pluck is off the grid." }
         return switch updater.state {
-        case .idle: preferences.checksWeekly ? "Pluck looks once a week." : "Pluck looks only when you ask."
+        case .idle: Updater.lastOrNext(isWeekly: preferences.checksWeekly)
         case .checking: "Nothing about you is sent."
         case .current: "Checked just now."
         case .available(let r): "\(ByteCountFormatter.string(fromByteCount: Int64(r.size), countStyle: .file)), then it reopens."

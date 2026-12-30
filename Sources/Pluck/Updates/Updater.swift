@@ -88,6 +88,18 @@ final class Updater: ObservableObject {
         if case .available(let r) = state { Place.defaults.set(r.version, forKey: "skippedVersion") }
     }
 
+    /// When it looked, or when it will by itself. Dates, so nobody has to guess what a week is counted from.
+    static func lastOrNext(isWeekly: Bool, now: Date = Date()) -> String {
+        let last = Place.defaults.object(forKey: "lastUpdateCheck") as? Date, english = Locale(identifier: "en_US")
+        if isWeekly {
+            guard let next = last?.addingTimeInterval(7 * 86400), next > now, !Calendar.current.isDate(next, inSameDayAs: now) else { return "Next check: today." }
+            return "Next check: \(next.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english)))."
+        }
+        guard let last else { return "Not checked yet." }
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: last), to: Calendar.current.startOfDay(for: now)).day ?? 0
+        return "Last checked \(days <= 0 ? "today" : days == 1 ? "yesterday" : days < 31 ? "\(days) days ago" : "on \(last.formatted(.dateTime.month(.wide).day().year().locale(english)))")."
+    }
+
     private var clock: Timer?
     /// Looks every hour whether a week has gone by, which costs nothing, and asks GitHub only then.
     func start() {
