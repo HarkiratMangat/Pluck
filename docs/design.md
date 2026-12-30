@@ -116,7 +116,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 
 | Meaning | Icon | Where |
 |---|---|---|
-| Text | three lines, the last one short *(own)* | Capture Text, "Text copied", Text in Settings |
+| Text | three lines, the last one short *(own)* | Capture Text, "Text copied", "Text pasted", Text in Settings |
 | The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
 | A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
@@ -363,6 +363,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 | What happened | Icon ink | It says |
 |---|---|---|
 | Text, a table or a QR code copied | cyan | "Text copied", and how much |
+| Text pasted with Capture and Paste | cyan | "Text pasted", and how much. Without the permission, yellow: "Copied, not pasted", "Allow Accessibility first" |
 | A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
 | Text from a picture | yellow | "Image text copied", and how much |
 | Kept out of history | magenta | "Copied, not saved" |

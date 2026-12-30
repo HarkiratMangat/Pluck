@@ -2,6 +2,11 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- **Capture and Paste**: a shortcut of its own, under Settings, Shortcuts. Press it, select, and the text is typed where your cursor is. It needs macOS's Accessibility permission, and without it the text is on your clipboard as always.
+- After a macOS update, macOS's own text reader can be busy for minutes. Pluck now waits for it for two seconds at most, and only once. It could hold up each picture for five.
+
 ## 1.5.0
 
 - **Updates are about a sixth of the size**, from the update after this one. Pluck keeps its reading models, which hardly ever change, and downloads only the rest. The signature of the whole app is checked as before, and if anything is wrong with the small file, it takes the whole one.

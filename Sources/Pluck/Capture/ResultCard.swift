@@ -4,11 +4,12 @@ import SwiftUI
 
 /// What a capture brought. The notification says this much and never shows the text itself, which others may see.
 enum Copied: Equatable {
-    case text, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
+    case text, pasted, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
 
     var title: String {
         switch self {
         case .text: "Text copied"
+        case .pasted: "Text pasted"
         case .lastArea: "Last area copied"
         case .image: "Image text copied"
         case .added: "Added to clipboard"
@@ -20,7 +21,7 @@ enum Copied: Equatable {
     }
     var icon: Icon {
         switch self {
-        case .text: .text
+        case .text, .pasted: .text
         case .lastArea: .again
         case .image: .picture
         case .added: .added

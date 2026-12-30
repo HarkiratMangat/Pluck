@@ -335,6 +335,8 @@ private struct PhraseList: View {
 
 struct ShortcutsPane: View {
     @ObservedObject private var preferences = Preferences.shared
+    @State private var canPaste = Paster.isAllowed
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Pane {
@@ -345,6 +347,13 @@ struct ShortcutsPane: View {
                     } label: {
                         Text(action.title)
                         if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
+                        else if action == .capturePasting {
+                            HStack(spacing: 4) {
+                                Text("Types the text where your cursor is.").foregroundStyle(Ink.detail)
+                                if preferences.shortcuts[action] != nil, !canPaste { Button("Allow Accessibility…") { SharedWords.request() }.buttonStyle(.link).hint("macOS lets Pluck press ⌘V for you only with this permission.") }
+                            }
+                            .font(.system(size: 11))
+                        }
                     }
                 }
             } footer: {
@@ -361,6 +370,7 @@ struct ShortcutsPane: View {
                 key("Esc", "Cancel")
             }
         }
+        .onReceive(tick) { _ in if preferences.shortcuts[.capturePasting] != nil { canPaste = Paster.isAllowed } }
     }
 
     private func key(_ name: String, _ does: String) -> some View {
@@ -440,6 +450,7 @@ struct ShortcutField: View {
             guard pressed.isUsable else { refused = true; return nil }
             preferences.shortcuts[action] = pressed
             stop()
+            if action == .capturePasting, !Paster.isAllowed { SharedWords.request() }
             return nil
         }
     }
@@ -668,19 +679,20 @@ struct AboutPane: View {
         .scrollBounceBehavior(.basedOnSize)
         .onAppear { permission.watch() }
         .onDisappear { permission.stop() }
-        .onReceive(tick) { _ in if preferences.usesExactText { sharesText = Self.canShare } }
+        .onReceive(tick) { _ in if preferences.usesExactText || preferences.shortcuts[.capturePasting] != nil { sharesText = Self.canShare } }
     }
 
     private var permissions: [PermissionPills.One] {
         let recording = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture", access = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         var all: [PermissionPills.One] = []
-        if permission.isGranted { all.append(.init(name: "Screen recording", state: "Allowed", says: "Lets Pluck read the text in the area you select. It looks only when you capture." + (preferences.usesExactText ? "" : " It’s the only permission Pluck needs."), ink: Ink.green) { open(recording) }) }
+        if permission.isGranted { all.append(.init(name: "Screen recording", state: "Allowed", says: "Lets Pluck read the text in the area you select. It looks only when you capture." + (preferences.usesExactText || preferences.shortcuts[.capturePasting] != nil ? "" : " It’s the only permission Pluck needs."), ink: Ink.green) { open(recording) }) }
         else if permission.needsRestart { all.append(.init(name: "Screen recording", state: "Allowed after a restart", says: "macOS lets Pluck see the screen once it has started again.", ink: Ink.yellow, isAllowed: false, end: "Restart Pluck") { Permission.restart() }) }
         else { all.append(.init(name: "Screen recording", state: "Not allowed yet", says: "Pluck can’t read the screen without it.", ink: Ink.red, isAllowed: false, end: "Open System Settings") { Permission.ask() }) }
-        // Only for those who turned on exact text.
-        if preferences.usesExactText {
-            all.append(sharesText ? .init(name: "Accessibility", state: "Allowed", says: "Lets Pluck ask apps for their exact text, which corrects reading mistakes. Password fields are skipped.", ink: Ink.green) { open(access) }
-                : .init(name: "Accessibility", state: "Not allowed yet", says: "Without it, Pluck can’t ask apps for their exact text, so that stays off.", ink: Ink.yellow, isAllowed: false, end: "Open System Settings") { open(access) })
+        // Only for those who turned on something that needs it.
+        let pastes = preferences.shortcuts[.capturePasting] != nil, asks = preferences.usesExactText
+        if asks || pastes {
+            all.append(sharesText ? .init(name: "Accessibility", state: "Allowed", says: [asks ? "Lets Pluck ask apps for their exact text, which corrects reading mistakes. Password fields are skipped." : nil, pastes ? "Lets Capture and Paste type the text for you." : nil].compactMap { $0 }.joined(separator: " "), ink: Ink.green) { open(access) }
+                : .init(name: "Accessibility", state: "Not allowed yet", says: !asks ? "Without it, Capture and Paste only copies." : "Without it, Pluck can’t ask apps for their exact text, so that stays off." + (pastes ? " Capture and Paste only copies." : ""), ink: Ink.yellow, isAllowed: false, end: "Open System Settings") { open(access) })
         }
         return all
     }

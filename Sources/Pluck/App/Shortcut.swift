@@ -2,12 +2,13 @@ import AppKit
 import Carbon.HIToolbox
 
 enum Action: String, CaseIterable, Identifiable {
-    case capture, captureJoined, captureAdding, captureAgain, captureUnsaved, history
+    case capture, capturePasting, captureJoined, captureAdding, captureAgain, captureUnsaved, history
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .capture: "Capture Text"
+        case .capturePasting: "Capture and Paste"
         case .captureJoined: "Capture Without Line Breaks"
         case .captureAdding: "Capture and Add to What You Copied"
         case .captureAgain: "Capture Last Area"

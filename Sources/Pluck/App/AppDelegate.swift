@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func perform(_ action: Action) {
         switch action {
         case .capture: CaptureController.shared.begin()
+        case .capturePasting: CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
         case .captureJoined: CaptureController.shared.begin(Intent(joinsLines: preferences.keepLineBreaks))
         case .captureAdding: CaptureController.shared.begin(Intent(addsToClipboard: true))
         case .captureUnsaved: CaptureController.shared.begin(Intent(isUnsaved: true))

@@ -48,6 +48,14 @@ enum Rehearsal {
             await wait(3) { cards.contains { $0.hasPrefix(words[1]) } }
         case "begin": CaptureController.shared.begin()
         case "begin-append": CaptureController.shared.begin(Intent(addsToClipboard: true))
+        case "begin-paste": CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
+        case "pasting": // pasting yes|no|elsewhere|off: files are pasted from now on, with or without the permission, or after a change of app
+            Paster.pretend = words[1] == "off" ? nil : words[1] != "no"
+            CaptureController.pastesFiles = words[1] == "off" ? nil : words[1] == "elsewhere" ? 1 : NSWorkspace.shared.frontmostApplication?.processIdentifier
+        case "pressed": // which keys would have been pressed since the last time, as another app would see them
+            try? await Task.sleep(for: .milliseconds(120))
+            print("pressed", Paster.pressed.compactMap { e in NSEvent(cgEvent: e).map { ($0.type == .keyDown ? "down " : "up ") + ($0.modifierFlags.contains(.command) ? "⌘" : "") + ($0.charactersIgnoringModifiers ?? "") } })
+            Paster.pressed = []
         case "begin-join": CaptureController.shared.begin(Intent(joinsLines: true))
         case "again": CaptureController.shared.again()
         case "set":

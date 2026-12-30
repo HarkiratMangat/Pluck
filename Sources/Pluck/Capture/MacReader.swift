@@ -18,12 +18,17 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
     private var state = State.unknown
     /// Vision answers in 0.3 s once it is prepared. Whatever takes longer than this is still being prepared.
     private static let patience = 1.2
+    /// Live Text answers in half a second. After an update macOS may prepare it too, and then it takes many times that long. Pluck goes on
+    /// with what it has read itself, and leaves macOS alone for a while, so that only one capture has to wait.
+    private static let last = 1.3, rest = 60.0
+    private var isAwayUntil = 0.0
     #if DEBUG
     var last: Door?
     #endif
 
     func look(at image: CGImage) async -> [Sighting] {
         guard min(image.width, image.height) >= 16, let data = Self.packed(image) else { return [] }
+        if lock.withLock({ CFAbsoluteTimeGetCurrent() < isAwayUntil }) { return [] }
         let before = lock.withLock { () -> State in
             // Preparing it is a lot of work, so not on a battery that is being saved.
             if ProcessInfo.processInfo.isLowPowerModeEnabled, state == .unknown { return .busy }
@@ -46,7 +51,11 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
             if let found = await Self.answer(of: places, within: Self.patience) { text.cancel(); note(.places); return found }
         }
         note(.text)
-        return await text.value ?? []
+        let start = CFAbsoluteTimeGetCurrent()
+        // Asked from the start on, when Vision was known to be busy.
+        let found = await Self.answer(of: text, within: before == .busy ? Self.patience + Self.last : Self.last)
+        if found == nil, CFAbsoluteTimeGetCurrent() - start > Self.last - 0.1 { lock.withLock { isAwayUntil = CFAbsoluteTimeGetCurrent() + Self.rest } }
+        return found ?? []
     }
 
     private func note(_ door: Door) {
@@ -69,6 +78,10 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
     private struct Line: Codable { var t: String; var c: Float; var b: [Double]? }
 
     private static func ask(_ door: Door, _ picture: Data, _ size: CGSize) async -> [Sighting]? {
+        #if DEBUG
+        // As if macOS were still preparing both.
+        if ProcessInfo.processInfo.environment["PLUCK_SLOW_MACOS"] != nil { try? await Task.sleep(for: .seconds(20)); return nil }
+        #endif
         guard let program = Bundle.main.executableURL else { return nil }
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = program

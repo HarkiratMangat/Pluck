@@ -7,6 +7,8 @@ struct Intent: Equatable {
     var joinsLines = false
     var addsToClipboard = false
     var isUnsaved = false
+    /// The app that gets the text typed in as well.
+    var pastesInto: pid_t?
     var source = Source.screen
     enum Source { case screen, lastArea, image }
 }
@@ -93,7 +95,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         under?.makeFirstResponder(under?.surface)
         Ink.crosshair.set()
         // Captures that were started to add or to join have their key already.
-        if !intent.addsToClipboard, !intent.joinsLines, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
+        if !intent.addsToClipboard, !intent.joinsLines, intent.pastesInto == nil, let screen = under.flatMap({ NSScreen.with($0.displayID) }) { KeysTip.shared.offer(on: screen) }
         // Windows below may still be handing the pointer back.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.panels.isEmpty == false { Ink.crosshair.set() } }
         if frozen.isEmpty {
@@ -160,7 +162,8 @@ final class CaptureController: NSObject, OverlayDelegate {
     private func resolved(_ modifiers: NSEvent.ModifierFlags) -> Intent {
         var i = intent
         if modifiers.contains(.option) { i.joinsLines.toggle() }
-        if modifiers.contains(.shift) { i.addsToClipboard = true }
+        // Pasting would bring what was copied before along.
+        if modifiers.contains(.shift), i.pastesInto == nil { i.addsToClipboard = true }
         return i
     }
 
@@ -308,6 +311,10 @@ final class CaptureController: NSObject, OverlayDelegate {
     }
 
     func read(_ image: CGImage) { read([{ image }]) }
+    #if DEBUG
+    /// So that pasting can be tried with a file, without the screen.
+    static var pastesFiles: pid_t?
+    #endif
 
     func read(_ pages: [() -> CGImage?]) {
         if Preferences.shared.showsResult { ResultCard.shared.show(.working, near: nil) }
@@ -326,7 +333,11 @@ final class CaptureController: NSObject, OverlayDelegate {
                 }
                 guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
-                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: Intent(source: .image), near: nil, owners: nil)
+                var intent = Intent(source: .image)
+                #if DEBUG
+                intent.pastesInto = Self.pastesFiles
+                #endif
+                _ = Delivery.deliver(results.count == 1 ? first : Self.joined(results), intent: intent, near: nil, owners: nil)
             }
             catch { ResultCard.shared.show(.failure("The image could not be read", error.localizedDescription), near: nil) }
         }
@@ -415,16 +426,20 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         let entry = isKept ? History.shared.add(text) : Entry(text: text)
         Chime.play(preferences.sound)
+        let outcome = intent.pastesInto.map(Paster.paste)
         let what: Copied = if added { .added }
+            else if outcome == .pasted { .pasted }
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
-        let message = ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
-        if preferences.showsResult { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
+        let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)
+            : ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
+        // That nothing was pasted is said whatever the settings are.
+        if preferences.showsResult || outcome == .notAllowed { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-            .announcement: (added ? "Added to clipboard: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            .announcement: (added ? "Added to clipboard: " : outcome == .pasted ? "Pasted: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
         Trace.mark("shown")
         return true
