@@ -238,8 +238,7 @@ final class CaptureController: NSObject, OverlayDelegate {
             Trace.mark("picture taken")
             try Task.checkCancellation()
             if isFormula {
-                var result = Result(page: Page([]))
-                result.formula = try await FormulaReader.read(image.cropping(to: area) ?? image)
+                var result = try await FormulaReader.result(image.cropping(to: area) ?? image, model: model, language: language)
                 result.owners = owners
                 return result
             }
@@ -405,7 +404,7 @@ enum Delivery {
         // LaTeX is left as it is. Clean Up would take its signs apart.
         let text = result.formula ?? result.text(options)
         Trace.mark("laid out")
-        if let script = result.page.unreadable, result.codes.isEmpty {
+        if let script = result.page.unreadable, result.codes.isEmpty, result.formula == nil {
             ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !Parcel.handwriting.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
             return false
         }
@@ -427,7 +426,7 @@ enum Delivery {
         (untouched.tables, untouched.polish) = (.text, Polish())
         // And as it stood each time before an app, macOS or the extra reader had its say.
         let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
-        let isPrivate = intent.isUnsaved || ([text, options == untouched || result.formula != nil ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
+        let isPrivate = intent.isUnsaved || ([text, options == untouched && result.formula == nil ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
         let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")

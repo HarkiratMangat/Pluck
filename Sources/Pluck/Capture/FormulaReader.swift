@@ -7,7 +7,16 @@ enum FormulaReader {
     static var isHere: Bool { Parcel.formulas.isHere }
     struct Failure: LocalizedError { var errorDescription: String? }
 
-    static func read(_ image: CGImage) async throws -> String {
+    /// Read the ordinary way as well: History's rules look for words and passwords, and LaTeX can spell them so that nobody finds them.
+    static func result(_ image: CGImage, model: Model, language: Language) async throws -> Result {
+        async let plain = Reader.shared.read(image, model: model, language: language, codes: false)
+        let formula = try await read(image)
+        var result = try await plain
+        result.formula = formula
+        return result
+    }
+
+    private static func read(_ image: CGImage) async throws -> String {
         guard let program = Bundle.main.executableURL, let picture = MacReader.packed(image) else { return "" }
         let process = Process(), input = Pipe(), output = Pipe(), givenUp = Once()
         process.executableURL = program

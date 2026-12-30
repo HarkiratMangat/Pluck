@@ -349,8 +349,7 @@ enum Rehearsal {
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1])) else { return print("no file") }
             let start = CFAbsoluteTimeGetCurrent()
             do {
-                var result = Result(page: Page([]))
-                result.formula = try await FormulaReader.read(image)
+                let result = try await FormulaReader.result(image, model: Preferences.shared.model, language: Preferences.shared.language)
                 print("formula in \(Int((CFAbsoluteTimeGetCurrent() - start) * 1000)) ms: \(result.formula!)")
                 _ = Delivery.deliver(result, intent: Intent(isFormula: true), near: nil, owners: nil)
             } catch { print("no formula: \(error.localizedDescription)") }
@@ -419,6 +418,45 @@ enum Rehearsal {
             windows[1].orderOut(nil); windows[2].orderFrontRegardless()
             try? await Task.sleep(for: .seconds(1.6))
             windows.forEach { $0.orderOut(nil) }
+        case "film": // film [dark]: the moving picture in the README, each of its frames held for a moment and numbered below, so that a camera can take its time
+            let isDark = words.contains("dark"), look = NSAppearance(named: isDark ? .darkAqua : .aqua), corner = NSScreen.main!.frame.origin
+            let stage = NSRect(x: corner.x + 40, y: corner.y + 240, width: 860, height: 400), poster = NSRect(x: stage.minX + 24, y: stage.minY + 76, width: 500, height: 248)
+            let text = "Harbor Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine", state = ResultCard.State()
+            (state.isShown, state.message) = (true, .copied(Entry(text: text), .text, isKept: true))
+            let ink = InkView(frame: NSRect(origin: .zero, size: poster.size), scale: 2, frozen: nil), scene = FilmScene.Now(), room = CardView.room
+            func sheet(_ frame: NSRect, _ view: NSView) -> NSPanel {
+                let w = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                (w.contentView, w.isOpaque, w.backgroundColor, w.hasShadow, w.level, w.ignoresMouseEvents, w.isReleasedWhenClosed) = (view, false, .clear, false, .floating, true, false)
+                w.appearance = look
+                return w
+            }
+            let place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 14 + CardView.margin - room.height, width: room.width, height: room.height)
+            let back = sheet(NSRect(x: stage.minX, y: stage.minY - 60, width: 860, height: 460), NSHostingView(rootView: FilmScene(now: scene))), picture = sheet(poster, NSHostingView(rootView: Poster())), front = sheet(poster, ink)
+            let card = sheet(place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))
+            picture.appearance = NSAppearance(named: .aqua)
+            [back, picture, front].forEach { $0.orderFrontRegardless() }
+            ink.clear()
+            func ease(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
+            let whole = CGRect(x: 66, y: 74, width: 368, height: 132)
+            for frame in 0..<200 {
+                let t = Double(frame) / 30
+                scene.keys = t > 0.5 && t < 1.25 ? ["⇧", "⌘", "2"] : t > 3.9 && t < 4.65 ? ["⌘", "V"] : []
+                scene.words = t > 4.35 ? text : ""
+                scene.frame = frame
+                if t > 0.95, t < 2.35 {
+                    if t < 1.0 { ink.dim() }
+                    let e = ease((t - 1.2) / 0.95)
+                    scene.pointer = CGPoint(x: poster.minX - stage.minX + whole.minX + whole.width * e, y: stage.maxY - poster.maxY + whole.minY + whole.height * e)
+                    ink.show(CGRect(x: whole.minX, y: whole.minY, width: max(1, whole.width * e), height: max(1, whole.height * e)))
+                } else if front.isVisible, t >= 2.35 { front.orderOut(nil) }
+                let up = ease((t - 2.45) / 0.2) * (1 - ease((t - 5.4) / 0.25))
+                card.alphaValue = up
+                card.setFrameOrigin(NSPoint(x: place.minX, y: place.minY + 8 * (1 - up)))
+                if up > 0, !card.isVisible { card.orderFrontRegardless() }
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            print("filmed")
+            [back, picture, front, card].forEach { $0.orderOut(nil) }
         case "underneath": // underneath light|dark [over] [against]: every notification over a made-up desktop, below the wallpaper where only a window capture sees it. macOS draws the blur only with `over`, in sight. `against` puts dark cards on a light desk and light ones on a dark desk.
             let isDark = words[1] == "dark", look = NSAppearance(named: isDark ? .darkAqua : .aqua), low = words.contains("over") ? NSWindow.Level.floating : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 20)
             let origin = NSScreen.main!.frame.origin, stage = NSRect(x: origin.x, y: origin.y, width: 1200, height: 560)
@@ -843,6 +881,36 @@ enum Rehearsal {
 
 #if DEBUG
 /// A window with a picture in it, for the README.
+/// What lies behind the poster in the film: a desk, a note that the text is pasted into, the keys as they are pressed, and the number of the frame.
+private struct FilmScene: View {
+    final class Now: ObservableObject { @Published var keys: [String] = []; @Published var words = ""; @Published var frame = 0; @Published var pointer = CGPoint.zero }
+    @ObservedObject var now: Now
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let isDark = scheme == .dark
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: isDark ? [Color(red: 0.16, green: 0.18, blue: 0.24), Color(red: 0.09, green: 0.10, blue: 0.14)] : [Color(red: 0.87, green: 0.91, blue: 0.95), Color(red: 0.77, green: 0.84, blue: 0.91)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) { ForEach(0..<3) { Circle().fill([Color.red, .yellow, .green][$0].opacity(0.8)).frame(width: 10, height: 10) }; Text("Note").font(.system(size: 12, weight: .semibold)).padding(.leading, 6) }.padding(10)
+                HStack(alignment: .bottom, spacing: 1) {
+                    Text(now.words.isEmpty ? " " : now.words).font(.system(size: 14)).lineSpacing(5)
+                    if now.frame / 15 % 2 == 0 || !now.words.isEmpty { Rectangle().fill(Color.accentColor).frame(width: 2, height: 17) }
+                }
+                .padding(.horizontal, 14).padding(.top, 4)
+                Spacer(minLength: 0)
+            }
+            .frame(width: 282, height: 248, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isDark ? Color(white: 0.16) : .white).shadow(color: .black.opacity(0.18), radius: 10, y: 4))
+            .offset(x: 554, y: 76)
+            HStack(spacing: 6) { ForEach(now.keys, id: \.self) { k in Text(k).font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isDark ? Color(white: 0.24) : .white).shadow(color: .black.opacity(0.2), radius: 3, y: 1)) } }
+                .frame(width: 860).offset(y: 342)
+        }
+        .frame(width: 860, height: 400).padding(.bottom, 60).frame(height: 460, alignment: .top)
+        .overlay(alignment: .bottomLeading) { HStack(spacing: 0) { ForEach(0..<8) { bit in Rectangle().fill(now.frame >> bit & 1 == 1 ? Color.black : .white).frame(width: 20, height: 20) } } }
+        .background(Color(white: 0.5))
+    }
+}
+
 private struct Poster: View {
     var body: some View {
         VStack(spacing: 0) {
