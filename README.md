@@ -20,7 +20,7 @@
 
 Press a shortcut, drag across the text, let go. It's on your clipboard about a tenth of a second later, whether it came from a video, a picture, an error dialog or a scanned page.
 
-<img src="docs/images/in-use.png" alt="Left: a selection drawn around the words on a poster. Right: a notification says that three lines were copied" width="100%">
+<img src="docs/images/in-use.webp" alt="A short film: the shortcut is pressed, the screen dims, a selection is drawn around the words on a poster, a notification says that three lines were copied, and they are pasted into a note" width="100%">
 
 ## Free for real
 

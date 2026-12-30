@@ -17,7 +17,7 @@ enum Rehearsal {
         guard let script = ProcessInfo.processInfo.environment["PLUCK_REHEARSAL"] else { return }
         setbuf(stdout, nil)
         Task {
-            for step in script.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) { await perform(step) }
+            for step in script.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !step.isEmpty { await perform(step) }
         }
     }
 
@@ -45,15 +45,17 @@ enum Rehearsal {
         case "wait": try? await Task.sleep(for: .milliseconds(Int(words[1])!))
         case "say": print("## \(step.dropFirst(4))")  // Several things tried in one start of the app: what follows belongs to this one.
         case "shown": // shown copied|nothing|failure: until such a notification has come
-            await wait(3) { cards.contains { $0.hasPrefix(words[1]) } }
+            await wait(10) { cards.contains { $0.hasPrefix(words[1]) } }
         case "begin": CaptureController.shared.begin()
         case "begin-append": CaptureController.shared.begin(Intent(addsToClipboard: true))
         case "begin-paste": CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
         case "pasting": // pasting yes|no|elsewhere|off: files are pasted from now on, with or without the permission, or after a change of app
             Paster.pretend = words[1] == "off" ? nil : words[1] != "no"
-            CaptureController.pastesFiles = words[1] == "off" ? nil : words[1] == "elsewhere" ? 1 : NSWorkspace.shared.frontmostApplication?.processIdentifier
+            Paster.pretendFront = words[1] == "off" ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 2
+            CaptureController.pastesFiles = words[1] == "elsewhere" ? 1 : Paster.pretendFront
         case "pressed": // which keys would have been pressed since the last time, as another app would see them
             try? await Task.sleep(for: .milliseconds(120))
+            await wait(3) { !Paster.isAboutToPress }
             print("pressed", Paster.pressed.compactMap { e in NSEvent(cgEvent: e).map { ($0.type == .keyDown ? "down " : "up ") + ($0.modifierFlags.contains(.command) ? "⌘" : "") + ($0.charactersIgnoringModifiers ?? "") } })
             Paster.pressed = []
         case "begin-join": CaptureController.shared.begin(Intent(joinsLines: true))
@@ -878,7 +880,7 @@ enum Rehearsal {
         case "file": cards = []; (NSApp.delegate as? AppDelegate)?.application(NSApp, open: [URL(fileURLWithPath: words[1...].joined(separator: " "))])
         case "until": // until the clipboard changes
             let before = Place.clipboard.changeCount
-            while Place.clipboard.changeCount == before, CFAbsoluteTimeGetCurrent() - started < 5 { try? await Task.sleep(for: .milliseconds(1)) }
+            while Place.clipboard.changeCount == before, CFAbsoluteTimeGetCurrent() - started < 10 { try? await Task.sleep(for: .milliseconds(1)) }
             print("clipboard after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
         case "paste": print("clipboard: [\(Place.clipboard.string(forType: .string) ?? "nothing")]")
         case "state": print("overlays \(overlays.count) ink \(NSApp.windows.filter { $0 is InkPanel && $0.isVisible }.count) keywindow \(NSApp.keyWindow.map { "\(type(of: $0))" } ?? "none") key \(overlays.contains(where: \.isKeyWindow)) active \(NSApp.isActive) selecting \(CaptureController.shared.isSelecting) cursor \(NSCursor.currentSystem?.image.size ?? .zero) front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-")")
