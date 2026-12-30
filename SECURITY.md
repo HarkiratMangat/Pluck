@@ -13,7 +13,7 @@ More in [PRIVACY.md](PRIVACY.md).
 | The screen | only while you are selecting, or when you ask for the last area again. macOS asks for your permission first |
 | Pictures of the screen | kept in memory until the text is read, never written to disk or sent anywhere |
 | Text you copied | your clipboard, and a history file encrypted with a key in your keychain. Text that looks like a password, key, card number or one-time code is left out |
-| The internet | one request to GitHub when you press Check for Updates, and the download if you accept it |
+| The internet | one request to GitHub when you press Check or Go Back, or once a week if you turn that on, and the download if you accept it |
 
 ## Updates
 

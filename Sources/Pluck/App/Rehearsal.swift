@@ -135,8 +135,11 @@ enum Rehearsal {
             default: Updater.shared.checkIfDue()
             }
             try? await Task.sleep(for: .milliseconds(500))
-            print("weekly \(Preferences.shared.checksWeekly): \(Updater.shared.state)".prefix(90), "news", Updater.shared.news.map(\.version), "says", Updater.lastOrNext(isWeekly: Preferences.shared.checksWeekly), "window", NSApp.windows.contains { $0.title == "Update" })
-        case "pretend": Updater.shared.pretend(words[1])
+            print("weekly \(Preferences.shared.checksWeekly): \(Updater.shared.state)".prefix(90), "news", Updater.shared.news.map(\.version), "says", Preferences.shared.checksWeekly ? Updater.nextCheck() : Updater.lastCheck(), "waiting", Updater.shared.waiting ?? "none", "told", cards.filter { $0.hasPrefix("update") }.count)
+        case "pretend": Updater.shared.pretend(words[1]) // idle|checking|current|new|told|loading|installing|failed: the Updates tab as it would be then
+        case "retry": Updater.shared.retry(); await Updater.shared.settle(); print("retried: \(Updater.shared.state)".prefix(120))
+        case "news": print("news", Updater.shared.news.first?.notes.map { Change($0).kind?.rawValue ?? "none" } ?? [], "risky", Updater.shared.isRiskyToGoBack)
+        case "editions": print("editions", Edition.own.map { "\($0.version) \($0.changes.count)" }, "without a kind", Edition.own.flatMap(\.changes).filter { $0.kind == nil }.map(\.text))
         case "notes": print("notes", Updater.shared.news.map { "\($0.version): " + $0.notes.joined(separator: " | ") }.joined(separator: " || "))
         case "install", "goback":
             let chosen: Updater.Release? = if words[0] == "goback" { Updater.shared.previous } else if case .available(let r) = Updater.shared.state { r } else { nil }
@@ -675,7 +678,7 @@ enum Rehearsal {
             }
             for round in ["first", "again"] {
                 var times: [String] = []
-                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .about, .general] {
+                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .updates, .about, .general] {
                     try? await Task.sleep(for: .milliseconds(250))
                     let t = CFAbsoluteTimeGetCurrent()
                     place.pane = pane
@@ -759,7 +762,7 @@ enum Rehearsal {
         case "tall": // tall w...: how tall each pane's content is at a width; the same as at another width when nothing wraps
             func first(_ v: NSView) -> NSScrollView? { v as? NSScrollView ?? v.subviews.lazy.compactMap(first).first }
             let rows = words.dropFirst().map { width in
-                SettingsPane.allCases.filter { $0 != .about }.map { pane in
+                SettingsPane.allCases.filter { ![.updates, .about].contains($0) }.map { pane in
                     let host = NSHostingView(rootView: Group { switch pane {
                         case .general: GeneralPane()
                         case .shortcuts: ShortcutsPane()

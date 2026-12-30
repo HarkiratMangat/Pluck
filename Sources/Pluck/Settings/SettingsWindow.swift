@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum SettingsPane: Int, CaseIterable, Identifiable {
-    case general, text, cleanUp, history, shortcuts, about
+    case general, text, cleanUp, history, shortcuts, updates, about
     var id: Int { rawValue }
-    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "About"][rawValue] }
-    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .info][rawValue] }
-    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.grey][rawValue]) }
+    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "Updates", "About"][rawValue] }
+    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .update, .info][rawValue] }
+    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.teal, Ink.grey][rawValue]) }
 }
 
 @MainActor
@@ -80,6 +80,7 @@ struct SettingsView: View {
         case .cleanUp: CleanUpPane()
         case .history: HistoryPane()
         case .shortcuts: ShortcutsPane()
+        case .updates: UpdatesPane()
         case .about: AboutPane()
         }
     }
@@ -113,6 +114,7 @@ struct SidebarButton: View {
 
 private struct SettingsSidebar: View {
     @ObservedObject var place: SettingsPlace
+    @ObservedObject private var updater = Updater.shared
     @FocusState private var hasKeys: Bool
 
     var body: some View {
@@ -124,17 +126,20 @@ private struct SettingsSidebar: View {
                 Text("Pluck").font(.system(size: 25, weight: .bold, design: .serif)).fixedSize().accessibilityAddTraits(.isHeader).opacity(isSmall ? 0 : 1)
             }
             .frame(height: 38).padding(.leading, 17.5).padding(.top, 48).padding(.bottom, 10)
-            VStack(spacing: 6) {
+            VStack(spacing: 0) {
                 ForEach(SettingsPane.allCases) { pane in
+                    let hasNews = pane == .updates && updater.waiting != nil
+                    // Closer together where a low window has no room for all of them.
+                    if pane != .general { Spacer(minLength: 0).frame(maxHeight: 6) }
                     Button { place.choose(pane) } label: { Text(pane.title) }
-                        .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, isSmall: isSmall, hasKeys: hasKeys) { place.choose(pane) })
+                        .buttonStyle(SidebarRow(title: pane.title, icon: pane.icon, ink: pane.ink, isChosen: pane == place.pane, hasNews: hasNews, isSmall: isSmall, hasKeys: hasKeys) { place.choose(pane) })
                         .keyboardShortcut(KeyEquivalent(Character("\(pane.rawValue + 1)")), modifiers: .command)
                         .hint(isSmall ? "\(pane.title)  ⌘\(pane.rawValue + 1)" : "⌘\(pane.rawValue + 1)", .trailing, isSpoken: false)
-                        .accessibilityLabel(pane.title)
+                        .accessibilityLabel(hasNews ? "\(pane.title), a new version is ready" : pane.title)
                         .accessibilityAddTraits(pane == place.pane ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 10).padding(.top, 4)
+            .padding(.horizontal, 10).padding(.top, 4).layoutPriority(1)
             // The arrow keys go through the list, as in any sidebar.
             .focusable().focused($hasKeys).focusEffectDisabled()
             .onMoveCommand { if $0 == .up { place.move(-1) } else if $0 == .down { place.move(1) } }
@@ -159,7 +164,7 @@ private struct SettingsSidebar: View {
 /// the slip, the way a camera finds its focus. Nothing travels from tab to tab: the marks are where the click is already.
 private struct SidebarRow: ButtonStyle {
     var title: String, icon: Icon, ink: Color
-    var isChosen: Bool, isSmall: Bool
+    var isChosen: Bool, hasNews: Bool, isSmall: Bool
     /// The arrow keys are here.
     var hasKeys: Bool
     /// Called as soon as the button goes down, as in macOS's own sidebars. Waiting for it to come up would make two movements of one.
@@ -193,6 +198,10 @@ private struct SidebarRow: ButtonStyle {
             CropMarks(.medium, inset: CGSize(width: trim.width - off.width, height: trim.height - off.height)).foregroundStyle(ink.opacity(isChosen && hasKeys && isByKeys ? 1 : 0.65))
                 .animation(isMarked ? SettingsPlace.settle : Self.reset, value: off)
                 .opacity(isMarked ? 1 : 0).animation(isMarked ? .easeOut(duration: 0.08 * SettingsPlace.pace) : Self.leave, value: isMarked)
+        }
+        // At the end of the row, and collapsed on the shoulder of the icon.
+        .overlay(alignment: isSmall ? .topTrailing : .trailing) {
+            if hasNews { Circle().fill(ink).frame(width: 7, height: 7).padding(.trailing, isSmall ? 18 : 12).padding(.top, isSmall ? 11 : 0) }
         }
         .contentShape(Rectangle())
         .onHover { isOver = $0 }

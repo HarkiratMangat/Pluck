@@ -16,7 +16,7 @@ final class Updater: ObservableObject {
         /// Without the reading models, when those are the same as here. See scripts/light-update.sh.
         var light: File?
         var size: Int { (light ?? whole).size }
-        /// Its notes say it closed a security hole.
+        /// It closed a security hole: a line of its notes begins with "Security fix:". Other lines about security begin with "Security:".
         var isSecurityFix = false
         /// The points of its notes, as they are written on GitHub.
         var notes: [String] = []
@@ -31,7 +31,27 @@ final class Updater: ObservableObject {
     @Published private(set) var previous: Release?
     /// Going back would reopen a hole this version closed.
     @Published private(set) var isRiskyToGoBack = false
+    /// The newest version, kept so that it is still known after a restart, and the one that isn't wanted.
+    @Published private(set) var found = Place.defaults.string(forKey: "foundVersion")
+    @Published private(set) var skipped = Place.defaults.string(forKey: "skippedVersion")
+    /// What was to be installed when it failed.
+    private var tried: Release?
     private var work: Task<Void, Never>?
+
+    /// A new version nobody has skipped. The menu and the sidebar show it.
+    var waiting: String? { found.flatMap { Self.isNewer($0, than: Self.version) && $0 != skipped ? $0 : nil } }
+    var isSkipped: Bool { if case .available(let r) = state { r.version == skipped } else { false } }
+    var isBusy: Bool { switch state { case .checking, .downloading, .installing: true; default: false } }
+    /// The version all of it is about.
+    var subject: String {
+        switch state {
+        case .available(let r), .downloading(let r, _), .installing(let r): r.version
+        case .failed where tried != nil: tried!.version
+        default: waiting ?? Self.version
+        }
+    }
+    /// Having gone back once, the only way is forward.
+    static var wentBackFrom: String? { Place.defaults.string(forKey: "wentBackFrom").flatMap { isNewer($0, than: version) ? $0 : nil } }
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -59,7 +79,7 @@ final class Updater: ObservableObject {
         guard !Preferences.shared.blocksInternet else { return }
         switch state { case .checking, .downloading, .installing: return; default: break }
         quiet?.cancel()
-        if !byItself { state = .checking }
+        if !byItself { state = .checking; tried = nil }
         let task = Task {
             do {
                 let releases = try await Self.releases()
@@ -67,15 +87,18 @@ final class Updater: ObservableObject {
                 previous = Self.stepBack(in: releases)
                 isRiskyToGoBack = releases.first { $0.version == Self.version }?.isSecurityFix ?? false
                 Place.defaults.set(Date(), forKey: "lastUpdateCheck")
+                found = releases.first.flatMap { Self.isNewer($0.version, than: Self.version) ? $0.version : nil }
+                Place.defaults.set(found, forKey: "foundVersion")
+                // Whoever asks wants to know about that one after all.
+                if !byItself, skipped != nil { skipped = nil; Place.defaults.removeObject(forKey: "skippedVersion") }
                 news = releases.filter { Self.isNewer($0.version, than: Self.version) }
                 guard let newest = news.first else {
                     if byItself, case .idle = state { return }
                     state = .current
                     return
                 }
-                if byItself, Place.defaults.string(forKey: "skippedVersion") == newest.version { return }
                 state = .available(newest)
-                Windows.shared.showUpdate(quietly: byItself)
+                if byItself { await tell(newest.version) }
             } catch { if !byItself { fail(error) } }
         }
         if byItself { quiet = task } else { work = task }
@@ -83,19 +106,31 @@ final class Updater: ObservableObject {
     /// The check that nobody asked for. Nothing shows that it runs, so whatever is pressed meanwhile, or going off the grid, has to stop it.
     private var quiet: Task<Void, Never>?
 
-    /// Not brought up by itself again. The next version is.
-    func skip() {
-        if case .available(let r) = state { Place.defaults.set(r.version, forKey: "skippedVersion") }
+    /// Says so once for each version, and never while an area is being drawn.
+    private func tell(_ version: String) async {
+        guard version == waiting, Place.defaults.string(forKey: "toldVersion") != version else { return }
+        while CaptureController.shared.isSelecting { try? await Task.sleep(for: .seconds(1)) }
+        guard !Task.isCancelled else { return }
+        Place.defaults.set(version, forKey: "toldVersion")
+        if Preferences.shared.showsResult { ResultCard.shared.show(.update(version), near: nil) } else { ResultCard.shared.happened(.update(version)) }
     }
 
-    /// When it looked, or when it will by itself. Dates, so nobody has to guess what a week is counted from.
-    static func lastOrNext(isWeekly: Bool, now: Date = Date()) -> String {
-        let last = Place.defaults.object(forKey: "lastUpdateCheck") as? Date, english = Locale(identifier: "en_US")
-        if isWeekly {
-            guard let next = last?.addingTimeInterval(7 * 86400), next > now, !Calendar.current.isDate(next, inSameDayAs: now) else { return "Next check: today." }
-            return "Next check: \(next.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english)))."
-        }
-        guard let last else { return "Not checked yet." }
+    /// Not brought up by itself again. The next version is.
+    func skip() {
+        if case .available(let r) = state { skipped = r.version; Place.defaults.set(r.version, forKey: "skippedVersion") }
+    }
+
+    /// Checks, and waits for the answer.
+    func lookUp() async { check(); await work?.value }
+
+    private static let english = Locale(identifier: "en_US")
+    /// When it will look by itself. A date, so nobody has to guess what a week is counted from.
+    static func nextCheck(now: Date = Date()) -> String {
+        guard let next = (Place.defaults.object(forKey: "lastUpdateCheck") as? Date)?.addingTimeInterval(7 * 86400), next > now, !Calendar.current.isDate(next, inSameDayAs: now) else { return "Next check: today." }
+        return "Next check: \(next.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english)))."
+    }
+    static func lastCheck(now: Date = Date()) -> String {
+        guard let last = Place.defaults.object(forKey: "lastUpdateCheck") as? Date else { return "Not checked yet." }
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: last), to: Calendar.current.startOfDay(for: now)).day ?? 0
         return "Last checked \(days <= 0 ? "today" : days == 1 ? "yesterday" : days < 31 ? "\(days) days ago" : "on \(last.formatted(.dateTime.month(.wide).day().year().locale(english)))")."
     }
@@ -127,8 +162,7 @@ final class Updater: ObservableObject {
 
     /// One version back and no further: having gone back once, the next step is forward again.
     static func stepBack(in releases: [Release]) -> Release? {
-        if let from = Place.defaults.string(forKey: "wentBackFrom"), isNewer(from, than: version) { return nil }
-        return releases.first { isNewer(version, than: $0.version) }
+        wentBackFrom != nil ? nil : releases.first { isNewer(version, than: $0.version) }
     }
 
     #if DEBUG
@@ -160,7 +194,7 @@ final class Updater: ObservableObject {
             guard reply.draft != true, reply.prerelease != true, let whole = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
             let light = mark.flatMap { mark in reply.assets.first { $0.name.hasPrefix("in-app-update-") && $0.name.hasSuffix("-\(mark).zip") } }
             return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, whole: file(whole), light: light.map(file),
-                           isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil,
+                           isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security fix\b"#, options: .regularExpression) != nil,
                            notes: (reply.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) })
         }
         .sorted { isNewer($0.version, than: $1.version) }
@@ -182,17 +216,15 @@ final class Updater: ObservableObject {
 
     // MARK: Install
 
-    /// After it failed too.
-    func retry(_ release: Release) {
-        if case .failed = state { state = .available(release) }
-        install(release)
-    }
+    /// Whatever failed: installing a version, or asking for one.
+    func retry() { if let tried { install(tried) } else { check() } }
 
     func install(_ release: Release) {
         let goesBack = release == previous
-        switch state { case .available, .current: break; default: return }
+        guard !isBusy else { return }
         guard goesBack || Self.isNewer(release.version, than: Self.version) else { return }
         quiet?.cancel()
+        tried = release
         state = .downloading(release, 0)
         work = Task {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
@@ -205,7 +237,9 @@ final class Updater: ObservableObject {
                     // Whatever is wrong with it, the whole app is still there to be had.
                     do { fresh = try await fetch(light, of: release, into: folder.appendingPathComponent("light"), modelsFrom: home) } catch {
                         if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw CancellationError() }
-                        state = .downloading(release, 0)
+                        var whole = release
+                        whole.light = nil
+                        state = .downloading(whole, 0)
                     }
                 }
                 if fresh == nil { fresh = try await fetch(release.whole, of: release, into: folder.appendingPathComponent("whole")) }
@@ -339,9 +373,21 @@ final class Updater: ObservableObject {
     }
 
     #if DEBUG
+    func settle() async { await work?.value }
     /// For pictures of what is over too soon.
     func pretend(_ what: String) {
-        guard let r = news.first else { return }
+        if what == "idle" { state = .idle; news = []; found = nil; return }
+        if news.isEmpty {
+            let file = Release.File(url: Self.home, size: 8_600_000, sha256: nil)
+            news = [Release(version: "1.6.0", page: Self.home, whole: file, notes: Edition.own.first { $0.version == "Next" }?.changes.map { ($0.kind.map { $0.rawValue + ": " } ?? "") + $0.text } ?? [])]
+            previous = Release(version: "1.4.3", page: Self.home, whole: file)
+        }
+        let r = news[0]
+        found = r.version
+        if what == "current" { state = .current; news = []; found = nil; return }
+        if what == "checking" { state = .checking; return }
+        if what == "new" { state = .available(r); return }
+        if what == "told" { ResultCard.shared.show(.update(r.version), near: nil); return }
         state = what == "installing" ? .installing(r) : what == "failed" ? .failed("GitHub can’t be reached. Check your connection.") : .downloading(r, 0.42)
     }
     #endif

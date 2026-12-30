@@ -5,6 +5,8 @@ import SwiftUI
 enum Icon: String, CaseIterable {
     case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts
     case formula, link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select, online, offline
+    // What kind of change a line of the changelog is.
+    case fresh, better, faster, fixed, safe, upkeep
     // The tools of History.
     case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share
 
@@ -129,6 +131,12 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .select: apple("checkmark.circle", 14.5, 14.5, s, s.isCondensed ? .heavy : .semibold)
     case .online: apple("wifi", 15.5, 11.5, s, s.isCondensed ? .heavy : .bold)
     case .offline: apple("wifi.slash", 15.5, 13.5, s, s.isCondensed ? .heavy : .bold)
+    case .fresh: sparkles(s)
+    case .better: apple("chevron.up.2", 14, 15.1, s, s.isCondensed ? .semibold : .regular)
+    case .faster: bolt(s)
+    case .fixed: apple("ladybug", 14.1, 14.6, s, s.isCondensed ? .heavy : .bold)
+    case .safe: keyhole(s)
+    case .upkeep: brackets(s)
     case .bold: apple("bold", 10.5, 13, s, .light)
     case .italic: apple("italic", 9, 13, s, s.isCondensed ? .semibold : .regular)
     case .underline: apple("underline", 10.5, 15, s, s.isCondensed ? .semibold : .regular)
@@ -253,6 +261,22 @@ private func duration(_ s: Icon.Version) { let r: CGFloat = s.isCondensed ? 3.9 
 /// A star as in Apple's wand: four points that curve in, with soft ends.
 private func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) { let p = NSBezierPath(), soft = r * 0.1, e = r - soft, k = r * 0.17; p.move(to: .init(x: x, y: y + e))
     for (a, b) in [(NSPoint(x: x + e, y: y), NSPoint(x: x + k, y: y + k)), (NSPoint(x: x, y: y - e), NSPoint(x: x + k, y: y - k)), (NSPoint(x: x - e, y: y), NSPoint(x: x - k, y: y - k)), (NSPoint(x: x, y: y + e), NSPoint(x: x - k, y: y + k))] { p.curve(to: a, controlPoint1: b, controlPoint2: b) }; p.close(); p.fill(); stroke(p, soft * 2) }
+/// Something new: a large star on the left and two small ones on the right, with soft tips.
+private func sparkles(_ s: Icon.Version) { let k = 0.9554 * s.z
+    for (x, y, r, soft, c) in [(-1.5, -0.35, 6.85, 0.75, 1.25), (5.65, 4.1, 2.25, 0.7, 0.2), (5.65, -5.2, 2.7, 0.75, 0.25)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] {
+        let p = NSBezierPath(), e = r - soft
+        func at(_ dx: CGFloat, _ dy: CGFloat) -> NSPoint { NSPoint(x: (x + dx) * k, y: (y + dy) * k) }
+        p.move(to: at(0, e)); p.curve(to: at(e, 0), controlPoint: at(c, c)); p.curve(to: at(0, -e), controlPoint: at(c, -c)); p.curve(to: at(-e, 0), controlPoint: at(-c, -c)); p.curve(to: at(0, e), controlPoint: at(-c, c))
+        p.close(); p.fill(); stroke(p, soft * 2 * k) } }
+private func bolt(_ s: Icon.Version) { let p = path([(1.6, 8), (-5.4, -1.2), (-0.8, -1.2), (-1.6, -8), (5.4, 1.2), (0.8, 1.2)].map { ($0.0 * s.z, $0.1 * s.z) }); p.close(); stroke(p, s.line) }
+/// A shield as in Apple's, with a keyhole, which Apple has only for locks.
+private func keyhole(_ s: Icon.Version) { let k = 1.0301 * s.z, p = NSBezierPath()
+    func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x * k, y: y * k) }
+    p.move(to: at(0, 7.1)); p.line(to: at(5.6, 5)); p.line(to: at(5.6, 0.4)); p.curve(to: at(0, -7.1), controlPoint1: at(5.6, -3.3), controlPoint2: at(3.3, -5.7))
+    p.curve(to: at(-5.6, 0.4), controlPoint1: at(-3.3, -5.7), controlPoint2: at(-5.6, -3.3)); p.line(to: at(-5.6, 5)); p.close(); stroke(p, s.line)
+    circle(0, 1.6 * k, 1.65 * k).fill()
+    let foot = path([(-0.4 * k, k), (0.4 * k, k), (0.94 * k, -2.4 * k), (-0.94 * k, -2.4 * k)]); foot.close(); foot.fill(); stroke(foot, 0.3 * k) }
+private func brackets(_ s: Icon.Version) { for q in [[(-4.4, 3.7), (-8, 0), (-4.4, -3.7)], [(4.4, 3.7), (8, 0), (4.4, -3.7)], [(1.35, 5.4), (-1.35, -5.4)]] as [[(CGFloat, CGFloat)]] { stroke(path(q.map { ($0.0 * s.z, $0.1 * s.z) }), s.line) } }
 /// Condensed: as in Apple's, the handle is hollow and the tip is solid, and there are three stars.
 private func wand(_ s: Icon.Version) { if s.isCondensed { stroke(path([(-2.75, 3.35), (3.65, -3.7)]), 2.35); clear { stroke(path([(-0.35, 0.71), (3.65, -3.7)]), 0.75) }; star(2.7, 2.8, 2.15); star(-3.3, -1.2, 1.6); star(-1.6, -3.75, 1.1) } else { apple("wand.and.stars", 15, 15, s, .heavy) } }
 /// Condensed: two pairs of lines that cross, and three quarters of a ring at each end, so that nothing fills up.

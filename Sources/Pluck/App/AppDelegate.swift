@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         preferences.$clicksToCapture.sink { [weak self] in self?.setClick($0) }.store(in: &watching)
         ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
+        ResultCard.shared.openUpdates = { Windows.shared.showSettings(.updates) }
         if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
             if ProcessInfo.processInfo.environment["PLUCK_QUIET"] == nil { Windows.shared.showWelcome() }
@@ -184,7 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         menu.addItem(.separator())
         add("About Pluck", #selector(showAbout), icon: row(.info, Ink.grey))
-        add(preferences.blocksInternet ? "Check for Updates: Off the Grid" : "Check for Updates…", #selector(checkForUpdates), icon: row(.update, Ink.grey))
+        let waiting = preferences.blocksInternet ? nil : Updater.shared.waiting
+        add(preferences.blocksInternet ? "Check for Updates: Off the Grid" : waiting.map { "Update to \($0)…" } ?? "Check for Updates…", #selector(checkForUpdates), icon: row(.update, waiting == nil ? Ink.grey : Ink.teal))
         add("Settings…", #selector(showSettings), key: ",", icon: row(.gear, Ink.grey))
         menu.addItem(.separator())
         // The shortcut belongs to a hidden row: one with a view of its own does not answer to it.
@@ -231,7 +233,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func showSettings() { Windows.shared.showSettings() }
     @objc private func showAbout() { Windows.shared.showSettings(.about) }
     @objc private func checkForUpdates() {
-        Windows.shared.showSettings(.about)
+        Windows.shared.showSettings(.updates)
+        // Found already, there is nothing to ask.
+        if case .available = Updater.shared.state, Updater.shared.waiting != nil { return }
         Updater.shared.check()
     }
     @objc private func quit() { NSApp.terminate(nil) }

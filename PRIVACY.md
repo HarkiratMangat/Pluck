@@ -8,7 +8,7 @@ This is every time that Pluck goes online:
 
 | When | What it does | Who sees the request |
 |---|---|---|
-| You press **Check** under Settings, About, or **Check for Updates** in the menu | gets the list of releases, and one of them if you choose to install it | GitHub |
+| You press **Check** or **Go Back** under Settings, Updates, or **Check for Updates** in the menu | gets the list of releases, and one of them if you choose to install it | GitHub |
 | Once a week, only if you turn on **Check once a week** (it is off) | gets the list of releases, and shows you a new one | GitHub |
 | You press **Download** beside **Better handwriting** or **Formulas** | gets that reader | Hugging Face or GitHub |
 

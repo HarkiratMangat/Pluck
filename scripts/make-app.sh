@@ -38,7 +38,7 @@ cp Vendor/scribe/scribe "$app/Contents/Helpers/scribe"
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp $icon "$app/Contents/Resources/AppIcon.icns"
-cp Resources/Sounds/Failed.flac "$app/Contents/Resources/"
+cp Resources/Sounds/Failed.flac CHANGELOG.md "$app/Contents/Resources/"  # The changelog is what the Updates tab shows.
 {
   echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
   echo "Source code: https://github.com/HarkiratMangat/Pluck"

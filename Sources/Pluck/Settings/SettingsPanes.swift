@@ -680,7 +680,6 @@ struct AboutPane: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
                 Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
                 Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
-                UpdateRow().padding(.top, 14)
                 PermissionPills(permissions: permissions).padding(.top, 16).zIndex(1)
                 ConnectionPill().padding(.top, 10)
                 Text("Nothing you copy is ever sent anywhere.").padding(.top, 20)
