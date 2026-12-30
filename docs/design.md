@@ -82,6 +82,20 @@ Apple's symbols, in line style, and a few of Pluck's own where Apple has none. *
 
 Every icon has both, whether condensed is used yet or not. **An icon's lines are as thick as the crop marks beside it**, so they don't shrink as fast as the icon does: an exact copy at 9 points would have lines under 1 point.
 
+**Icons that stand together look equally large.** The same height isn't enough: a bolt as high as a bug is a sliver beside it. What counts is the area inside a line stretched tight around the icon.
+
+| | Regular | Condensed |
+|---|---|---|
+| Area inside the tight line, within 5% | 165 square points, as for the gear, or a ring of 14.5 | 64, as for a ring of 9 |
+| Longest side, at most | 17.5 | 11 |
+
+- An icon that reaches the longest side first stops there and stays a little smaller: a bolt, or `</>`.
+- Its lines stay as thick as the table above says, however much the shape is scaled. An icon of Apple's with fine parts, such as `ladybug`, takes the heaviest weight in which they stay open.
+- The middle of its ink lies in the middle of its box, 20 for regular.
+- Measure it on the drawing, for the whole set, whenever one icon in it is new or changes.
+
+Turned down 2026-12-30: fitting each icon into the same box, 18 by 16. The areas came out between 56 and 127, so one icon looked twice as large as another.
+
 **Condensed is the same icon.** It only leaves out what nobody would see at its size:
 
 | Icon | Condensed |
@@ -105,7 +119,7 @@ A new icon:
 2. One of Apple's: draw it at 100 points and make it smaller. macOS stretches a small symbol to whole points, by up to an eighth of its size. Take whichever of its weights comes closest to the lines of that version, measured on the drawing. The name of a weight says little; a link needs heavy where a tick needs medium.
 3. Place it by its **ink**, what is really drawn, not by the box macOS gives it. The boxes have uneven room, up to 0.8 points. A triangle stands 0.3 to 0.5 points high.
 4. Put straight lines on **whole pixels** of a Retina display where you can. Fine parts inside, such as the rules of a table, may be 1 point.
-5. Look at both side by side, at the same height, and then at their real size.
+5. Give it the size of the others: the area and the longest side above. Look at the whole set side by side, and then at its real size.
 6. Where a line is broken, such as between a tip and its tail, leave about **a line and a half**, as between a crop mark and its corner. Never less than about one line, or the parts look joined.
 
 The small ones on controls, such as the arrows of a list or the cross of a search field, are 8 to 14 points in a box of 12 to 16.
