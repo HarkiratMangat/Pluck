@@ -158,14 +158,14 @@ Settled 2026-12-30, not built yet. Every line of a changelog shown in the app st
 | Kind | Icon | Ink, light and dark | For |
 |---|---|---|---|
 | New | sparkles: a large one on the left, two small ones on the right *(own)* | `cyan` | something Pluck couldn't do |
-| Improved | `chevron.up.2` | orange, `#FFA057` in both | works or looks better |
+| Improved | `chevron.up.2` | orange, `#F27A1F` and `#FFA057` | works or looks better |
 | Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
 | Fixed | `ladybug` | `green` | something that went wrong |
 | Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
 | Housekeeping | `</>` *(own)* | `grey` | tests and tidying nobody notices |
 
 - All six have the one size under Icons. The keyhole is a circle of 1.7 radius with a foot that ends 5.8 below the top of the circle, 2.2 wide at its end.
-- The orange is paler than the other inks on light ground, 2 to 1 on white.
+- On light ground the orange has a contrast of 2.8 to 1 on white, a little under the other inks. A deeper one, 3.6 to 1, looks like the yellow of the bolt beside it. The dark orange in both modes was turned down 2026-12-30: 2 to 1, too pale.
 - Turned down for New: a rocket, which says speed and stands beside the bolt; confetti, too busy when small; a gift, which nobody understood; a plus, which means "Added to clipboard". For Improved: sparkles, which say new. For Security: a lock, which says "locked" or "needs a password", and a plain shield, which stands for permissions on About.
 
 In the menu only Capture Text stands between crop marks. It is the everyday action, and marks round the others would take that from it.
