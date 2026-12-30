@@ -10,7 +10,11 @@ final class Updater: ObservableObject {
     static let home = URL(string: "https://github.com/HarkiratMangat/Pluck")!
 
     struct Release: Equatable {
-        var version: String, page: URL, archive: URL, size: Int, sha256: String?
+        struct File: Equatable { var url: URL, size: Int, sha256: String? }
+        var version: String, page: URL, whole: File
+        /// Without the reading models, when those are the same as here. See scripts/light-update.sh.
+        var light: File?
+        var size: Int { (light ?? whole).size }
         /// Its notes say it closed a security hole.
         var isSecurityFix = false
     }
@@ -86,13 +90,27 @@ final class Updater: ObservableObject {
         case 403, 429: throw Problem("GitHub is busy. Try again in a few minutes.")
         default: throw Problem("GitHub did not answer as expected. Try again later.")
         }
+        func file(_ asset: Reply.Asset) -> Release.File {
+            Release.File(url: asset.browser_download_url, size: asset.size, sha256: asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil })
+        }
+        let mark = markOfModels
         return try JSONDecoder().decode([Reply].self, from: data).compactMap { reply in
-            guard reply.draft != true, reply.prerelease != true, let asset = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
-            let digest = asset.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
-            return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, archive: asset.browser_download_url,
-                           size: asset.size, sha256: digest, isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil)
+            guard reply.draft != true, reply.prerelease != true, let whole = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
+            let light = mark.flatMap { mark in reply.assets.first { $0.name.hasPrefix("in-app-update-") && $0.name.hasSuffix("-\(mark).zip") } }
+            return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, whole: file(whole), light: light.map(file),
+                           isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil)
         }
         .sorted { isNewer($0.version, than: $1.version) }
+    }
+
+    /// Which reading models this app has, from the list its own signature keeps. The same as in scripts/light-update.sh.
+    private static var markOfModels: String? {
+        guard let list = NSDictionary(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/_CodeSignature/CodeResources"))?["files2"] as? [String: Any] else { return nil }
+        let lines = list.compactMap { name, about in
+            name.hasPrefix("Resources/Models/") ? ((about as? [String: Any])?["hash2"] as? Data).map { "\(name) \($0.base64EncodedString())" } : nil
+        }
+        guard !lines.isEmpty else { return nil }
+        return String(SHA256.hash(data: Data(lines.sorted().joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined().prefix(16))
     }
 
     nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
@@ -112,32 +130,48 @@ final class Updater: ObservableObject {
             do {
                 let home = try Self.replaceableHome()
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let archive = folder.appendingPathComponent("Pluck.zip")
-                try await download(release, to: archive)
-                try Task.checkCancellation()
-                state = .installing(release)
-                try await Task.detached(priority: .userInitiated) { try Self.replace(home, from: archive, release) }.value
+                var fresh: URL?
+                if let light = release.light {
+                    // Whatever is wrong with it, the whole app is still there to be had.
+                    do { fresh = try await fetch(light, of: release, into: folder.appendingPathComponent("light"), modelsFrom: home) } catch {
+                        if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw CancellationError() }
+                        state = .downloading(release, 0)
+                    }
+                }
+                if fresh == nil { fresh = try await fetch(release.whole, of: release, into: folder.appendingPathComponent("whole")) }
+                guard let fresh else { return }
+                try Self.swap(home, for: fresh)
                 if goesBack { Place.defaults.set(Self.version, forKey: "wentBackFrom") } else { Place.defaults.removeObject(forKey: "wentBackFrom") }
                 Self.relaunch(home)
             } catch { fail(error) }
         }
     }
 
-    private func download(_ release: Release, to file: URL) async throws {
+    /// Downloads one of the two files and leaves a checked app, ready to take this one's place.
+    private func fetch(_ file: Release.File, of release: Release, into folder: URL, modelsFrom home: URL? = nil) async throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let archive = folder.appendingPathComponent("Pluck.zip")
+        try await download(file, to: archive)
+        try Task.checkCancellation()
+        state = .installing(release)
+        return try await Task.detached(priority: .userInitiated) { try Self.unpack(archive, file, version: release.version, modelsFrom: home) }.value
+    }
+
+    private func download(_ source: Release.File, to file: URL) async throws {
         let progress = Progress { [weak self] fraction in
             Task { @MainActor in
                 guard let self, case .downloading(let r, _) = self.state else { return }
                 self.state = .downloading(r, fraction)
             }
         }
-        progress.expected = Int64(release.size)
+        progress.expected = Int64(source.size)
         let session = try Self.session(progress)
         defer { session.finishTasksAndInvalidate() }
         let temporary: URL = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { done in
                 progress.done = done
                 progress.keep = file
-                session.downloadTask(with: release.archive).resume()
+                session.downloadTask(with: source.url).resume()
             }
         } onCancel: { session.invalidateAndCancel() }
         guard temporary == file else { throw Problem("The download could not be saved.") }
@@ -176,8 +210,8 @@ final class Updater: ObservableObject {
         return home
     }
 
-    nonisolated private static func replace(_ home: URL, from archive: URL, _ release: Release) throws {
-        if let expected = release.sha256 {
+    nonisolated private static func unpack(_ archive: URL, _ file: Release.File, version: String, modelsFrom home: URL?) throws -> URL {
+        if let expected = file.sha256 {
             let actual = SHA256.hash(data: try Data(contentsOf: archive, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
             guard actual == expected.lowercased() else { throw Problem("The download was damaged. Try again.") }
         }
@@ -191,9 +225,18 @@ final class Updater: ObservableObject {
         guard unpack.terminationStatus == 0, let info = NSDictionary(contentsOf: fresh.appendingPathComponent("Contents/Info.plist")) else {
             throw Problem("The download could not be opened. Try again.")
         }
+        if let home {
+            let models = "Contents/Resources/Models"
+            try FileManager.default.copyItem(at: home.appendingPathComponent(models), to: fresh.appendingPathComponent(models))
+        }
+        // It covers every file, the models from here too.
         try checkSignature(fresh)
         // The file has to be the version that was chosen, so an old one can't be passed off as an update.
-        guard info["CFBundleShortVersionString"] as? String == release.version else { throw Problem("The download is a different version of Pluck, so it was not installed.") }
+        guard info["CFBundleShortVersionString"] as? String == version else { throw Problem("The download is a different version of Pluck, so it was not installed.") }
+        return fresh
+    }
+
+    nonisolated private static func swap(_ home: URL, for fresh: URL) throws {
         do { _ = try FileManager.default.replaceItemAt(home, withItemAt: fresh, backupItemName: "Pluck (old).app") } catch {
             throw Problem("macOS did not allow Pluck to replace itself. Download the update from its page instead.")
         }

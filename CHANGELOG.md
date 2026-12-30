@@ -2,6 +2,11 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.5.0
+
+- **Updates are about a sixth of the size**, from the update after this one. Pluck keeps its reading models, which hardly ever change, and downloads only the rest. The signature of the whole app is checked as before, and if anything is wrong with the small file, it takes the whole one.
+- OCR an Image reads SVG pictures. You could always choose one, but nothing came of it.
+
 ## 1.4.3
 
 - In History, the box that asks for a link opens right below its button. It used to stand in the middle of the window.
