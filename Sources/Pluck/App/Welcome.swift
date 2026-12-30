@@ -32,7 +32,7 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Sheet { picture.id(step).transition(.opacity) }.frame(height: 216)
+            Sheet(isDimmed: step == .exact || step == .keys || step == .first && hasCaptured) { picture.id(step).transition(.opacity) }.frame(height: 216)
                 // In the corner across from the close button. On the last step Done says the same.
                 .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(.top, 5).padding(.trailing, 8) } }
             VStack(alignment: .leading, spacing: 14) {
@@ -166,7 +166,7 @@ private struct TurnButton: View {
         Button(action: act) {
             Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary.opacity(isEnabled ? 0.72 : 0.22))
                 .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(isOver && isEnabled ? 0.08 : 0)))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver && isEnabled ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { isOver = $0 }.hint(name, isSpoken: false).accessibilityLabel(name)
@@ -179,49 +179,37 @@ private struct SkipButton: View {
     @State private var isOver = false
     var body: some View {
         Button(action: act) {
-            Text("Skip Welcome").font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(isOver ? 0.8 : 0.6))
+            Text("Skip Welcome").font(.system(size: 11, weight: .medium)).foregroundStyle(isOver ? Color.primary : Ink.detail)
                 .padding(.horizontal, 8).frame(height: 22)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(isOver ? 0.08 : 0)))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { isOver = $0 }.hint("Close it for good. You find it again under About.", .bottom)
     }
 }
 
-struct KeyCap: View {
-    var symbol: String
-    init(_ symbol: String) { self.symbol = symbol }
-    var body: some View {
-        Text(symbol)
-            .font(.system(size: 13, weight: .medium))
-            .frame(minWidth: 16)
-            .padding(.horizontal, 5).padding(.vertical, 4)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
-    }
-}
-
-/// A paste-up sheet: white in both looks, with a faint ruling.
+/// A paste-up sheet with a faint ruling: white, and dark in dark mode.
 private struct Sheet<Content: View>: View {
-    static var paper: Color { Color(nsColor: NSColor(srgbRed: 0.985, green: 0.99, blue: 0.995, alpha: 1)) }
+    /// As the screen is while something on it is selected.
+    var isDimmed = false
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            Self.paper
+            Color(nsColor: Ink.paper)
             Canvas { context, size in
                 // Faint enough that the type stays the only thing to read.
                 var grid = Path()
                 for x in stride(from: 10, to: size.width, by: 20) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
                 for y in stride(from: 15, to: size.height, by: 20) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
-                context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(0.22)), lineWidth: 1)
+                context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.045 : 0.22)), lineWidth: 1)
             }
+            Color.black.opacity(isDimmed ? Double(InkView.dimness) : 0).animation(.easeOut(duration: 0.24), value: isDimmed)
             content.padding(.top, 14)
         }
-        .foregroundStyle(.black)
         .clipped()
         .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5) }
-        .environment(\.colorScheme, .light)
     }
 }
 
@@ -229,14 +217,18 @@ private struct Sheet<Content: View>: View {
 private struct Specimen: View {
     var isRead: Bool
     var body: some View {
-        Text("If you can see it,\nyou can copy it.")
-            .font(.system(size: 30, weight: .medium, design: .serif))
-            .tracking(-0.4)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 26).padding(.vertical, 14)
-            .background(isRead ? Color(nsColor: Ink.pencil).opacity(0.4) : Sheet<EmptyView>.paper)
-            .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
+        ZStack {
+            words.padding(.horizontal, 26).padding(.vertical, 14)
+                .background(Color(nsColor: Ink.paper))
+                .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
+                .opacity(isRead ? 0 : 1)
+            // As it was on the screen a moment ago.
+            Selected(room: CGSize(width: 26, height: 14)) { words }.opacity(isRead ? 1 : 0)
+        }
             .animation(.easeOut(duration: 0.2), value: isRead)
+    }
+    private var words: some View {
+        Text("If you can see it,\nyou can copy it.").font(.system(size: 30, weight: .medium, design: .serif)).tracking(-0.4).multilineTextAlignment(.center)
     }
 }
 
@@ -244,11 +236,13 @@ private struct Specimen: View {
 private struct Slip<Content: View>: View {
     var isLit = false
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        let isDark = scheme == .dark
         content.font(.system(size: 13)).lineSpacing(3)
             .padding(.horizontal, 11).padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 2).fill(.white).shadow(color: .black.opacity(0.22), radius: 2, y: 1))
-            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isLit ? Color(nsColor: Ink.cyan) : .black.opacity(0.12), lineWidth: isLit ? 1 : 0.5))
+            .background(RoundedRectangle(cornerRadius: 2).fill(isDark ? .white.opacity(0.13) : .white).shadow(color: .black.opacity(isDark ? 0 : 0.22), radius: 2, y: 1))
+            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(isLit ? Color(nsColor: Ink.cyan) : isDark ? .white.opacity(0.12) : .black.opacity(0.12), lineWidth: isLit ? 1 : 0.5))
     }
 }
 
@@ -256,9 +250,8 @@ private struct Slip<Content: View>: View {
 private struct ExactPicture: View {
     var isOn: Bool
     var body: some View {
-        VStack(spacing: 18) {
-            Text("Key: 5O8B-l1I7").font(.system(size: 15)).padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Sheet<EmptyView>.paper).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+        VStack(spacing: 20) {
+            Selected(room: CGSize(width: 14, height: 7)) { Text("Key: 5O8B-l1I7").font(.system(size: 15)) }
             HStack(alignment: .top, spacing: 26) {
                 result("From the picture alone", "508B-1117", wrong: [1, 5, 7], ink: Ink.red, isLit: false)
                 result("With exact text", "5O8B-l1I7", wrong: [1, 5, 7], ink: Ink.green, isLit: isOn)
@@ -267,10 +260,10 @@ private struct ExactPicture: View {
     }
     private func result(_ title: String, _ key: String, wrong: Set<Int>, ink: NSColor, isLit: Bool) -> some View {
         VStack(spacing: 7) {
-            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.6))
+            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail)
             Slip(isLit: isLit) {
                 Array(key).enumerated().reduce(Text("Key: ").font(.system(size: 13))) { all, c in
-                    all + (wrong.contains(c.offset) ? Text(String(c.element)).foregroundColor(Color(nsColor: ink)).bold() : Text(String(c.element)))
+                    all + (wrong.contains(c.offset) ? Text(String(c.element)).foregroundColor(Color(nsColor: Ink.words(ink))).bold() : Text(String(c.element)))
                 }
                 // Letters that look alike elsewhere differ here.
                 .font(.system(size: 13, design: .monospaced))
@@ -288,7 +281,7 @@ private struct KeysPicture: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             line { word("You copied before") } _: { word("Now you select") } _: { word("On your clipboard") }
-            line(isOn: true) { Slip { Text("Milk and eggs") } } _: { held("⇧", "Bread") } _: { Slip(isLit: true) { Text("Milk and eggs\n") + Text("Bread").foregroundColor(Color(nsColor: Ink.cyan)) } }
+            line(isOn: true) { Slip { Text("Milk and eggs") } } _: { held("⇧", "Bread") } _: { Slip(isLit: true) { Text("Milk and eggs\n") + Text("Bread").foregroundColor(Color(nsColor: Ink.link)) } }
             // What was copied before plays no part here, and goes, as always.
             line(isOn: true, adds: false) { Color.clear } _: { held("⌥", "Open\ndaily") } _: { Slip(isLit: true) { Text(joins ? "Open daily" : "Open\ndaily") } }
         }
@@ -307,22 +300,23 @@ private struct KeysPicture: View {
         .frame(height: isOn ? 62 : nil)
     }
     private func mark(_ name: String, isOn: Bool) -> some View {
-        Image(systemName: name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.black.opacity(isOn ? 0.45 : 0)).frame(width: Self.gap)
+        Image(systemName: name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary.opacity(isOn ? 0.52 : 0)).frame(width: Self.gap)
     }
-    private func word(_ s: String) -> some View { Text(s).font(.system(size: 11, weight: .medium)).foregroundStyle(.black.opacity(0.6)).lineLimit(1).fixedSize() }
+    private func word(_ s: String) -> some View { Text(s).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1).fixedSize() }
     /// The key, and beside it what lies on the screen, selected.
     private func held(_ key: String, _ text: String) -> some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 14) {
             KeyCap(key)
-            Text(text).font(.system(size: 13)).lineSpacing(2).padding(.horizontal, 7).padding(.vertical, 5)
-                .background(Color(nsColor: Ink.pencil).opacity(0.4)).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+            Selected(room: CGSize(width: 8, height: 5)) { Text(text).font(.system(size: 13)).lineSpacing(2) }
         }
     }
 }
 
 /// The end of the menu bar, with Pluck between crop marks, and what its menu begins with.
 private struct PlacesPicture: View {
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        let isDark = scheme == .dark
         VStack(alignment: .trailing, spacing: 9) {
             HStack(spacing: 15) {
                 Image(nsImage: Ink.menuIcon).renderingMode(.template).padding(3).overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }.padding(.trailing, 5)
@@ -331,7 +325,7 @@ private struct PlacesPicture: View {
                 Text("Sun 9:41 AM")
             }
             .font(.system(size: 13)).padding(.horizontal, 16).frame(width: 330, height: 34, alignment: .trailing)
-            .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.93)))
+            .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: isDark ? 0.20 : 0.93)))
             VStack(alignment: .leading, spacing: 0) {
                 row(Icon.text.image(.condensed, Ink.cyan, marks: .small), "Capture Text", isBig: true)
                 Divider().padding(.horizontal, 10)
@@ -339,8 +333,8 @@ private struct PlacesPicture: View {
                 row(Icon.history.image(.regular, Ink.violet, canvas: NSSize(width: 26, height: 18)), "History")
             }
             .padding(.vertical, 5).frame(width: 196)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).shadow(color: .black.opacity(0.24), radius: 5, y: 2))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.black.opacity(0.12), lineWidth: 0.5))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isDark ? Color(white: 0.20) : .white).shadow(color: .black.opacity(0.24), radius: 5, y: 2))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(isDark ? .white.opacity(0.16) : .black.opacity(0.12), lineWidth: 0.5))
             .padding(.trailing, 62)
         }
         .accessibilityHidden(true)

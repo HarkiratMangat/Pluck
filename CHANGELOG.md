@@ -2,6 +2,16 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.4.2
+
+- **The welcome is dark in dark mode**, pictures included. Its paper used to stay white.
+- The pictures in the welcome and the previews in Settings show a selection as it really looks, not the blue one of earlier versions.
+- Keys look the same everywhere: in the tip, the welcome and Shortcuts, where they were only words.
+- Coloured words are easier to read: "Allowed", "Recommended" and the warning about a shortcut that is taken. The state of a permission stands on a small pill.
+- The rows in Shortcuts have the names of the menu: Capture Text, Show History.
+- Small text has one size, the bottom line of History is level from end to end, and a shortcut is removed with the same icon as everything else.
+- Colours and text sizes are checked against the design document on every push, so they stay one set.
+
 ## 1.4.1
 
 - Nothing changes in how Pluck looks or works. Its own checks take half the time, every push is checked for private files and stray networking, and the check that keeps the handwriting helper offline can no longer miss anything.

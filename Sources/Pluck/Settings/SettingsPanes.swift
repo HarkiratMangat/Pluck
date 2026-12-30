@@ -107,13 +107,13 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "HARBOUR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    private static let example = "HARBOR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
 
     var body: some View {
         Pane {
             Card("Leave out") {
                 toggle(\.removesEmoji, "Emoji", nil)
-                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and maths stay.")
+                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and math stay.")
                 toggle(\.removesBullets, "Bullets and list numbers", nil)
                 toggle(\.removesBlankLines, "Blank lines", nil)
             }
@@ -126,7 +126,7 @@ struct CleanUpPane: View {
                 let result = preferences.tidying.apply(to: Self.example)
                 Preview(result: result) { sheet(Self.example) } after: { sheet(result) } side: { EmptyView() }
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
-                    .font(.callout).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
+                    .font(.system(size: 11)).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
             Card("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") { ReplacementList() }
         }
@@ -344,13 +344,13 @@ struct ShortcutsPane: View {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
-                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(.red) }
+                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
                     }
                 }
             } footer: {
                 HStack {
                     Spacer()
-                    Button("Restore Default") { preferences.shortcuts = [.capture: .standard] }.hint("Back to \(Shortcut.standard.symbols.joined()) for Capture text, and none for the others.")
+                    Button("Restore Default") { preferences.shortcuts = [.capture: .standard] }.hint("Back to \(Shortcut.standard.symbols.joined()) for Capture Text, and none for the others.")
                         .disabled(preferences.shortcuts == [.capture: .standard])
                 }
             }
@@ -364,7 +364,9 @@ struct ShortcutsPane: View {
     }
 
     private func key(_ name: String, _ does: String) -> some View {
-        LabeledContent(does) { Text(name) }
+        LabeledContent(does) {
+            HStack(spacing: 6) { ForEach(name.split(separator: " ").map(String.init), id: \.self) { if $0 == "Hold" { Text($0) } else { KeyCap($0) } } }.accessibilityElement(children: .combine)
+        }
     }
 
     private func warning(for action: Action) -> String? {
@@ -399,9 +401,9 @@ struct ShortcutField: View {
             .hint(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
             .accessibilityLabel("\(action.title) shortcut")
             .accessibilityValue(shortcut?.symbols.joined() ?? "None")
-            Button { preferences.shortcuts[action] = nil; stop() } label: { Image(systemName: "xmark.circle.fill") }
+            Button { preferences.shortcuts[action] = nil; stop() } label: { ControlIcon(.remove).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Ink.detail)
                 .opacity(shortcut == nil ? 0 : 1)
                 .disabled(shortcut == nil)
                 .accessibilityLabel("Remove shortcut").hint("Remove this shortcut", isSpoken: false)
@@ -600,14 +602,14 @@ private struct SamplePreview: View {
     @Binding var sample: Sample
     var options: TextOptions
 
-    private var font: Font { sample.isCode ? .system(size: 11.5, design: .monospaced) : .system(size: 12) }
+    private var font: Font { sample.isCode ? .system(size: 11, design: .monospaced) : .system(size: 12) }
 
     var body: some View {
         let copied = Page(sample.lines).text(options).replacingOccurrences(of: "\t", with: "  ⇥  ")
         Preview(result: copied) {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(sample.placed.enumerated()), id: \.offset) { _, p in
-                    Text(p.text).font(font).fixedSize().offset(x: p.x * 7, y: p.line * 17)
+                    Text(p.text).font(font).fixedSize().offset(x: p.x * (sample.isCode ? 6.8 : 7), y: p.line * 17)
                 }
             }
             .padding(10).frame(maxWidth: .infinity, minHeight: 106, maxHeight: .infinity, alignment: .topLeading)
@@ -656,7 +658,7 @@ struct AboutPane: View {
                 }
                 .glassButtons().padding(.top, 16)
                 Text("Reads with PP-OCRv6 by PaddlePaddle, running on ONNX Runtime.")
-                    .font(.caption).foregroundStyle(Ink.detail).padding(.top, 16)
+                    .font(.system(size: 11)).foregroundStyle(Ink.detail).padding(.top, 16)
             }
             .padding(.top, 16).padding(.bottom, 80).padding(.horizontal, 24)
             .frame(maxWidth: .infinity, minHeight: g.size.height)

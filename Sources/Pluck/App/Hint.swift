@@ -138,7 +138,7 @@ private struct HintBubble: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: hint.isNote ? 10 : 8, style: .continuous)
         VStack(alignment: .leading, spacing: 5) {
-            if hint.isNote { HStack(spacing: 5) { Text(hint.name).fontWeight(.semibold); Text(hint.state).foregroundStyle(Color(nsColor: hint.ink)) }.font(.system(size: 12)) }
+            if hint.isNote { HStack(spacing: 7) { Text(hint.name).fontWeight(.semibold); StatePill(hint.state, hint.ink) }.font(.system(size: 12)) }
             Text(hint.text).font(.system(size: 11)).frame(width: hint.isNote ? Self.widest : Self.width(of: hint.text), alignment: .leading).fixedSize(horizontal: false, vertical: true)
             if !hint.click.isEmpty { Text(hint.click).font(.system(size: 11)).foregroundStyle(Ink.detail) }
         }

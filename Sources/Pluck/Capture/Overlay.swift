@@ -239,8 +239,8 @@ final class InkView: NSView {
     private let hint = HintLayer()
 
     /// One level, from the shortcut to the release. Low, so that the area never looks like a white box laid on the page.
-    private static let dimness: Float = 0.08
-    private static let wash = 0.10, radius: CGFloat = 4
+    static let dimness: Float = 0.08
+    static let wash = 0.10, radius: CGFloat = 4
 
     override var isFlipped: Bool { true }
 
@@ -390,7 +390,7 @@ final class InkView: NSView {
 
 /// The line along the edge of the selection and the soft shadow around it, none of which falls on the words. One small picture whose
 /// middle is stretched, so that it costs the same for any size. Only an area too small for that is drawn anew as it grows.
-private struct Rim {
+struct Rim {
     static let room: CGFloat = 32, line = 0.24, shadow = (strength: 0.14, blur: 18.0, drop: 3.0)
     private var size = CGSize.zero
 

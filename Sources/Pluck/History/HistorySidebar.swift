@@ -19,7 +19,7 @@ struct HistorySidebar: View {
             field.padding(.horizontal, 9).padding(.top, 7).padding(.bottom, 6)
             list
             Rectangle().fill(.primary.opacity(0.10)).frame(height: 1)
-            foot.frame(height: 35).padding(.leading, 16).padding(.trailing, 8)
+            foot.frame(height: HistoryStage.footLine * 2).padding(.leading, 16).padding(.trailing, 8)
         }
         .frame(width: 240)
         .onChange(of: desk.wantsSearch) { focus = .search }
@@ -37,9 +37,9 @@ struct HistorySidebar: View {
             }
         }
         .font(.system(size: 13)).padding(.horizontal, 6).frame(height: 26)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Field.ground))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
-        .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).strokeBorder(Color.accentColor.opacity(focus == .search ? 0.5 : 0), lineWidth: 3).padding(-3))
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Field.ground))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: 7.5, style: .continuous).strokeBorder(Color.accentColor.opacity(focus == .search ? 0.5 : 0), lineWidth: 3).padding(-3))
         .contentShape(Rectangle()).onTapGesture { focus = .search }
     }
     private enum Field { static let ground = Color(nsColor: Ink.tone(.init(white: 1, alpha: 1), .init(white: 1, alpha: 0.08))) }
@@ -113,7 +113,7 @@ struct HistorySidebar: View {
             VStack(spacing: 6) {
                 Text(preferences.historyLimit == 0 ? "History is off" : "Nothing captured yet").fontWeight(.medium)
                 Text(preferences.historyLimit == 0 ? "Turn it on in Settings to keep your captures." : preferences.shortcuts[.capture].map { "Press \($0.symbols.joined()) and drag across some text." } ?? "Choose Capture Text from the menu bar.")
-                    .font(.callout).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
+                    .font(.system(size: 11)).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
             }
             .padding(24)
         } else if desk.groups.isEmpty {
@@ -158,7 +158,7 @@ private struct FootButton<Words: View>: View {
         var isOver: Bool, isIcon: Bool
         @Environment(\.isEnabled) private var isEnabled
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label.font(.system(size: 12)).padding(.horizontal, isIcon ? 2 : 8).frame(minHeight: 24)
+            configuration.label.font(.system(size: 11)).padding(.horizontal, isIcon ? 2 : 8).frame(minHeight: 24)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isEnabled ? HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver) : .clear))
                 .contentShape(Rectangle()).opacity(isEnabled ? 1 : 0.4)
         }

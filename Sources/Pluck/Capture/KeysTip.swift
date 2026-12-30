@@ -102,9 +102,7 @@ struct KeysTipView: View {
 
     private func row(_ key: String, _ does: String) -> some View {
         HStack(spacing: 7) {
-            Text(key).font(.system(size: 11.5, weight: .semibold)).frame(width: 19, height: 17)
-                .background(.primary.opacity(0.11), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
+            KeyCap(key)
             Text(does).font(.system(size: 11)).foregroundStyle(Ink.detail)
         }
     }

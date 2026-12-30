@@ -43,7 +43,7 @@ struct Card<Rows: View, Foot: View>: View {
     }
 }
 
-/// What the settings beside it do to an example: what is on the screen, held in crop marks, and the slip that comes out.
+/// What the settings beside it do to an example: what is selected on the screen, and the slip that comes out.
 /// A recess, and not one more box of rows.
 struct Preview<Before: View, After: View, Side: View>: View {
     /// Lights the slip up when it changes.
@@ -70,7 +70,7 @@ struct Preview<Before: View, After: View, Side: View>: View {
             }
             .padding(.leading, 12)
             HStack(spacing: 16) {
-                column("On screen") { before.background(cyan.opacity(0.13)).overlay { CropMarks(.medium).foregroundStyle(cyan) } }
+                column("On screen") { Selected { before } }
                 ControlIcon(.becomes).foregroundStyle(Ink.detail).frame(width: 14).offset(y: 12)
                 column("Copied") {
                     after.background {
@@ -193,6 +193,16 @@ struct ListWords: View {
 struct RemoveButton: View {
     var act: () -> Void
     var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").hint("Remove", isSpoken: false) }
+}
+
+/// How something stands, in a word or two on a pill of its ink.
+struct StatePill: View {
+    var word: String, ink: NSColor
+    init(_ word: String, _ ink: NSColor) { (self.word, self.ink) = (word, ink) }
+    var body: some View {
+        Text(word).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(nsColor: Ink.words(ink))).lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(Color(nsColor: ink).opacity(0.20)))
+    }
 }
 
 struct Labelled: View {
