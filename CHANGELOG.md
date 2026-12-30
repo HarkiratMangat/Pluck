@@ -5,6 +5,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 ## 1.4.2
 
 - **The welcome is dark in dark mode**, pictures included. Its paper used to stay white.
+- The pictures in the welcome and the previews in Settings show a selection as it really looks, not the blue one of earlier versions.
 - Keys look the same everywhere: in the tip, the welcome and Shortcuts, where they were only words.
 - Coloured words are easier to read: "Allowed", "Recommended" and the warning about a shortcut that is taken. The state of a permission stands on a small pill.
 - The rows in Shortcuts have the names of the menu: Capture Text, Show History.

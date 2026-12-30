@@ -32,7 +32,7 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Sheet { picture.id(step).transition(.opacity) }.frame(height: 216)
+            Sheet(isDimmed: step == .exact || step == .keys || step == .first && hasCaptured) { picture.id(step).transition(.opacity) }.frame(height: 216)
                 // In the corner across from the close button. On the last step Done says the same.
                 .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(.top, 5).padding(.trailing, 8) } }
             VStack(alignment: .leading, spacing: 14) {
@@ -190,6 +190,8 @@ private struct SkipButton: View {
 
 /// A paste-up sheet with a faint ruling: white, and dark in dark mode.
 private struct Sheet<Content: View>: View {
+    /// As the screen is while something on it is selected.
+    var isDimmed = false
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var scheme
 
@@ -203,6 +205,7 @@ private struct Sheet<Content: View>: View {
                 for y in stride(from: 15, to: size.height, by: 20) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
                 context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.045 : 0.22)), lineWidth: 1)
             }
+            Color.black.opacity(isDimmed ? Double(InkView.dimness) : 0).animation(.easeOut(duration: 0.24), value: isDimmed)
             content.padding(.top, 14)
         }
         .clipped()
@@ -213,16 +216,19 @@ private struct Sheet<Content: View>: View {
 /// A line of type between crop marks: something real to capture.
 private struct Specimen: View {
     var isRead: Bool
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Text("If you can see it,\nyou can copy it.")
-            .font(.system(size: 30, weight: .medium, design: .serif))
-            .tracking(-0.4)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 26).padding(.vertical, 14)
-            .background(isRead ? Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.28 : 0.4) : Color(nsColor: Ink.paper))
-            .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
+        ZStack {
+            words.padding(.horizontal, 26).padding(.vertical, 14)
+                .background(Color(nsColor: Ink.paper))
+                .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: Ink.cyan)) }
+                .opacity(isRead ? 0 : 1)
+            // As it was on the screen a moment ago.
+            Selected(room: CGSize(width: 26, height: 14)) { words }.opacity(isRead ? 1 : 0)
+        }
             .animation(.easeOut(duration: 0.2), value: isRead)
+    }
+    private var words: some View {
+        Text("If you can see it,\nyou can copy it.").font(.system(size: 30, weight: .medium, design: .serif)).tracking(-0.4).multilineTextAlignment(.center)
     }
 }
 
@@ -244,9 +250,8 @@ private struct Slip<Content: View>: View {
 private struct ExactPicture: View {
     var isOn: Bool
     var body: some View {
-        VStack(spacing: 18) {
-            Text("Key: 5O8B-l1I7").font(.system(size: 15)).padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Color(nsColor: Ink.paper)).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+        VStack(spacing: 20) {
+            Selected(room: CGSize(width: 14, height: 7)) { Text("Key: 5O8B-l1I7").font(.system(size: 15)) }
             HStack(alignment: .top, spacing: 26) {
                 result("From the picture alone", "508B-1117", wrong: [1, 5, 7], ink: Ink.red, isLit: false)
                 result("With exact text", "5O8B-l1I7", wrong: [1, 5, 7], ink: Ink.green, isLit: isOn)
@@ -271,7 +276,6 @@ private struct ExactPicture: View {
 /// The whole way for each key: what was there, what is selected while it is held, and what can be pasted then.
 private struct KeysPicture: View {
     var joins: Bool
-    @Environment(\.colorScheme) private var scheme
     private static let columns: [CGFloat] = [118, 142, 118], gap: CGFloat = 26
 
     var body: some View {
@@ -301,10 +305,9 @@ private struct KeysPicture: View {
     private func word(_ s: String) -> some View { Text(s).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.detail).lineLimit(1).fixedSize() }
     /// The key, and beside it what lies on the screen, selected.
     private func held(_ key: String, _ text: String) -> some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 14) {
             KeyCap(key)
-            Text(text).font(.system(size: 13)).lineSpacing(2).padding(.horizontal, 7).padding(.vertical, 5)
-                .background(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.28 : 0.4)).overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: Ink.cyan)) }
+            Selected(room: CGSize(width: 8, height: 5)) { Text(text).font(.system(size: 13)).lineSpacing(2) }
         }
     }
 }

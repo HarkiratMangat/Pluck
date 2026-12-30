@@ -727,12 +727,13 @@ enum Rehearsal {
             w.setContentSize(NSSize(width: max(least.width, Double(words[2])!), height: max(least.height, Double(words[3])!)))
             print("size \(Int(w.frame.width)) x \(Int(w.frame.height)), least \(Int(least.width)) x \(Int(least.height))")
         case "history": Windows.shared.showHistory()
-        case "windowsclosed": // opens every tab and the history out of sight, closes both, and says what is left of them
+        case "windowsclosed", "windowskept": // opens every tab and the history out of sight, closes both, and says what is left of them. windowskept only hides them, to compare
             var left: [() -> NSWindow?] = []
             for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
             Windows.shared.showHistory()
             try? await Task.sleep(for: .milliseconds(300))
-            for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; w.close() }
+            print("open \(footprint) MB")
+            for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; if words[0] == "windowskept" { w.orderOut(nil) } else { w.close() } }
             await wait(3) { left.allSatisfy { $0() == nil } }
             print("closed \(left.count), still there \(left.filter { $0() != nil }.count)")
         case "welcome": Windows.shared.showWelcome()
@@ -742,6 +743,7 @@ enum Rehearsal {
             guard let w = NSApp.windows.first(where: { $0.title == "Welcome to Pluck" }), let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: w.windowNumber, context: nil, characters: sign, charactersIgnoringModifiers: sign, isARepeat: false, keyCode: words[1] == "left" ? 123 : 124) else { return print("no welcome") }
             let before = Preferences.shared.welcomeStep, isTaken = w.performKeyEquivalent(with: e)
             await wait(0.3) { Preferences.shared.welcomeStep != before }
+            w.contentView?.layoutSubtreeIfNeeded()  // Or the next key can reach buttons that don't know the new step yet.
             print("arrow \(words[1]) \(isTaken ? "taken" : "ignored"), step \(Preferences.shared.welcomeStep)")
         case "welcomes": print("welcome begins at \(WelcomeView.next), done \(Preferences.shared.hasWelcomed), exact \(Preferences.shared.usesExactText)")
         case "card":
@@ -805,6 +807,10 @@ enum Rehearsal {
             print("clipboard after \(Int((CFAbsoluteTimeGetCurrent() - started) * 1000)) ms")
         case "paste": print("clipboard: [\(Place.clipboard.string(forType: .string) ?? "nothing")]")
         case "state": print("overlays \(overlays.count) ink \(NSApp.windows.filter { $0 is InkPanel && $0.isVisible }.count) keywindow \(NSApp.keyWindow.map { "\(type(of: $0))" } ?? "none") key \(overlays.contains(where: \.isKeyWindow)) active \(NSApp.isActive) selecting \(CaptureController.shared.isSelecting) cursor \(NSCursor.currentSystem?.image.size ?? .zero) front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-")")
+        case "inuse": // what the app itself still holds, without what macOS keeps for pictures or hasn't taken back
+            var all = malloc_statistics_t()
+            malloc_zone_statistics(nil, &all)
+            print("inuse \(all.size_in_use / 1024) KB")
         case "memory": print("memory \(footprint) MB"); memoryAtFirst = memoryAtFirst ?? footprint
         case "under": // under megabytes seconds: until no more than that is in use, or the time is over. +megabytes: that much more than `memory` said the first time
             let most = words[1].hasPrefix("+") ? (memoryAtFirst ?? 0) + UInt64(words[1].dropFirst())! : UInt64(words[1])!

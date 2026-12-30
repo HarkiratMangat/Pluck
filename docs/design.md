@@ -155,7 +155,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture, and what was read in it. Never on a control |
+| `pencil` | `#8CD9F5` | the same | the ruling of the welcome picture. Never on a control |
 | `cyan` | `#1C8FC9` | `#5CCCF7` | capturing, General |
 | `magenta` | `#E55088` | `#FF7AB2` | what stays out of history, before and after the capture; Shortcuts |
 | `yellow` | `#BB7903` | `#FFCC47` | pictures, Text |
@@ -326,6 +326,8 @@ The screen dims by only 8%, and **the area is a little lighter than it was**: wh
 
 It was `pencil` at 18%, square, with the screen dimmed by 28%, until 2026-12-27: "it feels a bit too solid white". Turned down since: the pointer's own blue ("i dont really want the deep tinted blue look"), `pencil` at half its strength, a sky blue at 12% and at 7% ("the highlight still doesnt feel good"), softer marks, and his first numbers from that page (`#BEE2FF` at 2%, the line at 10%, dimming by 24%). TextSniper and macOS do the opposite: no dimming, gray at 25% on the area, a white line around it. Any even tint with a hard edge looks like a slab laid on the page.
 
+**A selection in a picture is the real one** (2026-12-29: "The highlight box is not the same as the real thing"): in the welcome and in the previews of Settings, drawn by `Selected` with the numbers above, on `paper`, white marks included. What lies round it is darker, as the screen is: the welcome's sheet dims by the same 8%, the preview has its recess. Until then they were tints of `pencil` and `cyan` between blue marks, left over from the old selection. The line of type nobody has captured yet keeps its large blue marks: it is Pluck's sign, not a selection.
+
 While a drag is under way, a small label by the pointer says what a held key will do, in the words of the tip below: white, 12 medium, on `#141414` at 90% in both modes, corners 6, since it can lie on anything. The moment the button is up the frame is gone, and the app below has the mouse and keyboard back.
 
 **The pointer is made of crop marks:** the four marks of one corner, all round the point, large and in `#0A86C8`. Its middle is empty, so the letter below stays visible. **A soft shadow lies under it**, black at 25%, blurred by 2, to all sides alike, so that the blue stands out from bright pages; the subtlest of three, his pick. It goes as the marks turn white. **It becomes the selection.** Over the first 14 points of the drag the four marks part and become the corners, and go from large and blue to medium and white, while the edge and the shadow come in. This follows the hand, not a clock: go back, and it goes back. The pointer itself is hidden meanwhile.
@@ -423,7 +425,7 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **Show, don't explain.** An option that changes text has a **preview** beside it, the same in Text and in Clean Up, called "Preview" with "What these settings do." below. It is a recess, not one more box of rows: darker than the pane, with a soft shadow along its inner edge.
 
-- Left, **On screen**: the example under a tint of `cyan` at 13%, between medium crop marks. This is the area being captured.
+- Left, **On screen**: the example as a selection. This is the area being captured.
 - An arrow.
 - Right, **Copied**: a slip of paper. It lights up for 0.7 s when a setting has changed it.
 - Both sides are as tall as the longer text. A setting that matters to one kind of text brings up that example.
@@ -643,8 +645,8 @@ Five short steps in one window of 500, always the same height, so that the butto
 | Step | On the sheet | Buttons |
 |---|---|---|
 | Let Pluck see the screen | the line of type between crop marks | Allow Screen Recording…, then Restart Pluck. Gone back to when it is allowed: "Pluck can see the screen", Continue |
-| Get every letter right | a key such as 5O8B-l1I7, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
-| Try it on the text above | the line again. After a capture it lies in `pencil`, 40% strong, 28% on dark paper | Capture Text, then Continue. Without the first permission: Go to the First Step |
+| Get every letter right | a key such as 5O8B-l1I7, selected, read from the picture alone and with exact text | Not Now, Allow Accessibility… |
+| Try it on the text above | the line again. After a capture it is shown selected, as it was on the screen | Capture Text, then Continue. Without the first permission: Go to the First Step |
 | Two keys worth knowing | the whole way for each key, in three columns: You copied before, Now you select, On your clipboard. ⌥ has nothing in the first, since nothing is added to | Continue |
 | Pluck waits in the menu bar | its icon between crop marks, and the first rows of its menu with the very icons of the menu. Start Pluck at login below | Done |
 
