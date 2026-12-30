@@ -110,6 +110,7 @@ enum Rehearsal {
             Updater.shared.check()
             for _ in 0..<100 { if case .checking = Updater.shared.state { try? await Task.sleep(for: .milliseconds(50)) } else { break } }
             print("update: \(Updater.shared.state)".prefix(170))
+            if case .available(let r) = Updater.shared.state { print("size: \(r.size)") }
         case "install", "goback":
             let chosen: Updater.Release? = if words[0] == "goback" { Updater.shared.previous } else if case .available(let r) = Updater.shared.state { r } else { nil }
             guard let release = chosen else { return print("nothing to install") }

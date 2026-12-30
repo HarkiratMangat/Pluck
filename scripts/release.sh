@@ -15,4 +15,7 @@ scripts/build.sh PluckBench
 if grep -rlaE 'events\.data\.microsoft|OneCollector' dist/Pluck.app; then echo "Telemetry code in the app." >&2; exit 1; fi
 rm -f "dist/Pluck-$version.zip"
 ditto -c -k --sequesterRsrc --keepParent dist/Pluck.app "dist/Pluck-$version.zip"
-shasum -a 256 "dist/Pluck-$version.zip"
+rm -f dist/in-app-update-*.zip
+light=$(scripts/light-update.sh dist/Pluck.app dist)
+# Both go to the release. People download the first, and Pluck itself takes the second when it can.
+shasum -a 256 "dist/Pluck-$version.zip" "$light"

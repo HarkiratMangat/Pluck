@@ -127,10 +127,22 @@ enum CommandLineReader {
 enum ImageFile {
     /// Upright, and no larger than needed: phone photos carry far more pixels than their text requires.
     static func load(_ url: URL) -> CGImage? {
-        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(load)
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(load) ?? NSImage(contentsOf: url).flatMap(drawing)
     }
     static func load(_ data: Data) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, nil).flatMap(load)
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap(load) ?? NSImage(data: data).flatMap(drawing)
+    }
+    /// An SVG has no pixels of its own, and only AppKit draws it. Large enough for its small print.
+    private static func drawing(_ image: NSImage) -> CGImage? {
+        let size = image.size
+        guard image.isValid, size.width > 0, size.height > 0 else { return nil }
+        let scale = min(4, 2800 / max(size.width, size.height)), width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))
+        guard let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+        image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
+        return c.makeImage().map(onPaper)
     }
     /// A photo as one page, a scanned document as all of its pages. Each is drawn only when its turn comes.
     static func pages(on board: NSPasteboard) -> [() -> CGImage?] {

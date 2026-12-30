@@ -12,8 +12,8 @@ Written from the brief. Lines marked *assumed* were not stated.
 3. Lightness. Close to nothing in memory or processor time between captures.
 4. Quiet. The app below keeps its focus, and feedback is brief and can be turned off.
 
-**Free for real.** Open source, no account, no telemetry, nothing sold. The only request Pluck ever makes is the update check, and only when someone presses the button.
+**Free for real.** Open source, no account, no telemetry, nothing sold. Pluck goes online for two things, its own updates and the extra reader for handwriting, and only when someone presses the button.
 
-**Out of scope.** Translation, handwriting, cloud reading.
+**Out of scope.** Translation, cloud reading.
 
 **Platform.** macOS, native controls. The mode is Operate: the tool should disappear into the task.
