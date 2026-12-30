@@ -132,7 +132,7 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .online: apple("wifi", 15.5, 11.5, s, s.isCondensed ? .heavy : .bold)
     case .offline: apple("wifi.slash", 15.5, 13.5, s, s.isCondensed ? .heavy : .bold)
     case .fresh: sparkles(s)
-    case .better: apple("chevron.up.2", 14, 15.1, s, s.isCondensed ? .semibold : .regular)
+    case .better: chevrons(s)
     case .faster: bolt(s)
     case .fixed: apple("ladybug", 14.1, 14.6, s, s.isCondensed ? .heavy : .bold)
     case .safe: keyhole(s)
@@ -276,6 +276,8 @@ private func keyhole(_ s: Icon.Version) { let k = 1.0301 * s.z, p = NSBezierPath
     p.curve(to: at(-5.6, 0.4), controlPoint1: at(-3.3, -5.7), controlPoint2: at(-5.6, -3.3)); p.line(to: at(-5.6, 5)); p.close(); stroke(p, s.line)
     circle(0, 1.6 * k, 1.65 * k).fill()
     let foot = path([(-0.4 * k, k), (0.4 * k, k), (0.94 * k, -2.4 * k), (-0.94 * k, -2.4 * k)]); foot.close(); foot.fill(); stroke(foot, 0.3 * k) }
+/// Two chevrons, line for line as in Apple's chevron.up.2, which macOS 14 doesn't have.
+private func chevrons(_ s: Icon.Version) { for y in [6.77, -0.43] as [CGFloat] { stroke(path([(-6.25, y - 6.39), (0, y), (6.25, y - 6.39)].map { ($0.0 * s.z, $0.1 * s.z) }), s.line) } }
 private func brackets(_ s: Icon.Version) { for q in [[(-4.4, 3.7), (-8, 0), (-4.4, -3.7)], [(4.4, 3.7), (8, 0), (4.4, -3.7)], [(1.35, 5.4), (-1.35, -5.4)]] as [[(CGFloat, CGFloat)]] { stroke(path(q.map { ($0.0 * s.z, $0.1 * s.z) }), s.line) } }
 /// Condensed: as in Apple's, the handle is hollow and the tip is solid, and there are three stars.
 private func wand(_ s: Icon.Version) { if s.isCondensed { stroke(path([(-2.75, 3.35), (3.65, -3.7)]), 2.35); clear { stroke(path([(-0.35, 0.71), (3.65, -3.7)]), 0.75) }; star(2.7, 2.8, 2.15); star(-3.3, -1.2, 1.6); star(-1.6, -3.75, 1.1) } else { apple("wand.and.stars", 15, 15, s, .heavy) } }

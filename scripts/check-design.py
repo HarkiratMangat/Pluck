@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Keeps the app and docs/design.md the same: the palette, colours made outside it, and text sizes.
+"""Keeps the app and docs/design.md the same: the palette, colours made outside it, and text sizes. On a Mac it also looks whether
+every icon of Apple's exists on macOS 14, since a missing one leaves an empty place there and says nothing.
 
   scripts/check-design.py           exits with 1 and says what doesn't fit
   scripts/check-design.py --list    writes scripts/design-exceptions.txt anew, keeping the reasons that are there
@@ -7,7 +8,7 @@
 What doesn't fit stands in scripts/design-exceptions.txt, with how often and why; "open" is not decided yet. One that is no longer needed fails as
 well, so the list can only shrink by itself. Black and white, at any strength, and macOS's own text and accent colours need no entry.
 It can't see spacing, corners or whether something looks right."""
-import collections, glob, os, re, sys
+import collections, glob, os, plistlib, re, sys
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 LIST = 'scripts/design-exceptions.txt'
@@ -16,6 +17,8 @@ INK = 'Sources/Pluck/App/Ink.swift'
 FILES = [f for f in sorted(glob.glob('Sources/Pluck/**/*.swift', recursive=True)) if not f.endswith('/Rehearsal.swift')]
 FROM_MACOS = {'accentColor', 'controlAccentColor', 'labelColor', 'secondaryLabelColor', 'primary', 'secondary', 'clear', 'white', 'black', 'windowBackgroundColor', 'separatorColor'}
 HUES = 'red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|grey|magenta'
+# Newer than macOS 14, and all right: Icon.swift has a stand-in, or the button isn't there on older ones.
+NEWER = {'characters.uppercase', 'characters.lowercase', 'apple.writing.tools'}
 wrong = []
 
 
@@ -108,6 +111,16 @@ def listed():
     return entries
 
 
+def symbols():
+    try: known = plistlib.load(open('/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist', 'rb'))
+    except OSError: return
+    for file in FILES:
+        for name in re.findall(r'(?:apple\(|systemSymbolName: |systemName: |systemImage: )"([^"]+)"', open(file, encoding='utf-8').read()):
+            since = known['year_to_release'].get(known['symbols'].get(name), {}).get('macOS')
+            if not since: wrong.append(f'{file}: macOS has no icon called {name}')
+            elif [int(n) for n in since.split('.')] > [14, 0] and name not in NEWER: wrong.append(f'{file}: the icon {name} needs macOS {since}. Draw it in Icon.swift')
+
+
 found, entries = odd(), listed()
 if '--list' in sys.argv:
     head = [l for l in open(LIST, encoding='utf-8') if l.startswith('#')] if os.path.exists(LIST) else []
@@ -116,6 +129,7 @@ if '--list' in sys.argv:
         for (file, what), n in sorted(found.items()): out.write(f'{file} | {what} | {n} | {entries.get((file, what), (0, "?"))[1]}\n')
     print(f'{len(found)} entries in {LIST}. Each needs a reason.'); sys.exit()
 palette()
+symbols()
 for (file, what), n in sorted(found.items()):
     allowed, why = entries.get((file, what), (0, ''))
     if n > allowed: wrong.append(f'{file}: {what}{f" {n} times, {allowed} allowed" if allowed else ""}. ' + ('Text sizes come from the table under Type in docs/design.md' if what.startswith('text ') else 'Colours come from Ink'))

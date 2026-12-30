@@ -158,7 +158,7 @@ Settled 2026-12-30. Every line of the changelog in the Updates tab starts with t
 | Kind | Icon | Ink, light and dark | For |
 |---|---|---|---|
 | New | sparkles: a large one on the left, two small ones on the right *(own)* | `cyan` | something Pluck couldn't do |
-| Improved | `chevron.up.2` | orange, `#F27A1F` and `#FFA057` | works or looks better |
+| Improved | two chevrons *(own, after `chevron.up.2`, which macOS 14 lacks)* | orange, `#F27A1F` and `#FFA057` | works or looks better |
 | Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
 | Fixed | `ladybug` | `green` | something that went wrong |
 | Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
