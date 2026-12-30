@@ -341,14 +341,17 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         let place = text.place, pop = NSPopover()
         pop.behavior = .transient
         pop.delegate = self
-        pop.contentViewController = NSHostingController(rootView: LinkSheet(words: place.words.trimmingCharacters(in: .whitespacesAndNewlines), old: place.address, done: { [weak self, weak pop] address in
+        let sheet = NSHostingController(rootView: LinkSheet(words: place.words.trimmingCharacters(in: .whitespacesAndNewlines), old: place.address, done: { [weak self, weak pop] address in
             pop?.close()
             guard let self else { return }
             window?.makeFirstResponder(text)
             text.link(place.range, to: address, typed: address?.replacingOccurrences(of: "mailto:", with: "").replacingOccurrences(of: "https://", with: "") ?? "")
         }, close: { [weak self, weak pop] in pop?.close(); self?.window?.makeFirstResponder(self?.text) }))
+        // Its size has to be known before it opens, or it is placed for another one and stands far from its button.
+        sheet.view.layoutSubtreeIfNeeded()
+        (pop.contentViewController, pop.contentSize) = (sheet, sheet.view.fittingSize)
         asking = pop
-        pop.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+        pop.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: anchor.isFlipped ? .maxY : .minY)
     }
     func popoverDidClose(_ notification: Notification) { asking = nil }
 

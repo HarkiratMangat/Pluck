@@ -2,6 +2,11 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.4.3
+
+- In History, the box that asks for a link opens right below its button. It used to stand in the middle of the window.
+- The note that says what a button does no longer comes up over the menu you have just opened with it.
+
 ## 1.4.2
 
 - **The welcome is dark in dark mode**, pictures included. Its paper used to stay white.
