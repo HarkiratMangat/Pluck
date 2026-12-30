@@ -2,7 +2,7 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.6.0
 
 - New: **Copy an equation, paste it as LaTeX.** Download the formula reader in Settings, under Text.
 - New: **Capture and Paste** puts text right where your cursor is. Set its shortcut in Settings.
