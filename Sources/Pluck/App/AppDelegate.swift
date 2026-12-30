@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case .captureJoined: CaptureController.shared.begin(Intent(joinsLines: preferences.keepLineBreaks))
         case .captureAdding: CaptureController.shared.begin(Intent(addsToClipboard: true))
         case .captureUnsaved: CaptureController.shared.begin(Intent(isUnsaved: true))
+        case .captureFormula: CaptureController.shared.beginFormula()
         case .captureAgain: CaptureController.shared.again()
         case .history: Windows.shared.showHistory()
         }
@@ -156,6 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             add("Capture Last Area", #selector(captureAgain), .captureAgain, icon: row(.again, preferences.lastArea == nil ? nil : Ink.cyan))
             // With history off nothing is ever saved.
             if preferences.historyLimit > 0 { add("Capture Without Saving", #selector(captureUnsaved), .captureUnsaved, icon: row(.unsaved, Ink.magenta)) }
+            // Only for whoever has downloaded it.
+            if FormulaReader.isHere { add("Capture Formula", #selector(captureFormula), .captureFormula, icon: row(.formula, Ink.cyan)) }
         } else {
             add("Allow Screen Recording…", #selector(allow))
             enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
@@ -213,6 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     // The menu needs a moment to leave the screen, or it ends up in the picture.
     @objc private func captureUnsaved() { afterMenu { CaptureController.shared.begin(Intent(isUnsaved: true)) } }
+    @objc private func captureFormula() { perform(.captureFormula) }
     @objc private func capture() { afterMenu { CaptureController.shared.begin() } }
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }

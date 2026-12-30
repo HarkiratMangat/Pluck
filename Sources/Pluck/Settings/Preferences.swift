@@ -93,7 +93,7 @@ final class Preferences: ObservableObject {
         didSet {
             store.set(blocksInternet, forKey: "blocksInternet")
             // What is on its way stops. Nothing new begins from here on: both ask this setting before every request.
-            if blocksInternet { Task { @MainActor in Updater.shared.stopForBlock(); ReaderDownload.shared.stopForBlock() } }
+            if blocksInternet { Task { @MainActor in Updater.shared.stopForBlock(); ReaderDownload.shared.stopForBlock(); ReaderDownload.formulas.stopForBlock() } }
         }
     }
     @Published var usesExtraReader: Bool { didSet { store.set(usesExtraReader, forKey: "usesExtraReader") } }

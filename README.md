@@ -26,7 +26,7 @@ Press a shortcut, drag across the text, let go. It's on your clipboard about a t
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app. For handwriting, photos and Arabic it also asks the reader built into macOS.
 
-Pluck goes online in exactly two cases: when you press **Check for Updates**, and when you download the extra reader for handwriting. It then asks GitHub for the latest version number, or gets two files from Hugging Face, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
+Pluck goes online in exactly three cases: when you press **Check for Updates**, and when you download the extra reader for handwriting or the one for formulas. It then asks GitHub for the latest version number, or gets the files from Hugging Face or GitHub, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
 
 ## Install
 
@@ -53,6 +53,7 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Capture the same area again | menu bar, **Capture Last Area** |
 | Copy something from earlier | menu bar, **History** |
 | Capture and paste where your cursor is | set a shortcut under Settings, Shortcuts, **Capture and Paste** |
+| Copy a formula as LaTeX | Settings, Text, download **Formulas** (59 MB), and give **Capture Formula** a shortcut |
 | Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
 | Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
 | Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |

@@ -9,6 +9,9 @@ if arguments.contains("--preflight") {
 if let i = arguments.firstIndex(of: "--look"), arguments.count > i + 1, let door = MacReader.Door(rawValue: arguments[i + 1]) {
     MainActor.assumeIsolated { MacReader.run(door) }
 }
+if let i = arguments.firstIndex(of: "--formula"), arguments.count > i + 1 {
+    MainActor.assumeIsolated { FormulaReader.run(arguments[i + 1]) }
+}
 if let i = arguments.firstIndex(of: "--read"), arguments.count > i + 1 {
     exit(CommandLineReader.run(path: arguments[i + 1]))
 }

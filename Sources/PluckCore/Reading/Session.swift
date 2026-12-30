@@ -32,4 +32,37 @@ final class Session {
         let dims = [tensor.shape.0, tensor.shape.1, tensor.shape.2, tensor.shape.3].prefix(tensor.rank).map(Int.init)
         return body(data, dims)
     }
+
+    /// Several tensors in and out, by name. The results are valid until they are let go.
+    func run(_ inputs: [(name: String, value: Value)], _ outputs: [String]) throws -> [Tensor] {
+        var error = [CChar](repeating: 0, count: 512), results = [PluckTensor](repeating: PluckTensor(), count: outputs.count)
+        let inNames = inputs.map { strdup($0.name)! }, outNames = outputs.map { strdup($0)! }
+        defer { (inNames + outNames).forEach { free($0) } }
+        let given = zip(inputs, inNames).map { input, name -> PluckInput in
+            var p = PluckInput()
+            (p.name, p.data, p.is_whole, p.rank) = (UnsafePointer(name), input.value.data, input.value.isWhole ? 1 : 0, input.value.shape.count)
+            withUnsafeMutableBytes(of: &p.shape) { $0.bindMemory(to: Int64.self).baseAddress!.update(from: input.value.shape, count: input.value.shape.count) }
+            return p
+        }
+        let names = outNames.map { Optional(UnsafePointer($0)) }
+        guard pluck_session_run_many(raw, given, given.count, names, names.count, &results, &error, error.count) == 0 else { throw EngineError(String(cString: error)) }
+        return withExtendedLifetime(inputs.map(\.value.owner)) { results.map(Tensor.init) }
+    }
+
+    struct Value {
+        var data: UnsafeRawPointer, shape: [Int64], isWhole = false
+        /// Whatever keeps the memory alive.
+        var owner: AnyObject?
+    }
+    final class Tensor {
+        private var raw: PluckTensor
+        let shape: [Int64]
+        init(_ raw: PluckTensor) {
+            self.raw = raw
+            shape = withUnsafeBytes(of: raw.shape) { Array($0.bindMemory(to: Int64.self).prefix(raw.rank)) }
+        }
+        deinit { pluck_tensor_release(&raw) }
+        var data: UnsafePointer<Float> { raw.data }
+        var value: Value { Value(data: UnsafeRawPointer(raw.data), shape: shape, owner: self) }
+    }
 }

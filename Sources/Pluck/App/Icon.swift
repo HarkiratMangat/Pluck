@@ -4,7 +4,7 @@ import SwiftUI
 /// The two are one drawing. Condensed leaves out what nobody would see at its size, and nothing else.
 enum Icon: String, CaseIterable {
     case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts
-    case link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select, online, offline
+    case formula, link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select, online, offline
     // The tools of History.
     case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share
 
@@ -111,6 +111,7 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .failure: problem(s)
     case .done: tick(s)
     case .shortcuts: command(s)
+    case .formula: apple("x.squareroot", 16, 13.5, s, s.isCondensed ? .heavy : .semibold)
     case .link: apple("link", 14.5, 14.5, s, .heavy)
     case .email: apple("at", 14.5, 14.5, s, s.isCondensed ? .heavy : .bold)
     case .nothing: apple("magnifyingglass", 14, 14, s, s.isCondensed ? .bold : .medium)

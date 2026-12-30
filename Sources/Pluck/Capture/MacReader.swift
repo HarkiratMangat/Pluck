@@ -20,7 +20,7 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
     private static let patience = 1.2
     /// Live Text answers in half a second. After an update macOS may prepare it too, and then it takes many times that long. Pluck goes on
     /// with what it has read itself, and leaves macOS alone for a while, so that only one capture has to wait.
-    private static let last = 1.3, rest = 60.0
+    private static let last = 2.0, rest = 60.0
     private var isAwayUntil = 0.0
     #if DEBUG
     var last: Door?
@@ -114,7 +114,7 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
 
     @MainActor private static var parent: DispatchSourceProcess?
     /// Nobody waits for an answer once Pluck has quit, and macOS may take minutes, or never answer. A copy left alone would stay for good.
-    @MainActor private static func endWithPluck() {
+    @MainActor static func endWithPluck() {
         let pluck = getppid(), watch = DispatchSource.makeProcessSource(identifier: pluck, eventMask: .exit, queue: .global())
         // At once: an ordinary end would wait for what macOS is doing.
         watch.setEventHandler { _exit(1) }
@@ -155,7 +155,7 @@ final class MacReader: @unchecked Sendable {  // `state` is touched only under `
     }
 
     /// As it is, or a little smaller to hand over when it is a large photo.
-    private static func packed(_ image: CGImage) -> Data? {
+    static func packed(_ image: CGImage) -> Data? {
         let data = NSMutableData(), isLarge = image.width * image.height > 8_000_000
         guard let file = CGImageDestinationCreateWithData(data, (isLarge ? "public.jpeg" : "public.tiff") as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(file, image, isLarge ? [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary : nil)

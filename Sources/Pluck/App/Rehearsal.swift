@@ -345,6 +345,15 @@ enum Rehearsal {
             }
             try? JSONSerialization.data(withJSONObject: ["results": results]).write(to: URL(fileURLWithPath: words[2]))
             print("read \(results.count)")
+        case "formula": // formula file: read as LaTeX, by the same way as a selection
+            guard let image = ImageFile.load(URL(fileURLWithPath: words[1])) else { return print("no file") }
+            let start = CFAbsoluteTimeGetCurrent()
+            do {
+                var result = Result(page: Page([]))
+                result.formula = try await FormulaReader.read(image)
+                print("formula in \(Int((CFAbsoluteTimeGetCurrent() - start) * 1000)) ms: \(result.formula!)")
+                _ = Delivery.deliver(result, intent: Intent(isFormula: true), near: nil, owners: nil)
+            } catch { print("no formula: \(error.localizedDescription)") }
         case "reader": // reader start|stop|state|wait|cut: the download of the extra reader. `cut` waits until some of it is here
             let d = ReaderDownload.shared
             switch words[1] {
@@ -354,7 +363,7 @@ enum Rehearsal {
             case "cut": for _ in 0..<200 { if case .loading(let n) = d.state, n > 0 { break }; try? await Task.sleep(for: .milliseconds(20)) }
             default: break
             }
-            print("reader \(d.state), here \(ReaderDownload.isHere), on \(ExtraReader.isOn), intact \(words[1] == "state" && ReaderDownload.isHere && ReaderDownload.areIntact())")
+            print("reader \(d.state), here \(Parcel.handwriting.isHere), on \(ExtraReader.isOn), intact \(words[1] == "state" && Parcel.handwriting.isHere && Parcel.handwriting.areIntact())")
         case "picture": // picture history|cleanup|kept|welcome|card|link|unsaved|nothing|failure file [dark]: other windows as pictures, without showing them
             let view: NSView, size: NSSize
             switch words[1] {

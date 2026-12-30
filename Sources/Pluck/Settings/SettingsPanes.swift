@@ -335,23 +335,27 @@ private struct PhraseList: View {
 
 struct ShortcutsPane: View {
     @ObservedObject private var preferences = Preferences.shared
+    @ObservedObject private var formulas = ReaderDownload.formulas
     @State private var canPaste = Paster.isAllowed
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Pane {
             Card {
-                ForEach(Action.allCases) { action in
+                // The one for formulas is set where they are downloaded, and shown here once they are.
+                ForEach(Action.allCases.filter { $0 != .captureFormula || formulas.state == .ready }) { action in
                     LabeledContent {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
                         if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
                         else if action == .capturePasting {
+                            let waits = preferences.shortcuts[action] != nil && !canPaste
                             HStack(spacing: 4) {
-                                Text("Types the text where your cursor is.").foregroundStyle(Ink.detail)
-                                if preferences.shortcuts[action] != nil, !canPaste { Button("Allow Accessibility…") { SharedWords.request() }.buttonStyle(.link).hint("macOS lets Pluck press ⌘V for you only with this permission.") }
+                                Text(waits ? "Needs Accessibility to paste." : "Types the text where your cursor is.").foregroundStyle(Ink.detail)
+                                if waits { Button("Allow…") { SharedWords.request() }.buttonStyle(.link).hint("macOS lets Pluck press ⌘V for you only with this permission.") }
                             }
+                            .lineLimit(1)
                             .font(.system(size: 11))
                         }
                     }
@@ -509,6 +513,7 @@ struct TextPane: View {
                         : "About 0.05 seconds.\nNearly as accurate in English, less so in others.\nCan’t read Japanese or Vietnamese.")
                 }
                 HandwritingRow()
+                FormulaRow()
                 Toggle("Read QR codes", isOn: $preferences.readsCodes)
                 ExactTextRow()
             }
@@ -516,35 +521,37 @@ struct TextPane: View {
     }
 }
 
-/// The extra reader: to be had, on its way, or here.
-private struct HandwritingRow: View {
+/// Something to download: to be had, on its way, or here.
+private struct ParcelRow<Ready: View>: View {
+    var name: String, offer: String, from: String, what: String
+    @ObservedObject var download: ReaderDownload
+    /// What there is to set once it is here.
+    @ViewBuilder var ready: Ready
     @ObservedObject private var preferences = Preferences.shared
-    @ObservedObject private var download = ReaderDownload.shared
     @State private var isRemoving = false
+    private var size: Int { download.parcel.size }
 
     var body: some View {
         switch download.state {
         case .absent:
-            LabeledContent { Button("Download \(ReaderDownload.said(ReaderDownload.size))") { download.start() }.disabled(preferences.blocksInternet).hint(preferences.blocksInternet ? ReaderDownload.whyNot : "Get the extra reader from Hugging Face. Nothing about you is sent.") } label: {
-                Labelled("Better handwriting", "Reads messy writing better. Adds Hebrew.")
-            }
+            LabeledContent { Button("Download \(Parcel.said(size))") { download.start() }.disabled(preferences.blocksInternet).hint(preferences.blocksInternet ? ReaderDownload.whyNot : "Get \(what) from \(from). Nothing about you is sent.") } label: { Labelled(name, offer) }
         case .loading(let n):
             LabeledContent {
-                Text(ReaderDownload.said(n)).monospacedDigit().font(.system(size: 11))
-                bar(Double(n) / Double(ReaderDownload.size))
+                Text(Parcel.said(n)).monospacedDigit().font(.system(size: 11))
+                bar(Double(n) / Double(size))
                 Button("Stop") { download.remove() }.hint("Stop, and delete what has come so far.")
-            } label: { Labelled("Better handwriting", "Downloading. You can close this window.") }
+            } label: { Labelled(name, "Downloading. You can close this window.") }
         case .checking:
-            LabeledContent { bar(1) } label: { Labelled("Better handwriting", "Checking what was downloaded.") }
+            LabeledContent { bar(1) } label: { Labelled(name, "Checking what was downloaded.") }
         case .stopped(let n, let why):
             LabeledContent {
                 if n > 0 { Button("Remove") { download.remove() }.hint("Delete what has come so far.") }
                 Button(n > 0 ? "Continue" : "Try Again") { download.start() }.disabled(preferences.blocksInternet).hint(preferences.blocksInternet ? ReaderDownload.whyNot : n > 0 ? "Go on where it stopped." : "Start the download again.")
-            } label: { Labelled("Better handwriting", n > 0 ? "Stopped at \(ReaderDownload.said(n)). \(why)" : "The download didn’t start. \(why)") }
+            } label: { Labelled(name, n > 0 ? "Stopped at \(Parcel.said(n)). \(why)" : "The download didn’t start. \(why)") }
         case .ready:
-            Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
-            LabeledContent { Button("Remove…") { isRemoving = true }.hint("Delete the extra reader. You’re asked first.") } label: { Labelled("Extra reader", "\(ReaderDownload.said(ReaderDownload.size)) on this Mac.") }
-                .confirmationDialog("Remove the extra reader?", isPresented: $isRemoving) {
+            ready
+            LabeledContent { Button("Remove…") { isRemoving = true }.hint("Delete \(what). You’re asked first.") } label: { Labelled(what.prefix(1) == "t" ? what.dropFirst(4).prefix(1).uppercased() + what.dropFirst(5) : what, "\(Parcel.said(size)) on this Mac.") }
+                .confirmationDialog("Remove \(what)?", isPresented: $isRemoving) {
                     Button("Remove", role: .destructive) { download.remove() }
                 } message: { Text("You can download it again at any time.") }
         }
@@ -553,7 +560,25 @@ private struct HandwritingRow: View {
     private func bar(_ part: Double) -> some View {
         Capsule().fill(.primary.opacity(0.12)).frame(width: 120, height: 5)
             .overlay(alignment: .leading) { Capsule().fill(Color(nsColor: Ink.cyan)).frame(width: max(5, 120 * min(1, part))) }
-            .accessibilityElement().accessibilityLabel("Downloading the extra reader").accessibilityValue("\(Int(part * 100)) percent")
+            .accessibilityElement().accessibilityLabel("Downloading \(what)").accessibilityValue("\(Int(part * 100)) percent")
+    }
+}
+
+private struct HandwritingRow: View {
+    @ObservedObject private var preferences = Preferences.shared
+    var body: some View {
+        ParcelRow(name: "Better handwriting", offer: "Reads messy writing better. Adds Hebrew.", from: "Hugging Face", what: "the extra reader", download: .shared) {
+            Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
+        }
+    }
+}
+
+/// Its own shortcut, since nobody wants LaTeX by surprise.
+private struct FormulaRow: View {
+    var body: some View {
+        ParcelRow(name: "Formulas", offer: "Copies an equation as LaTeX, for papers and notes.", from: "GitHub", what: "the formula reader", download: .formulas) {
+            LabeledContent { ShortcutField(action: .captureFormula) } label: { Labelled("Capture Formula", "Select one equation, and its LaTeX is copied.") }
+        }
     }
 }
 

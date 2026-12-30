@@ -4,6 +4,8 @@ Pluck reads text on your Mac. It has no account, no analytics, no ads and no ser
 
 **What leaves your Mac:** nothing, unless you press **Check for Updates** or download the **extra reader for handwriting**. Then Pluck asks GitHub for the list of releases, and downloads one if you choose to install it. GitHub sees that request the way it sees any visit to its site, your internet address included. Pluck adds nothing about you, your Mac or your text. While Pluck is **Off the grid**, a button in Settings, About, not even that can happen.
 
+The formula reader is optional. If you press Download beside Formulas under Settings, Text, Pluck gets three files (59 MB) from its own page on GitHub, checks that they are exactly the ones it was tested with, and reads formulas with them on your Mac.
+
 The extra reader is optional. If you press Download under Settings, Text, Pluck gets two files (1.8 GB) from its makers' page on Hugging Face, which sees that request like any visit too. Pluck checks that they are exactly the files it was tested with. Your pictures are never sent anywhere: the reader comes to your Mac and runs there, in a helper that is built without any networking.
 
 **What stays on your Mac**

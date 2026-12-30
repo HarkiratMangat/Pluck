@@ -121,6 +121,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
 | A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
+| Formula | `x.squareroot` | Capture Formula, "Formula copied" |
 | Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
 | Link, email address | `link`, `at` | what was found |
 | History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
@@ -313,6 +314,7 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Capture Text | cyan | the big row |
 | Capture Last Area | cyan | |
 | Capture Without Saving | magenta | not there while history is off |
+| Capture Formula | cyan | only once the formula reader is downloaded |
 | OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
 | History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | |
@@ -363,6 +365,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 | What happened | Icon ink | It says |
 |---|---|---|
 | Text, a table or a QR code copied | cyan | "Text copied", and how much |
+| A formula | cyan | "Formula copied", "As LaTeX" |
 | Text pasted with Capture and Paste | cyan | "Text pasted", and how much. Without the permission, yellow: "Copied, not pasted", "Allow Accessibility first" |
 | A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
 | Text from a picture | yellow | "Image text copied", and how much |
@@ -459,6 +462,8 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Put between them | New line, Blank line, Space |
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
+| Capture and Paste, in Shortcuts | below its name "Types the text where your cursor is.". With a shortcut but without the permission: "Needs Accessibility to paste." and the link "Allow…" |
+| Formulas | The same row and the same states, with Download 59 MB and "Copies an equation as LaTeX, for papers and notes." There: "Capture Formula", "Select one equation, and its LaTeX is copied.", with its shortcut right there |
 | Better handwriting | Not there: "Reads messy writing better. Adds Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
