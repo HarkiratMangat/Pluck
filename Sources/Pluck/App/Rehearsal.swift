@@ -119,6 +119,18 @@ enum Rehearsal {
             for _ in 0..<100 { if case .checking = Updater.shared.state { try? await Task.sleep(for: .milliseconds(50)) } else { break } }
             print("update: \(Updater.shared.state)".prefix(170))
             if case .available(let r) = Updater.shared.state { print("size: \(r.size)") }
+        case "weekly": // weekly on|off|due|ago N: the check that nobody presses. `due` is what the clock does every hour
+            switch words[1] {
+            case "on": Preferences.shared.checksWeekly = true
+            case "off": Preferences.shared.checksWeekly = false
+            case "ago": Place.defaults.set(Date().addingTimeInterval(-86400 * Double(words[2])!), forKey: "lastUpdateCheck")
+            case "skip": Updater.shared.skip()
+            default: Updater.shared.checkIfDue()
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            print("weekly \(Preferences.shared.checksWeekly): \(Updater.shared.state)".prefix(90), "news", Updater.shared.news.map(\.version), "window", NSApp.windows.contains { $0.title == "Update" })
+        case "pretend": Updater.shared.pretend(words[1])
+        case "notes": print("notes", Updater.shared.news.map { "\($0.version): " + $0.notes.joined(separator: " | ") }.joined(separator: " || "))
         case "install", "goback":
             let chosen: Updater.Release? = if words[0] == "goback" { Updater.shared.previous } else if case .available(let r) = Updater.shared.state { r } else { nil }
             guard let release = chosen else { return print("nothing to install") }
@@ -418,7 +430,7 @@ enum Rehearsal {
             windows[1].orderOut(nil); windows[2].orderFrontRegardless()
             try? await Task.sleep(for: .seconds(1.6))
             windows.forEach { $0.orderOut(nil) }
-        case "film": // film [dark]: the moving picture in the README, each of its frames held for a moment and numbered below, so that a camera can take its time
+        case "film": // film [dark]: the moving picture in the README, each of its frames held until /tmp/frame names a later one, and numbered below
             let isDark = words.contains("dark"), look = NSAppearance(named: isDark ? .darkAqua : .aqua), corner = NSScreen.main!.frame.origin
             let stage = NSRect(x: corner.x + 40, y: corner.y + 240, width: 860, height: 400), poster = NSRect(x: stage.minX + 24, y: stage.minY + 76, width: 500, height: 248)
             let text = "Harbor Market\nEvery Saturday, 9 to 4\nPier 7, rain or shine", state = ResultCard.State()
@@ -431,7 +443,7 @@ enum Rehearsal {
                 return w
             }
             let place = NSRect(x: stage.midX - room.width / 2, y: stage.maxY - 14 + CardView.margin - room.height, width: room.width, height: room.height)
-            let back = sheet(NSRect(x: stage.minX, y: stage.minY - 60, width: 860, height: 460), NSHostingView(rootView: FilmScene(now: scene))), picture = sheet(poster, NSHostingView(rootView: Poster())), front = sheet(poster, ink)
+            let back = sheet(NSRect(x: stage.minX, y: stage.minY - 60, width: 860, height: 460), NSHostingView(rootView: FilmScene(now: scene))), picture = sheet(poster, NSHostingView(rootView: Poster().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)))), front = sheet(poster, ink)
             let card = sheet(place, NSHostingView(rootView: CardView(state: state, hover: { _ in }, open: { _ in }, follow: { _ in })))
             picture.appearance = NSAppearance(named: .aqua)
             [back, picture, front].forEach { $0.orderFrontRegardless() }
@@ -453,7 +465,7 @@ enum Rehearsal {
                 card.alphaValue = up
                 card.setFrameOrigin(NSPoint(x: place.minX, y: place.minY + 8 * (1 - up)))
                 if up > 0, !card.isVisible { card.orderFrontRegardless() }
-                try? await Task.sleep(for: .milliseconds(150))
+                while (Int((try? String(contentsOfFile: "/tmp/frame", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0) <= frame { try? await Task.sleep(for: .milliseconds(8)) }
             }
             print("filmed")
             [back, picture, front, card].forEach { $0.orderOut(nil) }
@@ -894,7 +906,7 @@ private struct FilmScene: View {
                 HStack(spacing: 6) { ForEach(0..<3) { Circle().fill([Color.red, .yellow, .green][$0].opacity(0.8)).frame(width: 10, height: 10) }; Text("Note").font(.system(size: 12, weight: .semibold)).padding(.leading, 6) }.padding(10)
                 HStack(alignment: .bottom, spacing: 1) {
                     Text(now.words.isEmpty ? " " : now.words).font(.system(size: 14)).lineSpacing(5)
-                    if now.frame / 15 % 2 == 0 || !now.words.isEmpty { Rectangle().fill(Color.accentColor).frame(width: 2, height: 17) }
+                    if now.words.isEmpty { Rectangle().fill(Color.accentColor).frame(width: 2, height: 17) }
                 }
                 .padding(.horizontal, 14).padding(.top, 4)
                 Spacer(minLength: 0)

@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         EmojiTable.maker = Bundle.main.executableURL
         // Once per version of macOS, and out of the way of starting up.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { EmojiTable.makeIfMissing() }
+        Updater.shared.start()
         #if DEBUG
         Rehearsal.runIfAsked()
         #endif

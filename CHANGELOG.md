@@ -4,6 +4,8 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- **A window for new versions.** It says what is new in every version since yours, with Update, Later and Skip This Version. About has one card for checking and for going back a version.
+- **Check once a week**, a switch on About, off until you turn it on. Pluck then tells you about a new version by itself.
 - **Capture and Paste**: a shortcut of its own, under Settings, Shortcuts. Press it, select, and the text is typed where your cursor is. It needs macOS's Accessibility permission, and without it the text is on your clipboard as always.
 - **Formulas as LaTeX.** Under Settings, Text, download the formula reader (59 MB). Then Capture Formula, in the menu or with a shortcut, copies an equation as LaTeX, ready for a paper or for notes. It reads the equation on your Mac, in about a third of a second. In our test on 80 formulas from Wikipedia, 73 came out right.
 - After a macOS update, macOS's own text reader can be busy for minutes. Pluck now waits for it for about three seconds at most, and only once. It could hold up each picture for five.

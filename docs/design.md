@@ -127,7 +127,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | History | a clock that runs backwards *(own, after `clock.arrow.circlepath`)* | History in the menu and in Settings |
 | Nothing found | `magnifyingglass` | the notification |
 | A problem | `exclamationmark.triangle` | the notification |
-| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the notification |
+| An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, the card on About, the notification |
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
 | Tidy, in History | the Clean Up wand | History |
@@ -190,6 +190,7 @@ The system font, at these sizes. Weight and colour do more than size.
 
 | Role | Size, weight | Where |
 |---|---|---|
+| New version | 46 medium **serif** | the number on the sheet of the update window |
 | Specimen | 30 medium **serif** | the line in the welcome picture |
 | Name | 27 bold **serif** on About, 25 in the sidebar | "Pluck" |
 | Title | 20 semibold in the welcome, 19 for a pane and for History | what this page is |
@@ -205,7 +206,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Heading in a list | 11 semibold, `detail` | the days in History, the languages |
 | State | 11 medium | on a pill, see Hints |
 
-**The serif is Pluck's voice**, and it is only for the name, the welcome line, and Up So High, the name behind it. Rows, titles and buttons are never set in it.
+**The serif is Pluck's voice**, and it is only for the name, the welcome line, the number of a new version, and Up So High, the name behind it. Rows, titles and buttons are never set in it.
 
 - **A place takes a role, never a number.** Something new that fits no role is a reason to think again, not to add a size.
 - **A small line is 11, whatever it says.** Until 2026-12-29 the last line in About was 10, the one under the preview in Clean Up, those about updates and those in an empty History were 12, and code in a preview was 11.5.
@@ -436,6 +437,14 @@ The arrow keys go up and down, and ⌘1 to ⌘6 go straight to a pane.
 
 **The language list** opens as a small window of 290 by 372: a search field, then Automatic with "Recommended" on a green pill, then the languages this Mac uses, then all of them by name, each with its own spelling at the right. A language the chosen model can't read is dimmed and says "Needs Accurate": with Fastest those are Japanese and Vietnamese, whose letters it doesn't have.
 
+**What Pluck says about going online** (2026-12-30, from his draft): "Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models." That is the README, PRIVACY.md and docs/product.md, word for word. About has one line: "Nothing you copy is ever sent anywhere." Turned down: a list of the cases, and "offline" beside "goes online".
+
+**Updating has two places, each with its own job** (2026-12-30, his picks after "would the about page vs the update window basically be redundant?"):
+
+- **The card on About** is where one checks, sees that all is well, and goes back a version. 350 wide: a row of 52 with a sign, how things stand and one button, a line, and a row of 36 with the switch "Check once a week", off until turned on. It never changes its size. When there is a new version it says so, and its button is Show.
+- **The window** opens only when there is a new version, whoever found it. 500 wide, a sheet of ruled `paper` of 148 with the number between large crop marks, then "A new Pluck is ready", what is new in every version since this one, and Skip This Version, Later, Update. Its foot turns into the progress. More than 280 of notes scroll. Found by itself, it lies on top and leaves the keyboard where it is. Its buttons work with the first click, so they look it: Update stays blue, which macOS would otherwise turn grey.
+- Turned down: the news inside About, a window like Sparkle's with the icon beside the title, a pill that fills up, and a link in the line of the version.
+
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
 **Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. A note says what the permission is for, see Hints. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
@@ -474,7 +483,7 @@ In About, 10 below the permission pills and as wide as the two of them: 260 by 3
 
 | | Icon, regular | First line, 12 medium | Second line, 10 in `detail` | Ink |
 |---|---|---|---|---|
-| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads, when you ask." | `cyan` |
+| Allowed | Wi-Fi | "Connections allowed" | "For updates and downloads you choose." | `cyan` |
 | Off | Wi-Fi struck through | "Off the grid" | "Pluck can't go online, whatever you press." | `grey` |
 
 - **Off the grid means that nothing in Pluck makes a connection.** Both places that can go online ask the setting before every request, and a download on its way stops and keeps what it has. `scripts/check-public.sh` checks that neither forgets to ask.

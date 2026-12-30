@@ -680,10 +680,10 @@ struct AboutPane: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
                 Text("Pluck").font(.system(size: 27, weight: .bold, design: .serif)).padding(.top, 6)
                 Text("Version \(Updater.version)").foregroundStyle(Ink.detail).padding(.top, 2)
-                UpdateRow().glassButtons().padding(.top, 12)
-                PermissionPills(permissions: permissions).padding(.top, 8).zIndex(1)
+                UpdateRow().padding(.top, 14)
+                PermissionPills(permissions: permissions).padding(.top, 16).zIndex(1)
                 ConnectionPill().padding(.top, 10)
-                Text("Everything is read on this Mac and stays here.").padding(.top, 20)
+                Text("Nothing you copy is ever sent anywhere.").padding(.top, 20)
                 HStack(spacing: 12) {
                     Button("Show Welcome") { Windows.shared.showWelcome() }.hint("Go through the five steps again.")
                     Button("Licenses") {
@@ -737,7 +737,7 @@ private struct ConnectionPill: View {
                 IconView(isOff ? .offline : .online).foregroundStyle(ink).frame(width: 18)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(isOff ? "Off the grid" : "Connections allowed").font(.system(size: 12, weight: .medium))
-                    Text(isOff ? "Pluck can’t go online, whatever you press." : "For updates and downloads, when you ask.").font(.system(size: 10)).foregroundStyle(Ink.detail)
+                    Text(isOff ? "Pluck can’t go online, whatever you press." : "For updates and downloads you choose.").font(.system(size: 10)).foregroundStyle(Ink.detail)
                 }
                 .lineLimit(1)
             }
@@ -745,7 +745,7 @@ private struct ConnectionPill: View {
         .buttonStyle(Look(ink: ink, isOver: isOver)).onHover { isOver = $0 }
         .animation(.easeOut(duration: 0.08), value: isOver)
         .hint(isOff ? Hint(name: "Connections", state: "Off", ink: Ink.grey, text: "Pluck makes no connections at all. Links still open in your browser.", click: "Click to allow connections again.")
-            : Hint(name: "Connections", state: "Allowed", ink: Ink.link, text: "Pluck connects only when you press Check for Updates or Download.", click: "Click to go off the grid."))
+            : Hint(name: "Connections", state: "Allowed", ink: Ink.link, text: "Pluck only goes online when you choose to update or download extra models.", click: "Click to go off the grid."))
         .accessibilityLabel(isOff ? "Off the grid" : "Connections allowed").accessibilityAddTraits(.isToggle)
     }
 

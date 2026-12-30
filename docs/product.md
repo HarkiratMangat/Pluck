@@ -12,7 +12,7 @@ Written from the brief. Lines marked *assumed* were not stated.
 3. Lightness. Close to nothing in memory or processor time between captures.
 4. Quiet. The app below keeps its focus, and feedback is brief and can be turned off.
 
-**Free for real.** Open source, no account, no telemetry, nothing sold. Pluck goes online for its own updates and for two readers you can add, for handwriting and for formulas, and only when someone presses the button.
+**Free for real.** Open source, no account, no telemetry, nothing sold. Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models. A check once a week is off until someone turns it on.
 
 **Out of scope.** Translation, cloud reading.
 

@@ -53,6 +53,7 @@ final class Windows: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var history: NSWindow?
     private var welcome: NSWindow?
+    private var update: NSWindow?
     private(set) lazy var desk = HistoryDesk()
     var isQuitting = false
     var isWelcoming: Bool { welcome?.isVisible == true }
@@ -147,6 +148,36 @@ final class Windows: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { self.welcome?.makeFirstResponder(nil) }
     }
 
+    /// `quietly` when nobody has asked: it lies on top, and the keyboard stays where it is.
+    func showUpdate(quietly: Bool = false) {
+        guard !Updater.shared.news.isEmpty else { return }
+        if update == nil {
+            let host = FirstClickView(rootView: UpdateWindow(close: { [weak self] in self?.update?.close() }))
+            host.safeAreaRegions = []  // The picture runs up under the title bar.
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: .titled, backing: .buffered, defer: true)
+            window.contentView = host
+            window.title = "Update"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+            window.isMovableByWindowBackground = true
+            window.standardWindowButton(.zoomButton)?.isHidden = true
+            window.delegate = self
+            window.layoutIfNeeded()
+            window.setContentSize(host.fittingSize)
+            window.center()
+            update = window
+        }
+        // Return already means Update. A ring round another button would say something else.
+        DispatchQueue.main.async { self.update?.makeFirstResponder(nil) }
+        guard quietly, !NSApp.isActive else { return front(update) }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { return }
+        #endif
+        update?.isReleasedWhenClosed = false
+        update?.orderFrontRegardless()
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         // Closed by hand, after the permission. macOS closing it to restart Pluck doesn't count: the welcome goes on after that.
@@ -157,6 +188,7 @@ final class Windows: NSObject, NSWindowDelegate {
             if window === self.welcome { self.welcome = nil }
             if window === self.settings { self.settings = nil }
             if window === self.history { self.history = nil }
+            if window === self.update { self.update = nil }
             Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }
@@ -191,6 +223,11 @@ final class Windows: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
+}
+
+/// Lies on top without the keyboard, and its buttons work with the first click all the same.
+private final class FirstClickView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 enum LoginItem {

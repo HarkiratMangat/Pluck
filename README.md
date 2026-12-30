@@ -26,7 +26,7 @@ Press a shortcut, drag across the text, let go. It's on your clipboard about a t
 
 No account, no ads, no tracking, no paid tier. Everything is read on your Mac with a model that ships inside the app. For handwriting, photos and Arabic it also asks the reader built into macOS.
 
-Pluck goes online in exactly three cases: when you press **Check for Updates**, and when you download the extra reader for handwriting or the one for formulas. It then asks GitHub for the latest version number, or gets the files from Hugging Face or GitHub, and sends nothing about you, your Mac or what you copied. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
+**Pluck is private and runs entirely on your Mac. It doesn't track you or what you do. It only goes online when you choose to update or download extra models.** It asks GitHub for the latest version when you press Check, or once a week if you turn that on. The extra models are a reader for handwriting, from Hugging Face, and one for formulas, from GitHub. [PRIVACY.md](PRIVACY.md) is the whole story, and the whole of that code is in [Updates](Sources/Pluck/Updates). To rule out even that, click **Connections allowed** in Settings, About. It turns to **Off the grid**, and Pluck makes no connections at all.
 
 ## Install
 

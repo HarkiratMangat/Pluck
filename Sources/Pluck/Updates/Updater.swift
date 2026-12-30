@@ -2,7 +2,8 @@ import AppKit
 import CryptoKit
 import SwiftUI
 
-/// With ReaderDownload, the only code in Pluck that goes online. It runs only when someone presses Check for Updates.
+/// With ReaderDownload, the only code in Pluck that goes online. It runs when someone presses Check, and once a week for whoever has
+/// turned that on.
 /// It asks GitHub for the newest release, and sends nothing about the person, the Mac or how Pluck is used.
 @MainActor
 final class Updater: ObservableObject {
@@ -17,11 +18,15 @@ final class Updater: ObservableObject {
         var size: Int { (light ?? whole).size }
         /// Its notes say it closed a security hole.
         var isSecurityFix = false
+        /// The points of its notes, as they are written on GitHub.
+        var notes: [String] = []
     }
     enum State: Equatable {
         case idle, checking, current, available(Release), downloading(Release, Double), installing(Release), failed(String)
     }
     @Published private(set) var state = State.idle
+    /// Every version newer than this one, newest first. Known only after a check.
+    @Published private(set) var news: [Release] = []
     /// The version just before this one, for when an update broke something. Known only after a check.
     @Published private(set) var previous: Release?
     /// Going back would reopen a hole this version closed.
@@ -49,26 +54,56 @@ final class Updater: ObservableObject {
 
     // MARK: Check
 
-    func check() {
+    /// By itself it says nothing unless there is something new, that nobody has skipped.
+    func check(byItself: Bool = false) {
         guard !Preferences.shared.blocksInternet else { return }
         switch state { case .checking, .downloading, .installing: return; default: break }
-        state = .checking
+        let before = state
+        if !byItself { state = .checking }
         work = Task {
             do {
                 let releases = try await Self.releases()
                 guard !Task.isCancelled else { return }
                 previous = Self.stepBack(in: releases)
                 isRiskyToGoBack = releases.first { $0.version == Self.version }?.isSecurityFix ?? false
-                if let newest = releases.first, Self.isNewer(newest.version, than: Self.version) { state = .available(newest) } else { state = .current }
-            } catch { fail(error) }
+                Place.defaults.set(Date(), forKey: "lastUpdateCheck")
+                news = releases.filter { Self.isNewer($0.version, than: Self.version) }
+                guard let newest = news.first else { state = byItself ? before : .current; return }
+                if byItself, Place.defaults.string(forKey: "skippedVersion") == newest.version { return }
+                state = .available(newest)
+                Windows.shared.showUpdate(quietly: byItself)
+            } catch { if !byItself { fail(error) } }
         }
+    }
+
+    /// Not brought up by itself again. The next version is.
+    func skip() {
+        if case .available(let r) = state { Place.defaults.set(r.version, forKey: "skippedVersion") }
+    }
+
+    private var clock: Timer?
+    /// Looks every hour whether a week has gone by, which costs nothing, and asks GitHub only then.
+    func start() {
+        let timer = Timer(timeInterval: 3600, repeats: true) { _ in MainActor.assumeIsolated { Updater.shared.checkIfDue() } }
+        timer.tolerance = 600
+        RunLoop.main.add(timer, forMode: .common)
+        clock = timer
+        // Not while the Mac is busy starting everything.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { self.checkIfDue() }
+    }
+    func checkIfDue() {
+        guard Preferences.shared.checksWeekly, Preferences.shared.hasWelcomed, !CaptureController.shared.isSelecting else { return }
+        let last = Place.defaults.object(forKey: "lastUpdateCheck") as? Date ?? .distantPast
+        // A clock that was set back would otherwise put it off for good.
+        guard abs(last.timeIntervalSinceNow) > 7 * 86400 else { return }
+        check(byItself: true)
     }
 
     func stopForBlock() { switch state { case .checking, .downloading: cancel(); default: break } }
 
     func cancel() {
         work?.cancel()
-        state = .idle
+        state = news.first.map { .available($0) } ?? .idle
     }
 
     /// One version back and no further: having gone back once, the next step is forward again.
@@ -98,7 +133,8 @@ final class Updater: ObservableObject {
             guard reply.draft != true, reply.prerelease != true, let whole = reply.assets.first(where: { $0.name.hasPrefix("Pluck") && $0.name.hasSuffix(".zip") }) else { return nil }
             let light = mark.flatMap { mark in reply.assets.first { $0.name.hasPrefix("in-app-update-") && $0.name.hasSuffix("-\(mark).zip") } }
             return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, whole: file(whole), light: light.map(file),
-                           isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil)
+                           isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security\b"#, options: .regularExpression) != nil,
+                           notes: (reply.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) })
         }
         .sorted { isNewer($0.version, than: $1.version) }
     }
@@ -118,6 +154,12 @@ final class Updater: ObservableObject {
     }
 
     // MARK: Install
+
+    /// After it failed too.
+    func retry(_ release: Release) {
+        if case .failed = state { state = .available(release) }
+        install(release)
+    }
 
     func install(_ release: Release) {
         let goesBack = release == previous
@@ -268,66 +310,19 @@ final class Updater: ObservableObject {
         init(_ text: String) { errorDescription = text }
     }
 
+    #if DEBUG
+    /// For pictures of what is over too soon.
+    func pretend(_ what: String) {
+        guard let r = news.first else { return }
+        state = what == "installing" ? .installing(r) : what == "failed" ? .failed("GitHub can’t be reached. Check your connection.") : .downloading(r, 0.42)
+    }
+    #endif
+
     private func fail(_ error: Error) {
-        if error is CancellationError || (error as? URLError)?.code == .cancelled { state = .idle; return }
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { state = news.first.map { .available($0) } ?? .idle; return }
         let offline: [URLError.Code] = [.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut]
         if let e = error as? URLError { state = .failed(offline.contains(e.code) ? "GitHub can’t be reached. Check your connection." : "The update check failed. Try again later.") }
         else if error is DecodingError { state = .failed("GitHub did not answer as expected. Try again later.") }
         else { state = .failed(error.localizedDescription) }
-    }
-}
-
-/// One row that says where things stand and offers the next step.
-struct UpdateRow: View {
-    @ObservedObject private var updater = Updater.shared
-    @ObservedObject private var preferences = Preferences.shared
-    @State private var isGoingBack = false
-
-    var body: some View {
-        VStack(spacing: 8) {
-            switch updater.state {
-            case _ where preferences.blocksInternet && !isInstalling:
-                Button("Check for Updates") {}.disabled(true).hint("Pluck is off the grid, so this can’t be used. Allow connections below.")
-                note("Pluck is off the grid.")
-            case .idle:
-                Button("Check for Updates") { updater.check() }.hint(asks)
-            case .checking:
-                Button("Checking…") {}.disabled(true)
-            case .current:
-                Button("Check Again") { updater.check() }.hint(asks)
-                HStack(spacing: 4) {
-                    note("Pluck is up to date.")
-                    if let old = updater.previous { Button("Go back to \(old.version)…") { isGoingBack = true }.buttonStyle(.link).font(.system(size: 11)).hint("Install the version before this one. Your settings and history stay.") }
-                }
-            case .available(let release):
-                Button("Update to \(release.version)") { updater.install(release) }.glassMain().hint("Download it, check that it’s genuine, and reopen Pluck.")
-                HStack(spacing: 4) {
-                    note("\(ByteCountFormatter.string(fromByteCount: Int64(release.size), countStyle: .file)), then Pluck reopens.")
-                    Link("What’s new", destination: release.page).font(.system(size: 11)).hint("Read about this version in your browser.")
-                }
-            case .downloading(_, let fraction):
-                Button("Cancel") { updater.cancel() }.hint("Stop the download. Nothing is changed.")
-                ProgressView(value: fraction).frame(width: 180).accessibilityLabel("Downloading the update")
-            case .installing:
-                Button("Installing…") {}.disabled(true)
-            case .failed(let reason):
-                Button("Try Again") { updater.check() }.hint(asks)
-                note(reason)
-                Link("Open the download page", destination: Updater.home.appendingPathComponent("releases")).font(.system(size: 11)).hint("Get the newest version yourself, in your browser.")
-            }
-        }
-        .frame(minHeight: 52, alignment: .top)
-        .confirmationDialog("Go back to Pluck \(updater.previous?.version ?? "")?", isPresented: $isGoingBack) {
-            if let old = updater.previous { Button("Go Back") { updater.install(old) } }
-        } message: {
-            Text(updater.isRiskyToGoBack ? "This version fixed a security problem, and going back brings it back. Your settings and history stay." : "For when the update broke something. Your settings and history stay, and you can update again at any time.")
-        }
-    }
-
-    private var asks: String { "Ask GitHub for the newest version. Nothing about you is sent." }
-    private var isInstalling: Bool { if case .installing = updater.state { true } else { false } }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 11)).foregroundStyle(Ink.detail).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
 }

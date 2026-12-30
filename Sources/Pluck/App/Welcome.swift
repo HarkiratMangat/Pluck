@@ -32,7 +32,7 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Sheet(isDimmed: step == .exact || step == .keys || step == .first && hasCaptured) { picture.id(step).transition(.opacity) }.frame(height: 216)
+            RuledSheet(isDimmed: step == .exact || step == .keys || step == .first && hasCaptured) { picture.id(step).transition(.opacity) }.frame(height: 216)
                 // In the corner across from the close button. On the last step Done says the same.
                 .overlay(alignment: .topTrailing) { if step != .places { SkipButton(act: skip).padding(.top, 5).padding(.trailing, 8) } }
             VStack(alignment: .leading, spacing: 14) {
@@ -189,7 +189,7 @@ private struct SkipButton: View {
 }
 
 /// A paste-up sheet with a faint ruling: white, and dark in dark mode.
-private struct Sheet<Content: View>: View {
+struct RuledSheet<Content: View>: View {
     /// As the screen is while something on it is selected.
     var isDimmed = false
     @ViewBuilder var content: Content
