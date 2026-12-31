@@ -832,6 +832,7 @@ enum Rehearsal {
             if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
+        case "terminal": print("setup: \(InTerminal.setup)\nodd: \(InTerminal.setup(for: words.count > 1 ? words[1...].joined(separator: " ") : "/It's here/Pluck.app"))\nexample: \(InTerminal.example)")
         case "copy": Clipboard.copy(step.dropFirst(5).description)
         case "seed":
             for text in ["npm run build -- --watch", "Meeting moved to 3:45 PM on Thursday; bring the Q3 report.", "https://example.com/help?id=42", "func render(_ size: CGSize) -> CGImage? {\n    guard let ctx = makeContext(size) else { return nil }\n    return ctx.makeImage()\n}", "The ferry leaves at nine, so be at the pier by half past eight."] { History.shared.add(text) }

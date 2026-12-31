@@ -369,6 +369,14 @@ struct ShortcutsPane: View {
                 key("Hold Space", "Move the selection")
                 key("Esc", "Cancel")
             }
+            Card("Terminal") {
+                LabeledContent { CopyButton(title: "Copy Setup", text: InTerminal.setup).hint("Copies one line for Terminal.") } label: {
+                    Labelled("Use Pluck in Terminal", "Paste the setup there once. It asks for your password.")
+                }
+                LabeledContent { CommandSlip(command: InTerminal.example) } label: {
+                    Labelled("Then try it", "Reads every PNG picture on your desktop.")
+                }
+            }
         }
         .onReceive(tick) { _ in if preferences.shortcuts[.capturePasting] != nil { canPaste = Paster.isAllowed } }
     }
@@ -385,6 +393,67 @@ struct ShortcutsPane: View {
         if mine.isTakenBySystem { return "macOS uses this one. Change it in System Settings, or pick another." }
         if HotKeys.shared.failed.contains(action) { return "Another app has claimed this one." }
         return nil
+    }
+}
+
+/// What to type in Terminal. The command itself is Resources/pluck.
+enum InTerminal {
+    /// Runs as it is on any Mac, since that is where screenshots land.
+    static let example = "pluck ~/Desktop/*.png"
+    /// Links to this very app, wherever it is.
+    static var setup: String { setup(for: Bundle.main.bundlePath) }
+    static func setup(for app: String) -> String {
+        let file = app + "/Contents/Resources/pluck", isPlain = file.range(of: "^[A-Za-z0-9/._-]+$", options: .regularExpression) != nil
+        return "sudo mkdir -p /usr/local/bin && sudo ln -sf \(isPlain ? file : "'" + file.replacingOccurrences(of: "'", with: "'\\''") + "'") /usr/local/bin/pluck"
+    }
+}
+
+/// Copies, and says so for as long as a notification of success stays.
+private struct Copies: ViewModifier {
+    var times: Int
+    @Binding var isTaken: Bool
+    func body(content: Content) -> some View {
+        content.task(id: times) {
+            guard times > 0 else { return }
+            isTaken = true
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { isTaken = false }
+        }
+    }
+}
+
+/// As wide as its longer word, so that nothing moves when it says that it has copied.
+private struct CopyButton: View {
+    var title: String, text: String
+    @State private var times = 0
+    @State private var isTaken = false
+    var body: some View {
+        Button { Clipboard.copy(text); times += 1 } label: { ZStack { Text(title).hidden(); Text("Copied").hidden(); Text(isTaken ? "Copied" : title) } }
+            .accessibilityLabel(isTaken ? "Copied" : title).modifier(Copies(times: times, isTaken: $isTaken))
+    }
+}
+
+/// A command as it is typed, in a recess like the preview's, with the icon that copies beside it.
+private struct CommandSlip: View {
+    var command: String
+    @State private var times = 0
+    @State private var isTaken = false
+    @State private var isOver = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    var body: some View {
+        let isDark = scheme == .dark, more = contrast == .increased ? 3.0 : 1, well = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        HStack(spacing: 6) {
+            Text(command).font(.system(size: 11, design: .monospaced)).lineLimit(1).fixedSize().textSelection(.enabled)
+                .padding(.horizontal, 8).frame(height: 24)
+                .background(well.fill(.black.opacity(isDark ? 0.22 : 0.06).shadow(.inner(color: .black.opacity(0.18), radius: 1.5, y: 1))))
+                .overlay(well.strokeBorder(isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
+            Button { Clipboard.copy(command); times += 1 } label: {
+                ListIcon(isTaken ? .done : .copy).foregroundStyle(isTaken ? Color(nsColor: Ink.green) : isOver ? Color.primary : Ink.detail).frame(width: 24, height: 24)
+            }
+            .buttonStyle(ToolStyle()).onHover { isOver = $0 }.hoverFade(isOver).hint("Copy", isSpoken: false).accessibilityLabel(isTaken ? "Copied" : "Copy the command")
+        }
+        .modifier(Copies(times: times, isTaken: $isTaken))
     }
 }
 

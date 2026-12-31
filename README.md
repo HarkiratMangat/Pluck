@@ -76,7 +76,7 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 ### In Terminal
 
-Pluck can print the text of a picture, for scripts and the Shortcuts app. To set the command up once:
+Pluck can print the text of a picture, for scripts and the Shortcuts app. To set it up, press **Copy Setup** in Settings, Shortcuts, and paste it in Terminal once. Or copy it here:
 
 ```bash
 sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Resources/pluck /usr/local/bin/pluck
@@ -85,7 +85,8 @@ sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Res
 | Type | To get |
 |---|---|
 | `pluck picture.png` | the text of a picture, or of a PDF with all its pages |
-| `pluck *.png > text.txt` | several, one after the other |
+| `pluck ~/Desktop/*.png` | every PNG picture on your desktop, one after the other |
+| `pluck *.png > text.txt` | the same for this folder, kept in a file |
 | `curl -s https://… \| pluck` | the text of a picture from another command |
 
 It uses the settings of the app, and leaves the clipboard and the history alone.

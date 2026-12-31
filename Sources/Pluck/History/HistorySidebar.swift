@@ -271,7 +271,7 @@ private struct TakeButton: View {
     }
 }
 /// A regular icon in a row of text.
-private struct ListIcon: View {
+struct ListIcon: View {
     var icon: Icon
     init(_ icon: Icon) { self.icon = icon }
     var body: some View { Image(nsImage: icon.image(canvas: NSSize(width: 24, height: 22))).renderingMode(.template) }

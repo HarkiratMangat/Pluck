@@ -255,7 +255,7 @@ Settled 2026-12-31, his: "for the various hover states: rest/hovered/clicked. th
 | **The minus in a list** (normal), light | `detail`, no ground | `remove` on red at 30% | 44% |
 | the same, dark | `detail`, no ground | `remove` on red at 20% | 34% |
 | **Tools and small buttons**: History's header and foot, rows of the language list (`HeaderLook`) | no ground | black at 8%, white at 12% in dark mode | 14%, 20% |
-| The icon that copies, the pin of a row, the welcome's arrows and Skip Welcome (`ToolStyle`) | no ground | the same 8% and 12% | 14%, 20% |
+| The icon that copies, in History and beside a command, the pin of a row, the welcome's arrows and Skip Welcome (`ToolStyle`) | no ground | the same 8% and 12% | 14%, 20% |
 | Undo, and Select before macOS 26 | black at 5%, white at 8% in dark mode | 9%, 14% | 14%, 20% |
 | Words that open a list, in Settings (`ListGround`). The ground reaches 8 out at the sides and 2 above and below, and takes no room | no ground | 8%, 12% | 14%, 20%, for as long as the list is open |
 | The cross that empties the search field | text colour at 26% | 55% | 85% |
@@ -291,7 +291,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Row | 13; semibold as the title of a notification | rows in Settings, captures in the list, buttons, lists to choose from |
 | Heading of a group | 12 semibold, `heading` | above a box in Settings |
 | Name on a pill | 12 medium | Quit, Select, the permissions, the connection. In a note, semibold |
-| Example | 12, or 11 fixed-width for code | in a preview |
+| Example | 12, or 11 fixed-width for code | in a preview, a command in Shortcuts |
 | Key | 12 semibold for a sign, 11 for a word | see Keys |
 | **Every small line** | 11, `detail` | a description, a hint, what is said under or beside something, the foot of History, the version (medium) |
 | Heading in a list | 11 semibold, `detail` | the days in History, the languages |
@@ -588,9 +588,18 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
 | Capture and Paste, in Shortcuts | below its name "Types the text where your cursor is.". With a shortcut but without the permission: "Needs Accessibility to paste." and the link "Allow…" |
+| Terminal *(heading, in Shortcuts)* | "Use Pluck in Terminal", "Paste the setup there once. It asks for your password.", with the button Copy Setup. "Then try it", "Reads every PNG picture on your desktop.", with `pluck ~/Desktop/*.png` |
 | Formulas | The same row and the same states, with Download 59 MB and "Copies an equation as LaTeX, for papers and notes." There: "Capture Formula", "Select one equation, and its LaTeX is copied.", with its shortcut right there |
 | Better handwriting | Not there: "Reads messy writing better. Adds Hebrew.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
+
+**The command for Terminal is a box at the end of Shortcuts** (2026-12-31, his pick of three: "A is good but improve the "pluck picture.png" command example and design and give a copy icon button beside it"). Two rows, in the order they are done: the setup, then something to try.
+
+- **An example runs as it is pasted.** `pluck picture.png` needed a picture of that name. Screenshots land on the desktop, so `pluck ~/Desktop/*.png` works at once on most Macs.
+- **A command lies in a recess**, the colours of the preview's: black at 22% in dark mode and 6% in light, a soft shadow along the inner edge, an edge of 0.5 at 12%. 24 high, corners 6, 8 of room at the sides, 11 fixed-width.
+- **The icon that copies stands beside it**, 6 away, 24 by 24, `ToolStyle`: `detail` at rest, the text colour under the pointer, and a green tick for 1.6 s after a click.
+- Copy Setup says "Copied" for the same 1.6 s and keeps its width. The setup itself isn't shown, since it is one long line; it links to the app where it is, wherever that is.
+- Turned down 2026-12-31: the same box at the end of General, which is long already, and only the README, since everything should be found in the app.
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
