@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- Fixed: The hint for the weekly update check no longer covers the version above it.
+
 ## 1.6.1 (2026-12-31)
 
 - Improved: The minus buttons in Settings turn red under the pointer. The one beside a shortcut looks like a button now.

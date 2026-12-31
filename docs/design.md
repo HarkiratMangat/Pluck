@@ -505,7 +505,7 @@ The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 
 - The box never changes its size, so the list below stays where it is.
 - **What says that a new version waits:** a teal dot of 7 at the end of the tab's row (on the shoulder of the icon while the sidebar is collapsed), and "Update to 1.6.0…" in teal in place of "Check for Updates…" in the menu. Both stay after a restart, and go when it is skipped. The weekly check also shows a notification, once for each version: "Pluck 1.6.0 is ready", "Click to see what's new". It never opens a window by itself.
-- Under "Check once a week": "Next check: Wednesday, January 6." with a date, since nobody knows what a week is counted from. While it is off, "Pluck tells you when a new version is out."
+- Under "Check once a week": "Next check: Wednesday, January 6." with a date, since nobody knows what a week is counted from. While it is off, "Pluck tells you when a new version is out." That is all it needs: it has no hint, except off the grid, where one at the left of the switch says why it can't be used. (Until 2026-12-31 the whole row had one, which came up in the middle of the tab and covered the version above: "this popup seems odd here?")
 - Pluck carries the changelog, so it is there without going online. Only the lines of newer versions come from GitHub.
 - Return doesn't press Update: a key pressed by accident should never restart Pluck.
 - **How the changelog is written:** short and straight to the point, one or two sentences, what changed for the person and not how. A wink now and then where it fits, never on every line (his: "like humor when its warranted, not always. people dont want to read long sentences for bug fixes").
@@ -624,9 +624,10 @@ Every button says what it does when the pointer rests on it, and to VoiceOver. O
 | Ground | `bubble`, corners 8, 10 and 7 of room, shadow 22% | `bubble`, corners 10, 12 of room, shadow 28% |
 | Words | 11, at most 212 wide, and only as wide as the same number of lines needs, so that no word is left alone | the name, 12 semibold, and the state on a pill beside it; 11; and what a click does in `detail`. 236 wide |
 
-- **It stands 7 from the button, in the middle of it**: above, where the hand doesn't cover it; below along the top of a window; to the right in the sidebar. Without room on the screen it goes to the other side.
+- **It stands 7 from the button, in the middle of it**: above, where the hand doesn't cover it; below along the top of a window; to the right in the sidebar; to the left of a switch with a button above it. Without room on the screen it goes to the other side.
 - It comes after 0.5 s, in 0.12 s, and leaves in 0.08 s. From one button to the next there is no second wait. A click, a key or scrolling ends it.
 - What can't be used has a hint too, and it says why.
+- **Never on a whole row.** A hint belongs to the button or the switch, or it stands in the middle of the window, on the words above. What the line under a name says already needs none.
 - **A state is a word on a pill** (`StatePill`), the same in every place: 11 medium in the deeper ink for words, on the icon's ink at 20%, 6 of room at the sides and 1 above and below. "Allowed" in a note, "Recommended" in the language list (his: "also implement the pill behind \"allowed\"", 2026-12-29).
 
 ### Quit pill
