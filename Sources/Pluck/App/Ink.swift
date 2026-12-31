@@ -16,7 +16,7 @@ enum Ink {
     /// Behind it: at rest, under the pointer and pressed, as in docs/design.md, States. Glass adds light of its own, which turns a see-through
     /// red pale in dark mode. There it is a deep one, nearly solid. The menu is glass too.
     static let quitGround = [red((0.27, 0.10, 0.11), 0.65, 0.10), red((0.37, 0.12, 0.13), 0.65, 0.18), red((0.44, 0.13, 0.15), 0.80, 0.26)]
-    static let removeOnGlass = red((0.37, 0.12, 0.13), 0.65, 0.14)
+    static let removeOnGlass = [NSColor.clear, red((0.37, 0.12, 0.13), 0.65, 0.14), quitGround[2]]
     static let removeGround = [NSColor.clear, red(nil, 0.20, 0.30), red(nil, 0.34, 0.44)]
     /// In dark mode this shade, or macOS's red, at `dark`. In light mode macOS's red at `light`.
     private static func red(_ deep: (CGFloat, CGFloat, CGFloat)?, _ dark: CGFloat, _ light: CGFloat) -> NSColor {

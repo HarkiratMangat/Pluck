@@ -250,8 +250,8 @@ Settled 2026-12-31, his: "for the various hover states: rest/hovered/clicked. th
 |---|---|---|---|
 | **Quit** (glass; the same in the menu), light | `remove` on macOS's red at 10% | 18% | 26% |
 | Quit, dark | `remove` on `#451A1C` at 65% | `#5E1F21` at 65% | `#702126` at 80% |
-| **The minus beside a shortcut** (glass), light | `detail`, clear glass | `remove` on red at 14% | macOS lights the glass up |
-| the same, dark | `detail`, clear glass | `remove` on `#5E1F21` at 65% | macOS lights the glass up |
+| **The minus beside a shortcut** (glass), light | `detail`, clear glass | `remove` on red at 14% | 26%, as Quit |
+| the same, dark | `detail`, clear glass | `remove` on `#5E1F21` at 65% | `#702126` at 80%, as Quit |
 | **The minus in a list** (normal), light | `detail`, no ground | `remove` on red at 30% | 44% |
 | the same, dark | `detail`, no ground | `remove` on red at 20% | 34% |
 | **Tools and small buttons**: History's header and foot, rows of the language list (`HeaderLook`) | no ground | black at 8%, white at 12% in dark mode | 14%, 20% |
@@ -260,8 +260,9 @@ Settled 2026-12-31, his: "for the various hover states: rest/hovered/clicked. th
 | The notification, as far as it can be clicked | no ground | text colour at 6%; Open and Write their ink at 18% | nothing of its own |
 | Buttons of macOS, plain and with the accent colour | macOS's | macOS's | macOS's |
 
-- **Quit and the minus differ at rest, and beside a shortcut also when pressed.** Quit is red all the time, since there is one of it and it is the way out. The minus is grey, since a list of ten red ones would shout. Under the pointer in dark mode both have the very same red. In light mode Quit is a little stronger there, or nobody would see it change. Pressed, Quit and the minus in a list turn a deeper red. The minus beside a shortcut turns paler, since macOS lights up its glass: 2.8 to 1 in dark mode, 3.5 in light.
-- Measured on the real window, dark and light. Quit in Settings: 4.6 and 5.0 to 1 at rest, 4.1 and 4.5 under the pointer, 3.8 and 4.0 pressed. In the menu it depends on what is behind: 4.0 and 3.2 over an orange bridge, the worst there was. The minus beside a shortcut 3.8 and 4.2 under the pointer, in a list 4.1 and 4.4.
+- **Quit and the minus differ at rest, and all of them go deeper when pressed.** Quit is red all the time, since there is one of it and it is the way out. The minus is grey, since a list of ten red ones would shout. Under the pointer in dark mode both have the very same red. In light mode Quit is a little stronger there, or nobody would see it change. Pressed, Quit and the minus beside a shortcut have the same red again.
+- Measured on the real window, dark and light. Quit in Settings: 4.6 and 5.0 to 1 at rest, 4.1 and 4.5 under the pointer, 3.8 and 4.0 pressed. In the menu it depends on what is behind: 4.0 and 3.2 over an orange bridge, the worst there was. The minus beside a shortcut 4.2 and 5.3 under the pointer, 4.0 and 4.5 pressed; in a list 4.1 and 4.4, then 3.4 and 3.5.
+- **A button with a colour of its own isn't macOS's `.glass` button**, but a ground of the same glass (`glassGround`), which goes deeper. macOS lights its own up while they are pressed, which turned the minus pale, 2.8 to 1, and a little larger, while Quit went deeper. Changed 2026-12-31. On macOS 14 and 15 it is still macOS's button, with the red of the pointer while it is pressed.
 - Each state has to look different from the one before. The first try had one red in dark mode, 65, 80 and 95% of it, and no one could have told them apart.
 - **A button lights up softly, but at once:** 0.10 s in, 0.20 s out, `easeOut`, so that most of the colour is there in the first moment (`hoverFade`; his: "smooth, instead of instant color swapping"). Pressing it has no fade, since the click is felt already. Rows of a list, tabs and the menu have none either, as in macOS: the pointer runs over many of them, and a trail of fading rows would follow it. With Reduce Motion nothing fades.
 - `scripts/check-design.py` finds a button that reacts to the pointer without `hoverFade`.

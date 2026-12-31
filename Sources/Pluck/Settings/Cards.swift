@@ -198,12 +198,12 @@ struct RemoveButton: View {
     @State private var isOver = false
     var body: some View {
         Group {
-            if isTwin {
+            if isTwin, GlassParts.isHere { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Twin(isOver: isOver)) } else if isTwin {
                 // As high as a line of text makes the field, and as wide as that.
                 Button(action: act) {
                     Text(" ").frame(width: 0).overlay {
                         ControlIcon(.remove).foregroundStyle(isOver ? Color(nsColor: Ink.remove) : Ink.detail).fixedSize()
-                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeOnGlass).opacity(isOver ? 1 : 0)).frame(width: 24, height: 24) }
+                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeOnGlass[isOver ? 1 : 0])).frame(width: 24, height: 24) }
                     }
                 }
             } else { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver)) }
@@ -214,6 +214,17 @@ struct RemoveButton: View {
                 if isIn != isOver { isOver = isIn }
             }
             .hoverFade(isOver).accessibilityLabel(name).hint(hint, isSpoken: false)
+    }
+
+    /// macOS's own glass button lights up while it is pressed, which turned the red pale. This one goes deeper, as Quit does.
+    private struct Twin: ButtonStyle {
+        var isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            let step = configuration.isPressed ? 2 : isOver ? 1 : 0, shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            configuration.label.foregroundStyle(step > 0 ? Color(nsColor: Ink.remove) : Ink.detail).frame(width: 24, height: 24)
+                .background(shape.fill(Color(nsColor: Ink.removeOnGlass[step])))
+                .glassGround(shape, isEnabled: false, before: Color.clear).contentShape(shape)
+        }
     }
 
     /// Grey at rest, for a list of red ones would shout. Under the pointer the red of `Ink.remove`. The ground takes no room, so the row stays as it is.
