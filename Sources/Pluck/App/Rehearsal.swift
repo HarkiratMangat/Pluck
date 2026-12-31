@@ -58,6 +58,7 @@ enum Rehearsal {
             await wait(3) { !Paster.isAboutToPress }
             print("pressed", Paster.pressed.compactMap { e in NSEvent(cgEvent: e).map { ($0.type == .keyDown ? "down " : "up ") + ($0.modifierFlags.contains(.command) ? "⌘" : "") + ($0.charactersIgnoringModifiers ?? "") } })
             Paster.pressed = []
+        case "begin-formula": CaptureController.shared.beginFormula()
         case "begin-join": CaptureController.shared.begin(Intent(joinsLines: true))
         case "again": CaptureController.shared.again()
         case "set":
