@@ -2,7 +2,6 @@
 # doc: described in docs/design.md, outside its tables. drawn: part of a small picture. open: not decided yet.
 App/Glass.swift | Color(red: 0.122, green: 0.122, blue: 0.129) | 1 | doc: the tint of the dark sheet, under Glass
 App/Icon.swift | text h | 1 | drawn: letters inside an icon, as large as the icon needs
-App/MenuParts.swift | Color.systemRed | 1 | doc: the ground of Quit, under Quit pill
 App/Sky.swift | Color(red: 0.24, green: 0.18, blue: 0.36) | 1 | doc: the words on the sky by day, under Who makes it
 App/Sky.swift | Color(red: 0.89, green: 0.13, blue: 0.20) | 1 | doc: the heart by day, under Who makes it
 App/Sky.swift | Color(red: 1, green: 0.29, blue: 0.31) | 1 | doc: the heart in the evening, under Who makes it
@@ -26,5 +25,8 @@ Settings/BackdropPicker.swift | Color(white: 0.115) | 1 | drawn: the small deskt
 Settings/BackdropPicker.swift | Color(white: 0.88) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: scheme == .dark ? 0.30 : 0.74) | 1 | drawn: the lines of text in a small window
 Settings/SettingsPanes.swift | text 10 | 1 | doc: the second line of the connection pill, under Type
-Settings/Cards.swift | .systemRed | 1 | doc: the ground of the minus under the pointer, in Settings
-Settings/SettingsWindow.swift | .systemRed | 2 | doc: the ground of Quit in the sidebar, under What macOS draws
+Capture/ResultCard.swift | onHover without hoverFade | 1 | doc: only keeps the notification from leaving, under Notification
+History/HistorySidebar.swift | onHover without hoverFade | 1 | doc: a row of the list, under States
+Settings/Languages.swift | onHover without hoverFade | 1 | doc: a row of the list, under States
+Settings/SettingsWindow.swift | onHover without hoverFade | 1 | doc: the tabs in the sidebar, whose crop marks have their own time, under Settings
+App/Sky.swift | onHover without hoverFade | 1 | doc: the sky, which opens in its own time, under Who makes it

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keeps the app and docs/design.md the same: the palette, colours made outside it, and text sizes. On a Mac it also looks whether
+"""Keeps the app and docs/design.md the same: the palette, colours made outside it, text sizes, and that buttons fade under the pointer. On a Mac it also looks whether
 every icon of Apple's exists on macOS 14, since a missing one leaves an empty place there and says nothing.
 
   scripts/check-design.py           exits with 1 and says what doesn't fit
@@ -93,6 +93,9 @@ def odd():
             for name in re.findall(r'(?<![\w.])(?:NS)?Color\.(\w+)', text):
                 if name not in FROM_MACOS and not name.endswith('Notification'): found[file, f'Color.{name}'] += 1
             for name in re.findall(rf'(?:(?<=\()|(?<=[?:=,] ))\.((?:system)?(?:{HUES}))\b(?!\()', text, re.I): found[file, f'.{name}'] += 1
+        # Buttons light up softly and all alike. A row, or something that only wants to know, stands in the list.
+        bare = len(re.findall(r'\.onHover\b', text)) - len(re.findall(r'\.hoverFade\(', text))
+        if bare > 0: found[file, 'onHover without hoverFade'] += bare
         for size in re.findall(r'(?:\.system\(size:|[fF]ont\(ofSize:)\s*([^,)]+)', text):
             if number(size) not in allowed: found[file, f'text {size.strip()}'] += 1
         for name in re.findall(r'\.font\(\.(?!system\()(\w+)|\.system\(\.(\w+)', text): found[file, f'text .{name[0] or name[1]}'] += 1

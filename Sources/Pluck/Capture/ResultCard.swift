@@ -284,10 +284,10 @@ struct CardView: View {
                     .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").hint(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: [isOver, isOverLink])
+            .hoverFade(isOver).hoverFade(isOverLink)
         } else if case .update = state.message {
             Button(action: update) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
-                .background(.primary.opacity(isOver ? 0.06 : 0)).onHover { isOver = $0 }.animation(.easeOut(duration: 0.12), value: isOver)
+                .background(.primary.opacity(isOver ? 0.06 : 0)).onHover { isOver = $0 }.hoverFade(isOver)
         } else { words }
     }
 

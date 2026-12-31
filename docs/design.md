@@ -202,8 +202,8 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
-| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill, and words that say something is wrong |
-| `remove` | `#AD211A` | `#FF7066` | the minus under the pointer |
+| `redWords` | `#AD211A` | `#FF9E96` | words that say something is wrong |
+| `remove` | `#AD211A` | `#FF7066` | Quit, and the minus under the pointer |
 | `removal` | `#BD3329` | `#BD3329` | behind the white words of a button that removes for good |
 | `greenWords` | `#236C39` | `#70DB8C` | words in green: "Allowed", "Recommended" |
 | `yellowWords` | `#845502` | `#FFCC47` | words in yellow: "Allowed after a restart" |
@@ -220,7 +220,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
 
 - They are printing inks: deeper on light ground, brighter on dark. A new one needs both, made with `Ink.tone`. **On light ground every ink has a contrast of about 3.6 to 1 on white**, no more: enough to see a thin icon, and as fresh as it gets. Yellow has to turn brown for that. Grey is deeper, since it has no colour to be seen by.
-- Inks colour icons and marks. Words stay in the system's text colours, except `link`, `quit`, `heading` and `detail`, and the state on a pill.
+- Inks colour icons and marks. Words stay in the system's text colours, except `link`, `redWords`, `heading` and `detail`, Quit, and the state on a pill.
 - **A coloured word never takes the ink of an icon.** In light mode those are too pale to read, about 3.3 to 1. `Ink.words` gives the deeper one, at least 4.5 to 1, on a pill of the icon's ink too (2026-12-29, "sure we can do b"). Until then "Allowed", "Recommended" and the warning in Shortcuts had 3.3, 2.7 and 3.3, and the warning was macOS's red.
 - Switches, sliders, default buttons and chosen menu rows keep the system's accent colour.
 - The pointer has a blue of its own, `#0A86C8`, that shows on white and on black. It is used for nothing else.
@@ -237,11 +237,34 @@ Settled 2026-12-31, his: "the red color on the non-glass minus button looks good
 | Icon on it, dark mode | the ink | a full ink, never the pale one for words: for red `remove`, `#FF7066` |
 | Icon on it, light mode | the ink | the same as on normal ground |
 
-- **Why:** glass adds light of its own. Measured on Quit in dark mode, a red of 22% that would be `#613333` when flat comes out as `#794B4C`: about 24 lighter in red, green and blue alike, which is grey. So a see-through colour turns pale, and a pale word on it fades as well. More of the same red only makes it louder. In light mode the difference at rest is 4, too little to see.
+- **Why:** glass adds light of its own. Measured in dark mode on Quit as it was until 2026-12-31, a red of 22% that would be `#613333` when flat comes out as `#794B4C`: about 24 lighter in red, green and blue alike, which is grey. So a see-through colour turns pale, and a pale word on it fades as well. More of the same red only makes it louder. In light mode the difference at rest is 4, too little to see.
 - **How strong:** a subtle tint, with the word or icon clearly visible on it: 3 to 1 or more for an icon, 4.5 to 1 for a word. Not so deep that it looks like danger.
 - **A colour is never carried over** from normal ground to glass or back. When a part becomes glass, its colours are chosen again, and measured on the real window at rest and under the pointer, since glass grows lighter there.
-- On macOS 14 and 15 there is no glass, so a part there takes its normal colours, as Quit does. The minus beside a shortcut keeps the ones for glass, and hasn't been looked at there yet.
-- What follows this: the minus beside a shortcut (glass) and the minus in a list (normal), see Settings. **Quit doesn't yet**: it still has the see-through red, 3.7 to 1 in dark mode and 3.3 under the pointer. Select and the button that Return presses have the accent colour, which macOS makes solid by itself.
+- On macOS 14 and 15 there is no glass, and the few parts with a colour of their own keep the one for glass. They haven't been looked at there yet.
+- What follows this: Quit and the minus beside a shortcut (glass), and the minus in a list (normal). Their numbers are under States. Select and the button that Return presses have the accent colour, which macOS makes solid by itself.
+
+### States
+Settled 2026-12-31, his: "for the various hover states: rest/hovered/clicked. thats another thing which should be set within our design docs. its little things like this that pile up and lead to drift". Everything that Pluck draws and that can be pressed is one of these. A new one takes a row that is here, or gets one here first.
+
+| What | At rest | Under the pointer | Pressed |
+|---|---|---|---|
+| **Quit** (glass; the same in the menu), light | `remove` on macOS's red at 10% | 18% | 26% |
+| Quit, dark | `remove` on `#451A1C` at 65% | `#5E1F21` at 65% | `#702126` at 80% |
+| **The minus beside a shortcut** (glass), light | `detail`, clear glass | `remove` on red at 14% | macOS lights the glass up |
+| the same, dark | `detail`, clear glass | `remove` on `#5E1F21` at 65% | macOS lights the glass up |
+| **The minus in a list** (normal), light | `detail`, no ground | `remove` on red at 30% | 44% |
+| the same, dark | `detail`, no ground | `remove` on red at 20% | 34% |
+| **Tools and small buttons**: History's header and foot, rows of the language list (`HeaderLook`) | no ground | black at 8%, white at 12% in dark mode | 14%, 20% |
+| The icon that copies, the pin of a row, the welcome's arrows and Skip Welcome | no ground | the same 8% and 12% | nothing of its own |
+| **Pills that show a state**: permissions, connection | their ink at 12% | 22% | 30% |
+| The notification, as far as it can be clicked | no ground | text colour at 6%; Open and Write their ink at 18% | nothing of its own |
+| Buttons of macOS, plain and with the accent colour | macOS's | macOS's | macOS's |
+
+- **Quit and the minus differ in one thing: rest.** Quit is red all the time, since there is one of it and it is the way out. The minus is grey, since a list of ten red ones would shout. Under the pointer in dark mode both have the very same red. In light mode Quit is a little stronger there, or nobody would see it change.
+- Measured on the real window, dark and light. Quit in Settings: 4.6 and 5.0 to 1 at rest, 4.1 and 4.5 under the pointer, 3.8 and 4.0 pressed. In the menu it depends on what is behind: 4.0 and 3.2 over an orange bridge, the worst there was. The minus beside a shortcut 3.8 and 4.2 under the pointer, in a list 4.1 and 4.4.
+- Each state has to look different from the one before. The first try had one red in dark mode, 65, 80 and 95% of it, and no one could have told them apart.
+- **A button lights up softly, but at once:** 0.10 s in, 0.20 s out, `easeOut`, so that most of the colour is there in the first moment (`hoverFade`; his: "smooth, instead of instant color swapping"). Pressing it has no fade, since the click is felt already. Rows of a list, tabs and the menu have none either, as in macOS: the pointer runs over many of them, and a trail of fading rows would follow it. With Reduce Motion nothing fades.
+- `scripts/check-design.py` finds a button that reacts to the pointer without `hoverFade`.
 
 ## Type
 
@@ -532,7 +555,7 @@ The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
 
-**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, in 0.08 s. A note says what the permission is for, see Hints. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
+**Permissions are always pills**, 26 high and 10 apart, one for each, with a small shield and the name, in their ink at 12%, 22% under the pointer. A missing one has a cross in its shield and another ink, and that is all: the note says the rest. The pill answers the pointer at once, see States. A note says what the permission is for, see Hints. A click opens it in System Settings. (Until 2026-12-28 both waited, and the note came up below.)
 
 | State | Shield and ink | The note says | A click |
 |---|---|---|---|
@@ -565,9 +588,9 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 **What removes something is red when it matters** (Harkirat, 2026-12-30):
 
-- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `remove` on a ground of red at 30%, 20% in dark mode, and 14% more while pressed, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". His pick 2026-12-31: "b, red under the pointer is fine". Turned down: a grey ground, and always red, which would shout in a list of ten.
+- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `remove` on a ground of red, see States, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". His pick 2026-12-31: "b, red under the pointer is fine". Turned down: a grey ground, and always red, which would shout in a list of ten.
 - **Beside a shortcut the minus is a small twin of the field** (2026-12-31, his pick): a button of the same glass, 24 by 24, 6 after the field. Under the pointer the icon takes `remove`. Its ground is a red of 14% in light mode, and in dark mode `#5E1F21` at 65%, since glass grows light there under the pointer. The rule is the same in both modes: a subtle tint, and a minus that is clearly visible, 3 to 1 or more. Turned down on 2026-12-31: the pale red of the Quit pill on 14% ("very pale on dark mode", 2.6 to 1), and a full red on a deep one, `#480D0A` at 80% ("too deep/danger implying"). The bare icon looked lost there, "something just doesnt feel right about it". Without a shortcut there is no minus, and the field takes its room, 148 in place of 118. In the lists on Clean Up and History it stays bare, since nothing of glass is beside it. Turned down: an x inside the field, which he doesn't want, and one button in two halves.
-- **The button that does it for good**, as in "Clear all saved captures?", has white words on `removal`, 5.7 to 1. macOS 27 writes them in red on red, 2.3 to 1: "needs a legibility improvement". It allows only white on a button with a colour of its own, so not the pale red of Quit. Return doesn't press it, Escape cancels. All such questions go through `NSAlert.ask` or `addRemoval`: Clear History, Start Over, and Remove for both readers.
+- **The button that does it for good**, as in "Clear all saved captures?", has white words on `removal`, 5.7 to 1. macOS 27 writes them in red on red, 2.3 to 1: "needs a legibility improvement". It allows only white on a button with a colour of its own, so not `remove`. Return doesn't press it, Escape cancels. All such questions go through `NSAlert.ask` or `addRemoval`: Clear History, Start Over, and Remove for both readers.
 
 ### Connection pill
 In About, 10 below the permission pills and as wide as the two of them: 260 by 36. It shows a state as they do, so it looks like them: a capsule in its ink at 12%, 22% under the pointer at once, 30% pressed, and no glass. It has a second line, which says what the state means. A click turns it round, and its size never changes. His words, place and look (2026-12-28). Before that it was a pill at the foot of the sidebar, then a glass button with round corners below the sentence.
@@ -648,7 +671,7 @@ Every button says what it does when the pointer rests on it, and to VoiceOver. O
 - **A state is a word on a pill** (`StatePill`), the same in every place: 11 medium in the deeper ink for words, on the icon's ink at 20%, 6 of room at the sides and 1 above and below. "Allowed" in a note, "Recommended" in the language list (his: "also implement the pill behind \"allowed\"", 2026-12-29).
 
 ### Quit pill
-Red at 15%, 30% under the pointer, 40% pressed, 22 high. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
+The red of the minus, on a quieter ground at rest, 22 high; its colours are under States. His pick 2026-12-31: "yeah A looks good". Until then it had a pale red of its own, `#FF9E96` on red at 22%, which glass made paler still. Turned down: grey until the pointer is on it. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
 ### In front of other windows
 Pluck has no Dock icon, so the menu bar isn't its own while a window of it is open: it still belongs to the app that was in front before. A click anywhere up there, on another app's icon too, makes macOS bring that app forward. **Pluck's windows then stay before it** (`Focus.holdPlace`). Whatever else opens, or is clicked, comes forward as usual.
@@ -741,7 +764,7 @@ Switches, tabs, sliders, buttons, text fields, check boxes, dialogs and the wind
 | The four groups of History's header | a capsule each, 30 high. The ground under a pressed or chosen tool has corners of 13 | corners 9, the greys in the table of the header |
 | The button that hides the sidebar | a circle of 28. With the sidebar hidden, its room begins 90 from the left in History, clear of the green button | 28 by 24, a ground only under the pointer |
 | Select, and Done in the accent colour | a capsule, 24 high | the pill |
-| Quit in Settings | a capsule, red at 22%, 36% under the pointer, 45% pressed | red at 15%, 30%, 40% |
+| Quit in Settings | a capsule, its reds under States | the same reds, without glass |
 
   Not glass: the crop marks and the tabs in the sidebar, which are Pluck's own; the arrows and Skip Welcome in the welcome, which are meant to be quiet; the small tools in the foot and the list of History; menus, which are glass as a whole.
 - The new tabs and buttons are wider. A row that has them gets short words: "What these settings do.", "About 0.1 seconds."
@@ -781,6 +804,7 @@ Under a quarter of a second. It shows where something came from or that somethin
 | The pointer becomes the selection | no time: the first 14 pt of the drag |
 | The menu bar icon says what happened | 0.28 s there, 0.3 s back; it stays 1.6 or 3 s |
 | The sidebar opens or collapses | 0.24 s |
+| A button under the pointer | 0.10 s in, 0.20 s out |
 | Crop marks close in on a tab | 0.22 s, gone in 0.06 s; the pane comes up in 0.16 s |
 | A preview shows what changed | 0.7 s, fading, the one exception |
 

@@ -169,7 +169,7 @@ private struct TurnButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver && isEnabled ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint(name, isSpoken: false).accessibilityLabel(name)
+        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint(name, isSpoken: false).accessibilityLabel(name)
     }
 }
 
@@ -184,7 +184,7 @@ private struct SkipButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Close it for good. You find it again under About.", .bottom)
+        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint("Close it for good. You find it again under About.", .bottom)
     }
 }
 

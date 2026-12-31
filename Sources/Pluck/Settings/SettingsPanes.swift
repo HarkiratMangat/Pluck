@@ -344,7 +344,7 @@ struct ShortcutsPane: View {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
-                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
+                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.redWords)) }
                         else if action == .capturePasting {
                             let waits = preferences.shortcuts[action] != nil && !canPaste
                             HStack(spacing: 4) {
@@ -730,7 +730,7 @@ private struct ConnectionPill: View {
             }
         }
         .buttonStyle(Look(ink: ink, isOver: isOver)).onHover { isOver = $0 }
-        .animation(.easeOut(duration: 0.08), value: isOver)
+        .hoverFade(isOver)
         .hint(isOff ? Hint(name: "Connections", state: "Off", ink: Ink.grey, text: "Pluck makes no connections at all. Links still open in your browser.", click: "Click to allow connections again.")
             : Hint(name: "Connections", state: "Allowed", ink: Ink.link, text: "Pluck only goes online when you choose to update or download extra models.", click: "Click to go off the grid."))
         .accessibilityLabel(isOff ? "Off the grid" : "Connections allowed").accessibilityAddTraits(.isToggle)
@@ -773,7 +773,7 @@ private struct ConnectionPill: View {
                 }
                 .buttonStyle(Look(ink: Color(nsColor: p.ink), isOver: over == p.id))
                 .onHover { inside in if inside { over = p.id } else if over == p.id { over = nil } }
-                .animation(.easeOut(duration: 0.08), value: over)
+                .hoverFade(over == p.id)
                 .accessibilityLabel("\(p.name). \(p.state).").hint(Hint(name: p.name, state: p.state, ink: p.ink, text: p.says, click: p.click))
             }
         }

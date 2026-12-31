@@ -194,7 +194,6 @@ struct RemoveButton: View {
     var name = "Remove", hint = "Remove"
     /// Beside a field of glass it is a small one of the same kind, or it would look like a loose icon there.
     var isTwin = false
-    private static let red = Color(nsColor: .systemRed)
     var act: () -> Void
     @State private var isOver = false
     var body: some View {
@@ -204,7 +203,7 @@ struct RemoveButton: View {
                 Button(action: act) {
                     Text(" ").frame(width: 0).overlay {
                         ControlIcon(.remove).foregroundStyle(isOver ? Color(nsColor: Ink.remove) : Ink.detail).fixedSize()
-                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeGround).opacity(isOver ? 1 : 0)).frame(width: 24, height: 24) }
+                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeOnGlass).opacity(isOver ? 1 : 0)).frame(width: 24, height: 24) }
                     }
                 }
             } else { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver)) }
@@ -214,24 +213,18 @@ struct RemoveButton: View {
                 let isIn = if case .active = phase { true } else { false }
                 if isIn != isOver { isOver = isIn }
             }
-            .accessibilityLabel(name).hint(hint, isSpoken: false)
+            .hoverFade(isOver).accessibilityLabel(name).hint(hint, isSpoken: false)
     }
 
-    /// Grey at rest, for a list of red ones would shout. Under the pointer the red of Quit. The ground takes no room, so the row stays as it is.
+    /// Grey at rest, for a list of red ones would shout. Under the pointer the red of `Ink.remove`. The ground takes no room, so the row stays as it is.
     private struct Look: ButtonStyle {
         var isOver: Bool
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.colorScheme) private var scheme
         func makeBody(configuration: Configuration) -> some View {
             let isLit = isEnabled && (isOver || configuration.isPressed)
             configuration.label.foregroundStyle(isLit ? Color(nsColor: Ink.remove) : Ink.detail)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    ZStack {
-                        if isLit { shape.fill(RemoveButton.red.opacity(scheme == .dark ? 0.20 : 0.30)) }
-                        if configuration.isPressed { shape.fill(RemoveButton.red.opacity(0.14)) }
-                    }
-                    .frame(width: 22, height: 22)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeGround[configuration.isPressed ? 2 : isLit ? 1 : 0])).frame(width: 22, height: 22)
                 }
                 .contentShape(Rectangle().inset(by: -3))
         }

@@ -98,7 +98,7 @@ struct SidebarButton: View {
     var body: some View {
         Button(action: act) { IconView(.sidebar) }
             .buttonStyle(Style(isOver: isOver))
-            .onHover { isOver = $0 }
+            .onHover { isOver = $0 }.hoverFade(isOver)
             .keyboardShortcut("s", modifiers: [.control, .command])
             .hint(title + "  ⌃⌘S", .bottom, isSpoken: false).accessibilityLabel(title)
     }
@@ -211,15 +211,15 @@ private struct SidebarRow: ButtonStyle {
     private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }
 }
 
-/// The same red pill as at the foot of the menu.
+/// The same red pill as at the foot of the menu: the red of the minus, and at rest a quieter one.
 struct QuitPill: ButtonStyle {
     @State private var isOver = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.quit)).fixedSize()
+        let ground = Color(nsColor: Ink.quitGround[configuration.isPressed ? 2 : isOver ? 1 : 0])
+        configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.remove)).fixedSize()
             .padding(.horizontal, 10).frame(height: 22)
-            .glassGround(Capsule(), tint: Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.45 : isOver ? 0.36 : 0.22),
-                         before: Capsule().fill(Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.40 : isOver ? 0.30 : 0.15)))
+            .glassGround(Capsule(), tint: ground, before: Capsule().fill(ground))
             .contentShape(Capsule())
-            .onHover { isOver = $0 }
+            .onHover { isOver = $0 }.hoverFade(isOver)
     }
 }

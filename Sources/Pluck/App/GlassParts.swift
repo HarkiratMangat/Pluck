@@ -17,6 +17,17 @@ extension View {
     }
 }
 
+extension View {
+    /// How a button of Pluck's own lights up under the pointer: at once, but softly, and it goes a little slower than it comes.
+    /// Pressing it, rows of a list and the menu have no fade, as in macOS.
+    func hoverFade(_ isOver: Bool) -> some View { modifier(HoverFade(isOver: isOver)) }
+}
+private struct HoverFade: ViewModifier {
+    var isOver: Bool
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    func body(content: Content) -> some View { content.animation(isCalm ? nil : .easeOut(duration: (isOver ? 0.10 : 0.20) * SettingsPlace.pace), value: isOver) }
+}
+
 enum GlassParts {
     static var isHere: Bool { if #available(macOS 26, *) { true } else { false } }
 }

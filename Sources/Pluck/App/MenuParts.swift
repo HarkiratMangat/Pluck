@@ -63,7 +63,7 @@ final class MenuFooter: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func pillText(_ isLit: Bool) -> NSAttributedString {
-        let red = Ink.quit
+        let red = Ink.remove
         let text = NSMutableAttributedString(string: "Quit", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: red])
         text.append(NSAttributedString(string: "  ⌘Q", attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: red.withAlphaComponent(isLit ? 0.95 : 0.72)]))
         return text
@@ -80,7 +80,7 @@ final class MenuFooter: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let label = NSAttributedString(string: version, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: Ink.detailText])
         label.draw(at: NSPoint(x: Self.inset, y: bounds.midY - label.size().height / 2))
-        NSColor.systemRed.withAlphaComponent(isLit ? 0.30 : 0.15).setFill()
+        Ink.quitGround[isDown ? 2 : isLit ? 1 : 0].setFill()
         NSBezierPath(roundedRect: pill, xRadius: 11, yRadius: 11).fill()
         let text = pillText(isLit), size = text.size()
         text.draw(at: NSPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2))
@@ -91,9 +91,11 @@ final class MenuFooter: NSView {
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: pill, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
     }
+    private var isDown = false { didSet { if isDown != oldValue { needsDisplay = true } } }
     override func mouseEntered(with event: NSEvent) { isOver = true }
-    override func mouseExited(with event: NSEvent) { isOver = false }
-    override func mouseUp(with event: NSEvent) { if pill.insetBy(dx: -4, dy: -4).contains(convert(event.locationInWindow, from: nil)) { leave() } }
+    override func mouseExited(with event: NSEvent) { (isOver, isDown) = (false, false) }
+    override func mouseDown(with event: NSEvent) { isDown = pill.contains(convert(event.locationInWindow, from: nil)) }
+    override func mouseUp(with event: NSEvent) { isDown = false; if pill.insetBy(dx: -4, dy: -4).contains(convert(event.locationInWindow, from: nil)) { leave() } }
     /// Takes the keys only while it is chosen. macOS chooses a view that always wants them as soon as the menu opens,
     /// and Return would then quit.
     override var acceptsFirstResponder: Bool { isChosen }

@@ -134,7 +134,7 @@ private struct SelectPill: View {
                 Text(isPicking ? "Done" : "Select")
             }
         }
-        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.hint(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
+        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver).hint(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
     }
     private struct Style: ButtonStyle {
         var isPicking: Bool, isOver: Bool
@@ -153,7 +153,7 @@ private struct FootButton<Words: View>: View {
     var act: () -> Void
     @ViewBuilder var label: Words
     @State private var isOver = false
-    var body: some View { Button(action: act) { label }.buttonStyle(Style(isOver: isOver, isIcon: isIcon)).onHover { isOver = $0 } }
+    var body: some View { Button(action: act) { label }.buttonStyle(Style(isOver: isOver, isIcon: isIcon)).onHover { isOver = $0 }.hoverFade(isOver) }
     private struct Style: ButtonStyle {
         var isOver: Bool, isIcon: Bool
         @Environment(\.isEnabled) private var isEnabled
@@ -250,7 +250,7 @@ private struct TakeButton: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Copy")
+        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint("Copy")
     }
 }
 /// A regular icon in a row of text.
@@ -268,7 +268,7 @@ private struct Unpin: View {
             IconView(isOver ? .unpin : .pinned).foregroundStyle(isOver ? Color.primary : Ink.detail).scaleEffect(0.77).frame(width: 26, height: 24)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Unpin")
+        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint("Unpin")
     }
 }
 

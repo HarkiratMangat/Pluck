@@ -56,7 +56,7 @@ private struct HeaderButton: View {
     @State private var isOver = false
     var body: some View {
         Button(action: act) { IconView(icon).frame(width: 32, height: 26) }
-            .buttonStyle(HeaderStyle(isOn: isOn, isOver: isOver)).onHover { isOver = $0 }
+            .buttonStyle(HeaderStyle(isOn: isOn, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver)
             .hint(name, .bottom, isSpoken: false).accessibilityLabel(name.components(separatedBy: " ⇧")[0].components(separatedBy: " ⌘")[0].components(separatedBy: " ⌫")[0]).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -94,7 +94,7 @@ private struct MenuTool: View {
             }
             .frame(width: icon == nil ? 18 : 40, height: 26)
         }
-        .buttonStyle(HeaderStyle(isOn: isOpen, isOver: isOver)).onHover { isOver = $0 }
+        .buttonStyle(HeaderStyle(isOn: isOpen, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver)
         .background(Anchor { spot.view = $0; anchor($0) })
         .hint(name, .bottom, isSpoken: false).accessibilityLabel(name)
     }
