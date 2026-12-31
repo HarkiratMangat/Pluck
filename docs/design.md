@@ -226,6 +226,23 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 - The pointer has a blue of its own, `#0A86C8`, that shows on white and on black. It is used for nothing else.
 - Colour is never the only sign. There is always a word or a shape as well.
 
+### On glass and off it
+Settled 2026-12-31, his: "the red color on the non-glass minus button looks good. yet when we made it glass, the same color didnt look good; it looked pale." A colour is chosen for the ground it lies on, and there are two:
+
+| | Normal | Glass |
+|---|---|---|
+| What it is | anything Pluck draws flat: rows, lists, pills, notes, small tools. The sheet that windows lie on counts as this too | buttons and capsules of macOS's own glass, from macOS 26 on. All of them come from `GlassParts.swift` |
+| Ground, dark mode | the ink itself, see-through: 12 to 30% | **a deep shade of the ink, nearly solid**: for red `#5E1F21` at 65% |
+| Ground, light mode | the ink itself, see-through: 12 to 30% | the same, but weaker: red at 14% |
+| Icon on it, dark mode | the ink | a full ink, never the pale one for words: for red `remove`, `#FF7066` |
+| Icon on it, light mode | the ink | the same as on normal ground |
+
+- **Why:** glass adds light of its own. Measured on Quit in dark mode, a red of 22% that would be `#613333` when flat comes out as `#794B4C`: about 24 lighter in red, green and blue alike, which is grey. So a see-through colour turns pale, and a pale word on it fades as well. More of the same red only makes it louder. In light mode the difference at rest is 4, too little to see.
+- **How strong:** a subtle tint, with the word or icon clearly visible on it: 3 to 1 or more for an icon, 4.5 to 1 for a word. Not so deep that it looks like danger.
+- **A colour is never carried over** from normal ground to glass or back. When a part becomes glass, its colours are chosen again, and measured on the real window at rest and under the pointer, since glass grows lighter there.
+- On macOS 14 and 15 there is no glass, so the same part has its normal colours there.
+- What follows this: the minus beside a shortcut (glass) and the minus in a list (normal), see Settings. **Quit doesn't yet**: it still has the see-through red, 3.7 to 1 in dark mode and 3.3 under the pointer. Select and the button that Return presses have the accent colour, which macOS makes solid by itself.
+
 ## Type
 
 The system font, at these sizes. Weight and colour do more than size.
@@ -857,7 +874,7 @@ So that nobody has to try them again without a reason.
 ## Before it ships
 
 1. Does it follow the six rules? Could a new user find it without being told? Has the surface still only one thing between crop marks?
-2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? `scripts/check-design.py` tells, in the tests and on GitHub, and what it lets through stands in `scripts/design-exceptions.txt` with the reason. Do its crop marks and icons come in one of the sizes, with nothing set by hand?
+2. Are its colours in `Ink`, with a light and a dark one? Are its sizes in the tables above? `scripts/check-design.py` tells, in the tests and on GitHub, and what it lets through stands in `scripts/design-exceptions.txt` with the reason. Is a colour on glass one that was chosen for glass? Do its crop marks and icons come in one of the sizes, with nothing set by hand?
 3. Look at the **real thing**, not a drawing: light and dark, over a busy desktop, with the pointer on it, pressed, chosen and disabled.
 4. Settings: at 684 by 526, collapsed at 608 by 526, very wide, and scrolled. History: at 720 by 360, with the sidebar hidden, and with it out.
 5. The newest macOS by hand, everything. Then every window and every menu once on macOS 14, open and in sight: it lacks some of Apple's symbols and draws others differently.
