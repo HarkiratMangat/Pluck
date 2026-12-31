@@ -12,9 +12,9 @@ enum Ink {
     /// The words of the way out, in the menu and in Settings, and of what is wrong.
     static let quit = tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
     /// The minus under the pointer. An icon can be a fuller red than words, whose pale one looks pink on it.
-    static let remove = tone((0.68, 0.13, 0.10), (1, 0.36, 0.32))
-    /// Behind it. Glass is too light in dark mode for that red to stand out.
-    static let removeGround = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 0.28, green: 0.05, blue: 0.04, alpha: 0.8) : .systemRed.withAlphaComponent(0.14) }
+    static let remove = tone((0.68, 0.13, 0.10), (1, 0.44, 0.40))
+    /// Behind it on glass, a quiet tint. Dark mode's glass grows light under the pointer, so this one darkens it a little too.
+    static let removeGround = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 0.37, green: 0.12, blue: 0.13, alpha: 0.65) : .systemRed.withAlphaComponent(0.14) }
     /// Behind white words, on the button that removes something for good.
     static let removal = tone((0.741, 0.200, 0.161), (0.741, 0.200, 0.161))
     /// Small words that explain, on see-through ground, where the system's own grey is too faint.

@@ -228,7 +228,7 @@ struct RemoveButton: View {
                 .background {
                     let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
                     ZStack {
-                        if isLit { shape.fill(scheme == .dark ? Color(nsColor: Ink.removeGround) : RemoveButton.red.opacity(0.30)) }
+                        if isLit { shape.fill(RemoveButton.red.opacity(scheme == .dark ? 0.20 : 0.30)) }
                         if configuration.isPressed { shape.fill(RemoveButton.red.opacity(0.14)) }
                     }
                     .frame(width: 22, height: 22)
