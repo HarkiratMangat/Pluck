@@ -6,6 +6,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 - Improved: The minus buttons in Settings light up in red under the pointer, so they look like the buttons they are.
 - Fixed: You can read "Clear History" now. It was red on red.
+- Fixed: Leaving out symbols no longer takes the bullets of a list with it. They have their own switch.
 
 ## 1.6.0
 
