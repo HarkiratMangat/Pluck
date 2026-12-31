@@ -240,7 +240,7 @@ Settled 2026-12-31, his: "the red color on the non-glass minus button looks good
 - **Why:** glass adds light of its own. Measured on Quit in dark mode, a red of 22% that would be `#613333` when flat comes out as `#794B4C`: about 24 lighter in red, green and blue alike, which is grey. So a see-through colour turns pale, and a pale word on it fades as well. More of the same red only makes it louder. In light mode the difference at rest is 4, too little to see.
 - **How strong:** a subtle tint, with the word or icon clearly visible on it: 3 to 1 or more for an icon, 4.5 to 1 for a word. Not so deep that it looks like danger.
 - **A colour is never carried over** from normal ground to glass or back. When a part becomes glass, its colours are chosen again, and measured on the real window at rest and under the pointer, since glass grows lighter there.
-- On macOS 14 and 15 there is no glass, so the same part has its normal colours there.
+- On macOS 14 and 15 there is no glass, so a part there takes its normal colours, as Quit does. The minus beside a shortcut keeps the ones for glass, and hasn't been looked at there yet.
 - What follows this: the minus beside a shortcut (glass) and the minus in a list (normal), see Settings. **Quit doesn't yet**: it still has the see-through red, 3.7 to 1 in dark mode and 3.3 under the pointer. Select and the button that Return presses have the accent colour, which macOS makes solid by itself.
 
 ## Type
