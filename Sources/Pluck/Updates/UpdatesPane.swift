@@ -33,13 +33,13 @@ struct UpdatesPane: View {
     private var top: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), version = updater.subject
         return VStack(spacing: 0) {
-            RuledSheet {
-                Text(version).font(.system(size: 46, weight: .medium, design: .serif)).tracking(-0.6).padding(.horizontal, 24).padding(.vertical, 8)
+            RuledSheet(inset: 0) {
+                Text(version).font(.system(size: 30, weight: .medium, design: .serif)).tracking(-0.4).padding(.horizontal, 18).padding(.vertical, 3)
                     .background(Color(nsColor: Ink.paper))
-                    .overlay { CropMarks(.large).foregroundStyle(Color(nsColor: version == Updater.version || updater.isSkipped ? Ink.grey : Ink.teal)) }
+                    .overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: version == Updater.version || updater.isSkipped ? Ink.grey : Ink.teal)) }
                     .accessibilityLabel("Version \(version)")
             }
-            .frame(height: 124)
+            .frame(height: 64)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -113,7 +113,7 @@ struct UpdatesPane: View {
 
     /// What GitHub says about newer versions, and what came with this one and before.
     private var editions: [Edition] {
-        let news = updater.news.map { Edition(version: $0.version, changes: $0.notes.map(Change.init)) }.filter { !$0.changes.isEmpty }
+        let news = updater.news.map { Edition(version: $0.version, changes: Change.sorted($0.notes.map(Change.init))) }.filter { !$0.changes.isEmpty }
         return news.isEmpty ? Edition.own : news + Edition.own.filter { $0.version.first?.isNumber == true && !Updater.isNewer($0.version, than: Updater.version) }
     }
 

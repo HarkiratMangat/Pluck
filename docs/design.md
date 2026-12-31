@@ -155,13 +155,15 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 
 Settled 2026-12-30. Every line of the changelog in the Updates tab starts with the icon of its kind, 20 wide and 8 before the words. In `CHANGELOG.md` and in the notes on GitHub the line begins with the name and a colon: "Fixed: Button hints no longer cover open menus." A line that begins with "Security fix:" closes a hole: it looks like Security, and going back from that version warns. A line without a kind gets a grey dot.
 
+**Within a version the kinds stand in the order of this table** (2026-12-30, his: "i dont like them scattered"), and lines of one kind as they were written. A line without a kind comes last. `CHANGELOG.md` is written in that order, and Pluck puts what comes from GitHub in it too.
+
 | Kind | Icon | Ink, light and dark | For |
 |---|---|---|---|
 | New | sparkles: a large one on the left, two small ones on the right *(own)* | `cyan` | something Pluck couldn't do |
 | Improved | two chevrons *(own, after `chevron.up.2`, which macOS 14 lacks)* | orange, `#F27A1F` and `#FFA057` | works or looks better |
 | Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
-| Fixed | `ladybug` | `green` | something that went wrong |
 | Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
+| Fixed | `ladybug` | `green` | something that went wrong |
 | Housekeeping | `</>` *(own)* | `grey` | tests and tidying nobody notices |
 
 - The name shows when the pointer rests on the icon, on its left: the bubble of a hint with the kind's ink over it, 24% in light mode and 16% in dark, an edge of the ink at 55%, and the name in 11 semibold in the ink's word colour. That way every name has a contrast of 4.5 to 1. It is a bubble of its own that lies over the list and the sidebar, since "Housekeeping" is wider than the room beside the icon. VoiceOver reads the kind before the line.
@@ -228,7 +230,7 @@ The system font, at these sizes. Weight and colour do more than size.
 
 | Role | Size, weight | Where |
 |---|---|---|
-| Version | 46 medium **serif** | the number on the sheet of the Updates tab |
+| Version | 30 medium **serif** | the number on the sheet of the Updates tab |
 | Version in a list | 22 medium **serif** | the changelog in the Updates tab |
 | Specimen | 30 medium **serif** | the line in the welcome picture |
 | Name | 27 bold **serif** on About, 25 in the sidebar | "Pluck" |
@@ -482,7 +484,7 @@ The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 
 | Part | What it is |
 |---|---|
-| On top, one box | a sheet of ruled `paper`, 124 high, with the version between large crop marks: teal while a new one waits, else `grey`. Below it a row of 60 with how things stand (14 semibold, then 11 in `detail`) and what can be done about it. Then a line, and a row of 48 with "Check once a week", off until turned on |
+| On top, one box | a sheet of ruled `paper`, 64 high, with the version between medium crop marks. It was 124 until 2026-12-30: "it takes up a lot of vertical space". The marks are teal while a new one waits, else `grey`. Below it a row of 60 with how things stand (14 semibold, then 11 in `detail`) and what can be done about it. Then a line, and a row of 48 with "Check once a week", off until turned on |
 | In the middle | the whole changelog, back to 1.0.0, and the only part that scrolls. It fades out over 14 above and 28 below. The numbers stand in a column of 56, 16 before the icons, on the baseline of the first line: a newer version in `tealWords`, this one in the text colour, older ones in `detail`. 7 between lines, 13 above and below the line between two versions |
 | At the foot | "Go back to 1.4.3", 20 from the edge of the window, however tall it is |
 
@@ -542,7 +544,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 **What removes something is red when it matters** (Harkirat, 2026-12-30):
 
-- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `quit` on a ground of red at 30%, 40% pressed, as the Quit pill has them, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". Always red would shout in a list of ten. Which of the two is his to say: Nightly has red under the pointer.
+- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `quit` on a ground of red at 30%, 40% pressed, as the Quit pill has them, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". His pick 2026-12-31: "b, red under the pointer is fine". Turned down: a grey ground, and always red, which would shout in a list of ten. How its ground should look beside the glass of the shortcut field is still open.
 - **The button that does it for good**, as in "Clear all saved captures?", has white words on `removal`, 5.7 to 1. macOS 27 writes them in red on red, 2.3 to 1: "needs a legibility improvement". It allows only white on a button with a colour of its own, so not the pale red of Quit. Return doesn't press it, Escape cancels. All such questions go through `NSAlert.ask` or `addRemoval`: Clear History, Start Over, and Remove for both readers.
 
 ### Connection pill

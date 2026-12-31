@@ -192,6 +192,8 @@ private struct SkipButton: View {
 struct RuledSheet<Content: View>: View {
     /// As the screen is while something on it is selected.
     var isDimmed = false
+    /// Room for the title bar.
+    var inset: CGFloat = 14
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var scheme
 
@@ -206,7 +208,7 @@ struct RuledSheet<Content: View>: View {
                 context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.045 : 0.22)), lineWidth: 1)
             }
             Color.black.opacity(isDimmed ? Double(InkView.dimness) : 0).animation(.easeOut(duration: 0.24), value: isDimmed)
-            content.padding(.top, 14)
+            content.padding(.top, inset)
         }
         .clipped()
         .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5) }

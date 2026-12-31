@@ -2,9 +2,9 @@ import SwiftUI
 
 /// One line of the changelog, such as "Fixed: Button hints no longer cover open menus."
 struct Change: Equatable {
-    /// Each has an icon and an ink of its own: see Kinds of change in docs/design.md.
+    /// In the order they stand in. Each has an icon and an ink of its own: see Kinds of change in docs/design.md.
     enum Kind: String, CaseIterable {
-        case new = "New", improved = "Improved", optimized = "Optimized", fixed = "Fixed", security = "Security", housekeeping = "Housekeeping"
+        case new = "New", improved = "Improved", optimized = "Optimized", security = "Security", fixed = "Fixed", housekeeping = "Housekeeping"
         var icon: Icon { switch self { case .new: .fresh; case .improved: .better; case .optimized: .faster; case .fixed: .fixed; case .security: .safe; case .housekeeping: .upkeep } }
         var ink: NSColor { switch self { case .new: Ink.cyan; case .improved: Ink.orange; case .optimized: Ink.yellow; case .fixed: Ink.green; case .security: Ink.violet; case .housekeeping: Ink.grey } }
     }
@@ -18,6 +18,9 @@ struct Change: Equatable {
         kind = parts.count == 2 ? Kind(rawValue: name == "Security fix" ? "Security" : name) : nil
         text = kind == nil ? line : parts[1].trimmingCharacters(in: .whitespaces)
     }
+
+    /// Kind by kind, and otherwise as they were written. Those without a kind come last.
+    static func sorted(_ changes: [Change]) -> [Change] { (Kind.allCases + [nil]).flatMap { kind in changes.filter { $0.kind == kind } } }
 
     /// Bold and code as they are written on GitHub. A link in it would lead who knows where, so it is only words.
     var styled: AttributedString {
@@ -52,6 +55,7 @@ struct Edition: Equatable, Identifiable {
         // "Next" is what isn't out yet. Only the test build has it.
         all.removeAll { $0.version.first?.isNumber != true }
         #endif
+        for i in all.indices { all[i].changes = Change.sorted(all[i].changes) }
         return all
     }
 }

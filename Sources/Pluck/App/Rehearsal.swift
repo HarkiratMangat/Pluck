@@ -139,7 +139,7 @@ enum Rehearsal {
             print("weekly \(Preferences.shared.checksWeekly): \(Updater.shared.state)".prefix(90), "news", Updater.shared.news.map(\.version), "says", Preferences.shared.checksWeekly ? Updater.nextCheck() : Updater.lastCheck(), "waiting", Updater.shared.waiting ?? "none", "told", cards.filter { $0.hasPrefix("update") }.count)
         case "pretend": Updater.shared.pretend(words[1]) // idle|checking|current|new|told|loading|installing|failed: the Updates tab as it would be then
         case "retry": Updater.shared.retry(); await Updater.shared.settle(); print("retried: \(Updater.shared.state)".prefix(120))
-        case "news": print("news", Updater.shared.news.first?.notes.map { Change($0).kind?.rawValue ?? "none" } ?? [], "risky", Updater.shared.isRiskyToGoBack)
+        case "news": print("news", Change.sorted(Updater.shared.news.first?.notes.map(Change.init) ?? []).map { $0.kind?.rawValue ?? "none" }, "risky", Updater.shared.isRiskyToGoBack)
         case "editions": print("editions", Edition.own.map { "\($0.version) \($0.changes.count)" }, "without a kind", Edition.own.flatMap(\.changes).filter { $0.kind == nil }.map(\.text))
         case "notes": print("notes", Updater.shared.news.map { "\($0.version): " + $0.notes.joined(separator: " | ") }.joined(separator: " || "))
         case "install", "goback":
