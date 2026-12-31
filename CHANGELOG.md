@@ -7,7 +7,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
 - Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
-- Fixed: The hint for the weekly update check no longer covers the version above it.
+- Fixed: The weekly update check no longer shows a redundant hint over the version above it.
 
 ## 1.6.1 (2026-12-31)
 
