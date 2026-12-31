@@ -21,6 +21,8 @@ public struct Page {
     public private(set) var lines: [TextLine]
     /// Set when most of the text is in a script no model here can read, such as "hebrew". The lines are then guesses.
     public internal(set) var unreadable: String?
+    /// The size of the picture, when it was upside down. The lines then lie on it as if it had been turned round.
+    public internal(set) var turnedIn: CGSize?
     private var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
 
     public init(_ found: [TextLine]) {

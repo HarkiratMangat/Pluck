@@ -63,7 +63,7 @@ public final class Engine {
         return context.map { ($0, s.cut.map { "\($0.isLeft ? "left" : "right") \(Int($0.share * 100))% beyond \(Int($0.beyond))" }.joined(separator: ", ")) }
     }
 
-    private func read(_ settled: Settled, _ language: Language, _ isCancelled: @escaping () -> Bool) throws -> Page {
+    private func read(_ settled: Settled, _ language: Language, _ isCancelled: @escaping () -> Bool, isTurned: Bool = false) throws -> Page {
         // Text that touches the edge of a tight selection is easily missed, so give it a margin to stand on.
         let image = settled.image
         var pixels = image.padded(by: Self.margin)
@@ -81,6 +81,11 @@ public final class Engine {
         let emoji = readsEmoji ? EmojiReader.shared.find(in: pixels, near: boxes) : []
         for e in emoji { pixels.erase(e.rect) }
         var readings = try read(boxes, in: pixels, language)
+        if !isTurned, try isUpsideDown(pixels, boxes, readings, language) {
+            var page = try read(Settled(image: image.turnedRound), language, isCancelled, isTurned: true)
+            page.turnedIn = CGSize(width: image.width, height: image.height)
+            return page
+        }
         for (i, box) in boxes.enumerated() where box.angle == 0 { settled.dropCutMarks(from: &readings[i], at: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin))) }
         var loose: [TextLine] = []
         for e in emoji.sorted(by: { abs($0.rect.midY - $1.rect.midY) < $0.rect.height / 2 ? $0.rect.minX < $1.rect.minX : $0.rect.midY < $1.rect.midY }) {
@@ -121,6 +126,18 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
         let strange = readings.compactMap(\.unreadable)
         if language == .automatic, strange.count * 2 > readings.filter({ !$0.characters.isEmpty }).count { page.unreadable = strange[0] }
         return page
+    }
+
+    /// Upside-down text comes out as unsure nonsense. Then the longest lines are read the other way round too, and win only by far.
+    private func isUpsideDown(_ pixels: PixelImage, _ boxes: [TextBox], _ readings: [Reading], _ language: Language) throws -> Bool {
+        let lines = boxes.indices.filter { boxes[$0].angle == 0 && boxes[$0].width > boxes[$0].height * 1.5 }
+        func sureness(_ list: [(TextBox, Reading)]) -> Float { list.reduce(0) { $0 + $1.0.width * $1.1.confidence } / max(1, list.reduce(0) { $0 + $1.0.width }) }
+        guard !lines.isEmpty, sureness(lines.map { (boxes[$0], readings[$0]) }) < 0.88 else { return false }
+        let longest = Array(lines.sorted { boxes[$0].width > boxes[$1].width }.prefix(3)), round = pixels.turnedRound
+        let turned = longest.map { i in var b = boxes[i]; b.center = SIMD2(Float(pixels.width), Float(pixels.height)) - b.center; return b }
+        let other = try read(turned, in: round, language)
+        let sure = sureness(Array(zip(turned, other)))
+        return sure > 0.88 && sure > sureness(longest.map { (boxes[$0], readings[$0]) }) + 0.12 && other.reduce(0) { $0 + $1.characters.count } > 2
     }
 
     /// Every line found, cut out the way the reading model gets it. For training only.

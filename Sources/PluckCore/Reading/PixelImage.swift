@@ -15,6 +15,18 @@ public struct PixelImage {
         pixels = [UInt8](repeating: 0, count: width * height * 4)
     }
 
+    /// Turned by half a circle.
+    var turnedRound: PixelImage {
+        var result = PixelImage(width: width, height: height)
+        pixels.withUnsafeBytes { from in
+            result.pixels.withUnsafeMutableBytes { to in
+                let (a, b) = (from.bindMemory(to: UInt32.self), to.bindMemory(to: UInt32.self)), last = width * height - 1
+                for i in 0...last { b[last - i] = a[i] }
+            }
+        }
+        return result
+    }
+
     public init?(_ image: CGImage) {
         guard image.width > 0, image.height > 0 else { return nil }
         self.init(width: image.width, height: image.height)

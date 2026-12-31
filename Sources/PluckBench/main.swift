@@ -59,6 +59,8 @@ func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
     expect("tilted text", tilted == "Slide text at a slight tilt", tilted)
     let sideways = try text(scene(120, 300, [("Vertical axis label", 70, 280, 16, 90)]))
     expect("sideways text", sideways == "Vertical axis label", sideways)
+    let turned = try engine.read(scene(420, 120, [("Handle with care", 390, 40, 18, 180), ("This side up, please", 390, 80, 18, 180)]))
+    expect("upside-down text, from its own top", text(turned) == "This side up, please\nHandle with care" && turned.turnedIn != nil, text(turned))
     let chinese = try text(scene(420, 60, [("你好，世界", 20, 40, 18, 0)]))
     expect("a short line of Chinese is kept", chinese.contains("你好") && chinese.contains("世界"), chinese)
     let one = try text(scene(420, 60, [("7", 20, 40, 14, 0)]))

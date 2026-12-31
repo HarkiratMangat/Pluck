@@ -21,6 +21,7 @@ extension Page {
 
     /// Whether a second reader could make this page better. False for ordinary text, which then costs no time.
     public var isDoubtful: Bool {
+        guard turnedIn == nil else { return false }
         guard !isDrawing else { return false }
         return lines.isEmpty || unreadable != nil || Self.isArabic(whole) || share(below: Doubt.line) > 0.5
     }
@@ -29,6 +30,7 @@ extension Page {
     /// A sign is read with doubt too, but has a word or two to a line, and there the extra reader makes things up.
     /// `limit` is what the model reaches on ordinary text: on handwriting, more than half stays below it.
     public func wantsExtraReader(below limit: Float) -> Bool {
+        guard turnedIn == nil else { return false }
         guard !isDrawing, !lines.isEmpty else { return false }
         if unreadable != nil { return true }
         // macOS reads Arabic as well, and at once.

@@ -4,6 +4,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- New: Pluck reads upside-down text.
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
 - Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.

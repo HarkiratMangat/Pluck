@@ -64,7 +64,11 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
                 }) }
             }
         } onCancel: { ticket.cancel() }
-        return Result(page: page, codes: await found.map { ($0.text, $0.bounds.offsetBy(dx: shift.x, dy: shift.y)) }, shift: shift)
+        return Result(page: page, codes: await found.map { code in
+            let b = code.bounds.offsetBy(dx: shift.x, dy: shift.y)
+            guard let size = page.turnedIn else { return (code.text, b) }
+            return (code.text, CGRect(x: size.width - b.maxX, y: size.height - b.maxY, width: b.width, height: b.height))
+        }, shift: shift)
     }
 
     private final class Ticket: @unchecked Sendable {
