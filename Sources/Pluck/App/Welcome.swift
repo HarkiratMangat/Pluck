@@ -192,26 +192,30 @@ private struct SkipButton: View {
 struct RuledSheet<Content: View>: View {
     /// As the screen is while something on it is selected.
     var isDimmed = false
-    /// Room for the title bar.
-    var inset: CGFloat = 14
     @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
             Color(nsColor: Ink.paper)
-            Canvas { context, size in
-                // Faint enough that the type stays the only thing to read.
-                var grid = Path()
-                for x in stride(from: 10, to: size.width, by: 20) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
-                for y in stride(from: 15, to: size.height, by: 20) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
-                context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.045 : 0.22)), lineWidth: 1)
-            }
+            PaperRules()
             Color.black.opacity(isDimmed ? Double(InkView.dimness) : 0).animation(.easeOut(duration: 0.24), value: isDimmed)
-            content.padding(.top, inset)
+            content.padding(.top, 14)  // Room for the title bar.
         }
         .clipped()
         .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5) }
+    }
+}
+
+/// The pale rules of the sheet, faint enough that the type stays the only thing to read.
+struct PaperRules: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        Canvas { context, size in
+            var grid = Path()
+            for x in stride(from: 10, to: size.width, by: 20) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
+            for y in stride(from: 15, to: size.height, by: 20) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
+            context.stroke(grid, with: .color(Color(nsColor: Ink.pencil).opacity(scheme == .dark ? 0.045 : 0.22)), lineWidth: 1)
+        }
     }
 }
 

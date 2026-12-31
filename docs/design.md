@@ -10,14 +10,7 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-**Settled on 2026-12-31, not built yet,** for the Updates tab and the changelog in it:
-
-- No banner. The first row of the card is the ruled paper, 60 high, fading in from the middle to the right, with the version number in teal: "You have Pluck **1.6.0**", "Pluck **1.6.0** is ready". Turned down: a banner of 64 or less, a plain row, a row with Pluck's icon.
-- Beside a version the day it came out, in UTC, 11 in `detail`, and 17 of room below them.
-- A kind is said once, with its small icon (condensed) and its name beside it, and its lines stand to the right with a small quiet dot (4, `detail` at 60%) before each. "Housekeeping" gets a shorter name.
-- Removing a shortcut stays a button of its own beside the field, never an x inside it.
-
-Open: the look of a kind's label (tag, pill or no box), the shorter name, and the look of the remove button. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
+On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
 
 ## The idea
 
@@ -160,7 +153,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 
 #### Kinds of change
 
-Settled 2026-12-30. Every line of the changelog in the Updates tab starts with the icon of its kind, 20 wide and 8 before the words. In `CHANGELOG.md` and in the notes on GitHub the line begins with the name and a colon: "Fixed: Button hints no longer cover open menus." A line that begins with "Security fix:" closes a hole: it looks like Security, and going back from that version warns. A line without a kind gets a grey dot.
+Settled 2026-12-30, their look on 2026-12-31. In the Updates tab a kind is said once in a version, and its lines stand beside it. In `CHANGELOG.md` and in the notes on GitHub every line begins with the name and a colon: "Fixed: Button hints no longer cover open menus." A line that begins with "Security fix:" closes a hole: it looks like Security, and going back from that version warns. A line without a kind has nothing at its left.
 
 **Within a version the kinds stand in the order of this table** (2026-12-30, his: "i dont like them scattered"), and lines of one kind as they were written. A line without a kind comes last. `CHANGELOG.md` is written in that order, and Pluck puts what comes from GitHub in it too.
 
@@ -171,9 +164,10 @@ Settled 2026-12-30. Every line of the changelog in the Updates tab starts with t
 | Optimized | `bolt` *(own)* | `yellow` | faster, smaller, lighter |
 | Security | a shield with a keyhole *(own)* | `violet` | what keeps text and the Mac safe |
 | Fixed | `ladybug` | `green` | something that went wrong |
-| Housekeeping | `</>` *(own)* | `grey` | tests and tidying nobody notices |
+| Upkeep | `</>` *(own)* | `grey` | tests and tidying nobody notices |
 
-- The name shows when the pointer rests on the icon, on its left: the bubble of a hint with the kind's ink over it, 24% in light mode and 16% in dark, an edge of the ink at 55%, and the name in 11 semibold in the ink's word colour. That way every name has a contrast of 4.5 to 1. It is a bubble of its own that lies over the list and the sidebar, since "Housekeeping" is wider than the room beside the icon. VoiceOver reads the kind before the line.
+- **The label** is the icon, condensed, in the kind's ink, and 6 beside it the name in 11 semibold in the ink's word colour, so every name has a contrast of 4.5 to 1. No box round it. It has a column of 76, the lines start 14 after it, and it stands on the baseline of the first of them. The words of a line are 13, and what is bold in them is larger than the label, so the news leads and the label only sorts. VoiceOver reads the kind before each line.
+- Turned down 2026-12-31: the label as a tag like a hint and as a pill, which both stood out more than the news; the name only as a hint on the icon, as it was in 1.6.0, which nobody finds without being told. "Housekeeping" was too long for its column ("i think lets use upkeep"), and "Chores" was the other choice. Pluck still reads the old word, for notes written before.
 - All six have the one size under Icons. The keyhole is a circle of 1.7 radius with a foot that ends 5.8 below the top of the circle, 2.2 wide at its end.
 - On light ground the orange has a contrast of 2.8 to 1 on white, a little under the other inks. A deeper one, 3.6 to 1, looks like the yellow of the bolt beside it. The dark orange in both modes was turned down 2026-12-30: 2 to 1, too pale.
 - Turned down for New: a rocket, which says speed and stands beside the bolt; confetti, too busy when small; a gift, which nobody understood; a plus, which means "Added to clipboard". For Improved: sparkles, which say new. For Security: a lock, which says "locked" or "needs a password", and a plain shield, which stands for permissions on About.
@@ -491,18 +485,18 @@ The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 
 | Part | What it is |
 |---|---|
-| On top, one box | a sheet of ruled `paper`, 64 high, with the version between medium crop marks. It was 124 until 2026-12-30: "it takes up a lot of vertical space". The marks are teal while a new one waits, else `grey`. Below it a row of 60 with how things stand (14 semibold, then 11 in `detail`) and what can be done about it. Then a line, and a row of 48 with "Check once a week", off until turned on |
-| In the middle | the whole changelog, back to 1.0.0, and the only part that scrolls. It fades out over 14 above and 28 below. The numbers stand in a column of 56, 16 before the icons, on the baseline of the first line: a newer version in `tealWords`, this one in the text colour, older ones in `detail`. 7 between lines, 13 above and below the line between two versions |
+| On top, one box | a row of 60 on ruled `paper`, with how things stand (14 semibold, then 11 in `detail`) and what can be done about it. The rules fade in from 41% to 71% of its width, so they stay out from under the words. The version number is in `tealWords`. Then a line, and a row of 48 with "Check once a week", off until turned on |
+| In the middle | the whole changelog, back to 1.0.0, and the only part that scrolls. It fades out over 14 above and 28 below. Each version has its number as a heading, 22 in the serif: a newer one in `tealWords`, this one in the text colour, older ones in `detail`. 10 beside it, on its baseline, the day it came out in UTC, 11 in `detail`: "Dec 30, 2026". 17 below come the kinds, 13 apart, their lines 6 apart. Before each line a dot of 4 in `detail` at 60%, and 7 after it the words. 20 above and below the line between two versions |
 | At the foot | "Go back to 1.4.3", 20 from the edge of the window, however tall it is |
 
 | When | It says | Buttons |
 |---|---|---|
 | Nobody has asked yet | "You have Pluck 1.5.0", "Last checked 3 days ago." | Check |
 | Asking | "Asking GitHub…", "Nothing about you is sent." | a spinner |
-| Nothing new | "Pluck is up to date", "Last checked today." | Check |
-| Something new | "A new Pluck is ready", "Current: v1.5.0 · Update: 8.6 MB · Pluck restarts by itself" | Skip, **Update** |
-| The same, after Pluck has been restarted | "A new Pluck is ready", "Check again to see what's new." | **Check** |
-| Skipped | "You skipped 1.6.0", "Pluck stays quiet until the next one.", and the marks turn grey | **Update** |
+| Nothing new | "Pluck 1.5.0 is up to date", "Last checked today." | Check |
+| Something new | "Pluck 1.6.0 is ready", "Current: v1.5.0 · Update: 8.6 MB · Pluck restarts by itself" | Skip, **Update** |
+| The same, after Pluck has been restarted | "Pluck 1.6.0 is ready", "Check again to see what's new." | **Check** |
+| Skipped | "You skipped 1.6.0", "Pluck stays quiet until the next one.", and the number has no colour | **Update** |
 | Downloading | "Downloading 1.6.0", a thin bar, "3.6 of 8.6 MB" | Cancel |
 | Installing | "Installing 1.6.0", "Pluck restarts in a moment." | none |
 | It failed | "That didn't work", and why | Download Page, **Try Again** |
@@ -514,6 +508,8 @@ The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
 - Pluck carries the changelog, so it is there without going online. Only the lines of newer versions come from GitHub.
 - Return doesn't press Update: a key pressed by accident should never restart Pluck.
 - **How the changelog is written:** short and straight to the point, one or two sentences, what changed for the person and not how. A wink now and then where it fits, never on every line (his: "like humor when its warranted, not always. people dont want to read long sentences for bug fixes").
+- **No banner above the row** (2026-12-31, his: "i like A. it sets it apart", with the number in teal). It was a sheet of 124 with the version between crop marks, then 64 since "it takes up a lot of vertical space". It said the version a second time. Turned down: a lower banner, a plain row, and a row with Pluck's icon.
+- **A version that was finished but never came out by itself** has its day like the others and nothing more: "is that really needed tho? like mentioning it?" `CHANGELOG.md` marks it, "## 1.4.2 (2026-12-30, not released)", since there is no going back to it.
 - Turned down: a card on About together with a window of its own, which said the same things twice ("would the about page vs the update window basically be redundant?"); the news inside About; a window like Sparkle's; rows like in the other tabs without the sheet; the buttons beside every version in the list; blue, which is General's, and a second grey, which is About's; "Pluck looks only when you ask."
 
 **About** has no title above it, and everything on it stands in the middle of the pane: icon, name, version, and how the permissions stand. The second one, Accessibility, is there only while exact text is on.
@@ -551,7 +547,8 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 **What removes something is red when it matters** (Harkirat, 2026-12-30):
 
-- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `quit` on a ground of red at 30%, 40% pressed, as the Quit pill has them, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". His pick 2026-12-31: "b, red under the pointer is fine". Turned down: a grey ground, and always red, which would shout in a list of ten. How its ground should look beside the glass of the shortcut field is still open.
+- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `quit` on a ground of red at 30%, 40% pressed, as the Quit pill has them, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". His pick 2026-12-31: "b, red under the pointer is fine". Turned down: a grey ground, and always red, which would shout in a list of ten.
+- **Beside a shortcut the minus is a small twin of the field** (2026-12-31, his pick): a button of the same glass, 24 by 24, 6 after the field. Under the pointer the icon takes `quit` over a red of 14%, which shows stronger on glass. The bare icon looked lost there, "something just doesnt feel right about it". Without a shortcut there is no minus, and the field takes its room, 148 in place of 118. In the lists on Clean Up and History it stays bare, since nothing of glass is beside it. Turned down: an x inside the field, which he doesn't want, and one button in two halves.
 - **The button that does it for good**, as in "Clear all saved captures?", has white words on `removal`, 5.7 to 1. macOS 27 writes them in red on red, 2.3 to 1: "needs a legibility improvement". It allows only white on a button with a colour of its own, so not the pale red of Quit. Return doesn't press it, Escape cancels. All such questions go through `NSAlert.ask` or `addRemoval`: Clear History, Start Over, and Remove for both readers.
 
 ### Connection pill

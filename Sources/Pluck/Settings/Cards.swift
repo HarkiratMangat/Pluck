@@ -192,10 +192,23 @@ struct ListWords: View {
 /// Takes something out of a list.
 struct RemoveButton: View {
     var name = "Remove", hint = "Remove"
+    /// Beside a field of glass it is a small one of the same kind, or it would look like a loose icon there.
+    var isTwin = false
+    private static let red = Color(nsColor: .systemRed)
     var act: () -> Void
     @State private var isOver = false
     var body: some View {
-        Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver))
+        Group {
+            if isTwin {
+                // As high as a line of text makes the field, and as wide as that.
+                Button(action: act) {
+                    Text(" ").frame(width: 0).overlay {
+                        ControlIcon(.remove).foregroundStyle(isOver ? Color(nsColor: Ink.quit) : Ink.detail).fixedSize()
+                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Self.red.opacity(isOver ? 0.14 : 0)).frame(width: 24, height: 24) }
+                    }
+                }
+            } else { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver)) }
+        }
             // With every move, not only on coming in: after a removal the next row slides under a pointer that never came in.
             .onContinuousHover { phase in
                 let isIn = if case .active = phase { true } else { false }
@@ -211,7 +224,7 @@ struct RemoveButton: View {
         func makeBody(configuration: Configuration) -> some View {
             let isLit = isEnabled && (isOver || configuration.isPressed)
             configuration.label.foregroundStyle(isLit ? Color(nsColor: Ink.quit) : Ink.detail)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .systemRed).opacity(!isLit ? 0 : configuration.isPressed ? 0.40 : 0.30)).frame(width: 22, height: 22))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(RemoveButton.red.opacity(!isLit ? 0 : configuration.isPressed ? 0.40 : 0.30)).frame(width: 22, height: 22))
                 .contentShape(Rectangle().inset(by: -3))
         }
     }

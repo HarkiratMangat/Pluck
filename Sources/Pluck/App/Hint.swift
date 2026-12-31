@@ -8,8 +8,6 @@ struct Hint: Equatable {
     var click = ""
     /// Where it stands. Above by default, where the hand doesn't cover it; to the side in a list, below along the top of a window.
     var edge = Edge.top
-    /// The ink of the whole bubble, for the name of an icon that has one: the kind of a change.
-    var tint: NSColor?
     var isNote: Bool { !name.isEmpty }
 }
 
@@ -136,21 +134,17 @@ private struct HintBubble: View {
     static let margin: CGFloat = 20
     private static let widest: CGFloat = 212
     var hint: Hint
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: hint.isNote ? 10 : 8, style: .continuous), tint = hint.tint.map { Color(nsColor: $0) }
+        let shape = RoundedRectangle(cornerRadius: hint.isNote ? 10 : 8, style: .continuous)
         VStack(alignment: .leading, spacing: 5) {
             if hint.isNote { HStack(spacing: 7) { Text(hint.name).fontWeight(.semibold); StatePill(hint.state, hint.ink) }.font(.system(size: 12)) }
-            if let ink = hint.tint { Text(hint.text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.words(ink))).fixedSize() }
-            else { Text(hint.text).font(.system(size: 11)).frame(width: hint.isNote ? Self.widest : Self.width(of: hint.text), alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+            Text(hint.text).font(.system(size: 11)).frame(width: hint.isNote ? Self.widest : Self.width(of: hint.text), alignment: .leading).fixedSize(horizontal: false, vertical: true)
             if !hint.click.isEmpty { Text(hint.click).font(.system(size: 11)).foregroundStyle(Ink.detail) }
         }
         .padding(.horizontal, hint.isNote ? 12 : 10).padding(.vertical, hint.isNote ? 12 : 7)
-        // Less of it in dark mode, or the words would be hard to read.
-        .background { if let tint { shape.fill(tint.opacity(scheme == .dark ? 0.16 : 0.24)) } }
         .background(shape.fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(hint.isNote ? 0.28 : 0.22), radius: hint.isNote ? 10 : 7, y: hint.isNote ? 5 : 3))
-        .overlay(shape.strokeBorder(tint?.opacity(0.55) ?? .primary.opacity(0.12), lineWidth: 0.5))
+        .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
         .padding(Self.margin).accessibilityHidden(true)
     }
 

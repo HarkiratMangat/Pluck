@@ -31,19 +31,12 @@ struct UpdatesPane: View {
     // MARK: On top
 
     private var top: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), version = updater.subject
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return VStack(spacing: 0) {
-            RuledSheet(inset: 0) {
-                Text(version).font(.system(size: 30, weight: .medium, design: .serif)).tracking(-0.4).padding(.horizontal, 18).padding(.vertical, 3)
-                    .background(Color(nsColor: Ink.paper))
-                    .overlay { CropMarks(.medium).foregroundStyle(Color(nsColor: version == Updater.version || updater.isSkipped ? Ink.grey : Ink.teal)) }
-                    .accessibilityLabel("Version \(version)")
-            }
-            .frame(height: 64)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(.system(size: 14, weight: .semibold))
+                        Text(title).font(.system(size: 14, weight: .semibold)).accessibilityLabel(String(title.characters))
                         if case .downloading(let r, let part) = updater.state {
                             ProgressView(value: part).controlSize(.small).frame(height: 5).accessibilityLabel("Downloading the update")
                             Text("\(Self.amount(Double(r.size) * part)) of \(Self.amount(Double(r.size))) MB").font(.system(size: 11).monospacedDigit()).foregroundStyle(Ink.detail)
@@ -53,6 +46,13 @@ struct UpdatesPane: View {
                     HStack(spacing: 9) { buttons }.fixedSize()
                 }
                 .padding(.horizontal, 12).frame(height: 60)
+                // The row is a piece of the ruled sheet. The rules stay out from under the words.
+                .background {
+                    ZStack {
+                        Color(nsColor: Ink.paper)
+                        PaperRules().mask { LinearGradient(stops: [.init(color: .clear, location: 0.41), .init(color: .black, location: 0.71)], startPoint: .leading, endPoint: .trailing) }
+                    }
+                }
                 line.frame(height: 1)
                 Toggle(isOn: $preferences.checksWeekly) { Labelled("Check once a week", preferences.checksWeekly ? Updater.nextCheck() : "Pluck tells you when a new version is out.") }
                     .disabled(preferences.blocksInternet)
@@ -66,17 +66,24 @@ struct UpdatesPane: View {
 
     private static func amount(_ bytes: Double) -> String { String(format: "%.1f", bytes / 1_000_000) }
 
-    private var title: String {
-        if isOff { return "You have Pluck \(Updater.version)" }
+    /// The number is in teal, except of a version that was skipped.
+    private var title: AttributedString {
+        let mine = Updater.version
+        if isOff { return Self.title("You have Pluck ", mine) }
         return switch updater.state {
-        case .idle: updater.waiting == nil ? "You have Pluck \(Updater.version)" : "A new Pluck is ready"
-        case .checking: "Asking GitHub…"
-        case .current: "Pluck is up to date"
-        case .available(let r): updater.isSkipped ? "You skipped \(r.version)" : "A new Pluck is ready"
-        case .downloading(let r, _): "Downloading \(r.version)"
-        case .installing(let r): "Installing \(r.version)"
-        case .failed: "That didn’t work"
+        case .idle: if let new = updater.waiting { Self.title("Pluck ", new, " is ready") } else { Self.title("You have Pluck ", mine) }
+        case .checking: Self.title("Asking GitHub…")
+        case .current: Self.title("Pluck ", mine, " is up to date")
+        case .available(let r): updater.isSkipped ? Self.title("You skipped \(r.version)") : Self.title("Pluck ", r.version, " is ready")
+        case .downloading(let r, _): Self.title("Downloading ", r.version)
+        case .installing(let r): Self.title("Installing ", r.version)
+        case .failed: Self.title("That didn’t work")
         }
+    }
+    private static func title(_ words: String, _ version: String = "", _ rest: String = "") -> AttributedString {
+        var number = AttributedString(version)
+        number.foregroundColor = Color(nsColor: Ink.words(Ink.teal))
+        return AttributedString(words) + number + AttributedString(rest)
     }
     private var detail: String {
         if isOff { return "Pluck is off the grid." }
@@ -113,7 +120,7 @@ struct UpdatesPane: View {
 
     /// What GitHub says about newer versions, and what came with this one and before.
     private var editions: [Edition] {
-        let news = updater.news.map { Edition(version: $0.version, changes: Change.sorted($0.notes.map(Change.init))) }.filter { !$0.changes.isEmpty }
+        let news = updater.news.map { Edition(version: $0.version, changes: Change.sorted($0.notes.map(Change.init)), day: $0.day) }.filter { !$0.changes.isEmpty }
         return news.isEmpty ? Edition.own : news + Edition.own.filter { $0.version.first?.isNumber == true && !Updater.isNewer($0.version, than: Updater.version) }
     }
 
@@ -122,22 +129,23 @@ struct UpdatesPane: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(all) { edition in
-                    if edition.id != all.first?.id { line.frame(height: 1).padding(.leading, 72) }
-                    HStack(alignment: .firstTextBaseline, spacing: 16) {
-                        Text(edition.version).font(.system(size: 22, weight: .medium, design: .serif)).lineLimit(1).fixedSize()
-                            .foregroundStyle(edition.version == Updater.version ? .primary : Updater.isNewer(edition.version, than: Updater.version) ? Color(nsColor: Ink.words(Ink.teal)) : Ink.detail)
-                            .frame(width: 56, alignment: .trailing)
-                            .accessibilityLabel("Version \(edition.version)").accessibilityAddTraits(.isHeader)
-                        VStack(alignment: .leading, spacing: 7) {
-                            if !edition.remark.isEmpty { Text(edition.remark).foregroundStyle(Ink.detail).padding(.leading, 28).fixedSize(horizontal: false, vertical: true) }
-                            ForEach(Array(edition.changes.enumerated()), id: \.offset) { ChangeLine(change: $1) }
+                    if edition.id != all.first?.id { line.frame(height: 1) }
+                    VStack(alignment: .leading, spacing: 17) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(edition.version).font(.system(size: 22, weight: .medium, design: .serif))
+                                .foregroundStyle(edition.version == Updater.version ? .primary : Updater.isNewer(edition.version, than: Updater.version) ? Color(nsColor: Ink.words(Ink.teal)) : Ink.detail)
+                                .accessibilityLabel("Version \(edition.version)").accessibilityAddTraits(.isHeader)
+                            if let date = edition.date { Text(date).font(.system(size: 11)).foregroundStyle(Ink.detail) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 13) {
+                            ForEach(Change.grouped(edition.changes), id: \.kind) { KindOfChange(kind: $0.kind, changes: $0.changes) }
+                        }
                     }
-                    .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 20)
                 }
             }
-            .padding(.top, 8).padding(.bottom, 20).padding(.trailing, 12)
+            .padding(.top, 2).padding(.bottom, 14).padding(.trailing, 12)
         }
         .frame(maxHeight: .infinity)
         .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14); Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28) } }
@@ -146,7 +154,7 @@ struct UpdatesPane: View {
     // MARK: At the foot
 
     /// Known without going online: the version before this one in the changelog, unless it never came out.
-    private var before: String? { updater.previous?.version ?? Edition.own.first { Updater.isNewer(Updater.version, than: $0.version) && ($0.remark.isEmpty || $0.version == "1.0.0") }?.version }
+    private var before: String? { updater.previous?.version ?? Edition.own.first { Updater.isNewer(Updater.version, than: $0.version) && $0.isReleased }?.version }
 
     @ViewBuilder private var back: some View {
         let from = Updater.wentBackFrom
@@ -163,19 +171,28 @@ struct UpdatesPane: View {
     }
 }
 
-/// The icon says what kind of change it is, and its name when the pointer rests on it.
-private struct ChangeLine: View {
-    var change: Change
+/// What kind of change it is, said once, and beside it the lines of that kind.
+private struct KindOfChange: View {
+    var kind: Change.Kind?, changes: [Change]
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Group {
-                if let kind = change.kind { IconView(kind.icon).foregroundStyle(Color(nsColor: kind.ink)).hint(Hint(text: kind.rawValue, edge: .leading, tint: kind.ink), isSpoken: false) }
-                else { Circle().fill(Ink.detail).frame(width: 4, height: 4) }
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let kind {
+                    IconView(kind.icon, .condensed).foregroundStyle(Color(nsColor: kind.ink)).frame(width: 10, height: 12).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                    Text(kind.rawValue).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: Ink.words(kind.ink))).lineLimit(1).fixedSize()
+                } else { Text(" ").font(.system(size: 11)) }
             }
-            .frame(width: 20, height: 12).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
-            Text(change.styled).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .frame(width: 76, alignment: .leading).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Circle().fill(Ink.detail.opacity(0.6)).frame(width: 4, height: 4).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+                        Text(change.styled).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel([kind?.rawValue, String(change.styled.characters)].compactMap { $0 }.joined(separator: ": "))
+                }
+            }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([change.kind?.rawValue, String(change.styled.characters)].compactMap { $0 }.joined(separator: ": "))
     }
 }

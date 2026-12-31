@@ -406,14 +406,13 @@ struct ShortcutField: View {
                 Text(label)
                     // Quieter than a shortcut that is set, but never as faint as a button that can't be used.
                     .foregroundStyle(isRecording || shortcut == nil ? Ink.detail : .primary)
-                    .frame(minWidth: 118)
+                    // Without a shortcut there is nothing to remove, and the field takes that room too.
+                    .frame(minWidth: shortcut == nil ? 148 : 118)
             }
             .hint(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
             .accessibilityLabel("\(action.title) shortcut")
             .accessibilityValue(shortcut?.symbols.joined() ?? "None")
-            RemoveButton(name: "Remove shortcut", hint: "Remove this shortcut") { preferences.shortcuts[action] = nil; stop() }
-                .opacity(shortcut == nil ? 0 : 1)
-                .disabled(shortcut == nil)
+            if shortcut != nil { RemoveButton(name: "Remove shortcut", hint: "Remove this shortcut", isTwin: true) { preferences.shortcuts[action] = nil; stop() } }
         }
         .onDisappear { stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }

@@ -4,13 +4,13 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
-- Improved: The minus buttons in Settings light up in red under the pointer, so they look like the buttons they are.
-- Improved: The changelog has an order now, new things first. It also has more room, since the banner above it is half as tall.
+- Improved: The minus buttons in Settings turn red under the pointer. The one beside a shortcut looks like a button now.
+- Improved: The changelog is easier to read. New things come first, every version has its date, and the banner above it is gone.
 - Fixed: You can read "Clear History" now. It was red on red.
 - Fixed: Leaving out symbols no longer takes the bullets of a list with it. They have their own switch.
 - Fixed: Pluck cleans up after an update. Each one used to leave its download behind, up to 160 MB, until macOS cleared it away.
 
-## 1.6.0
+## 1.6.0 (2026-12-30)
 
 - New: **Copy an equation, paste it as LaTeX.** Download the formula reader in Settings, under Text.
 - New: **Capture and Paste** puts text right where your cursor is. Set its shortcut in Settings.
@@ -18,18 +18,18 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Updates have their own tab now.
 - Optimized: Pluck waits three seconds at most when macOS's text reader is busy.
 
-## 1.5.0
+## 1.5.0 (2026-12-30)
 
 - Optimized: Updates got a lot smaller. They're about a sixth of the size.
 - Security: Smaller updates get the same signature check.
 - Fixed: OCR an Image now reads SVGs instead of ignoring them.
 
-## 1.4.3
+## 1.4.3 (2026-12-30)
 
 - Fixed: The hyperlink box in History now opens below its button, not center stage.
 - Fixed: Button hints no longer cover open menus.
 
-## 1.4.2
+## 1.4.2 (2026-12-30, not released)
 
 - Improved: The welcome finally got the memo about dark mode.
 - Improved: Pictures in the welcome and Settings show today's selection, not the old blue one.
@@ -37,14 +37,14 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Colored words, like Allowed and Recommended, are easier to read.
 - Improved: Shortcuts uses the same names as the menu.
 - Improved: Small text is all one size, and History's bottom line is level.
-- Housekeeping: Colors and text sizes are checked automatically.
+- Upkeep: Colors and text sizes are checked automatically.
 
-## 1.4.1
+## 1.4.1 (2026-12-29, not released)
 
 - Security: Every change to Pluck is checked for stray networking and private files.
-- Housekeeping: Pluck's own tests run twice as fast.
+- Upkeep: Pluck's own tests run twice as fast.
 
-## 1.4.0
+## 1.4.0 (2026-12-28)
 
 - New: **New look, new icon.** Every icon was redrawn, and each color means one thing.
 - New: **A new History window.** Captures are grouped by day, and the ones you pin stay on top.
@@ -78,9 +78,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Fixed: Settings and History no longer drop behind other windows when you click the menu bar.
 - Fixed: Quitting Pluck while it reads leaves nothing running.
 
-## 1.3.0
-
-Never came out on its own. All of this arrived with 1.4.0.
+## 1.3.0 (2026-12-23, not released)
 
 - Improved: Settings has a new look. It resizes, and opens where you left it.
 - Improved: The arrow keys and ⌘1 to ⌘6 switch tabs.
@@ -90,9 +88,9 @@ Never came out on its own. All of this arrived with 1.4.0.
 - Improved: The language list says English, Spanish and French instead of "Latin".
 - Security: "Every app except these" no longer saves captures from the apps you listed.
 - Fixed: Light text on a clear background no longer comes out empty.
-- Housekeeping: Source Code, on About, is now called GitHub.
+- Upkeep: Source Code, on About, is now called GitHub.
 
-## 1.2.0
+## 1.2.0 (2026-12-23)
 
 - New: **Copy text from a photo or scan on your iPhone or iPad.** It's in the menu, under OCR an Image.
 - Improved: Copying from Copy Recent shows the tick, too.
@@ -108,7 +106,7 @@ Never came out on its own. All of this arrived with 1.4.0.
 - Fixed: Shortcuts with arrows or Return show in the menu.
 - Fixed: Settings stays put while you switch tabs.
 
-## 1.1.0
+## 1.1.0 (2026-12-23)
 
 - New: **Copy a table, paste it into a spreadsheet.** Pick CSV, Markdown or tabs in Settings, under Text.
 - New: **Find and replace, in Clean Up.** Your own list, applied to everything you copy.
@@ -126,7 +124,7 @@ Never came out on its own. All of this arrived with 1.4.0.
 - Security: Clean Up can't hide a password from History's rules anymore.
 - Fixed: Tall settings tabs no longer end up under the Dock.
 
-## 1.0.1
+## 1.0.1 (2026-12-22)
 
 - Improved: After an update, Pluck tells you which version you're on.
 - Optimized: Pluck no longer hoards 50 MB of emoji after a capture with color.
@@ -135,7 +133,7 @@ Never came out on its own. All of this arrived with 1.4.0.
 - Fixed: The welcome keeps asking for screen recording until you allow it.
 - Fixed: Clean Up has its icon on macOS 14.
 
-## 1.0.0
+## 1.0.0 (2026-12-22)
 
 First release.
 
