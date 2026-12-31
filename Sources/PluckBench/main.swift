@@ -112,6 +112,12 @@ func checkRest(_ tally: Tally) {
     }
     tidy("emoji left out", "Great job 🎉 see you, 👩‍💻!\n🇨🇦\n5 #1 ©", "Great job see you,!\n5 #1 ©") { $0.removesEmoji = true }
     tidy("symbols left out, money and maths kept", "★ Total → €12 × 3 ≥ 30 ⌘", "Total €12 × 3 ≥ 30") { $0.removesSymbols = true }
+    tidy("bullets stay when only symbols go", "• Bring a “warm” coat ★\n• Tickets — €12\n  ◦ window → seat\n•Snacks ★\n■ Map ⌘", "• Bring a “warm” coat\n• Tickets — €12\n  ◦ window seat\n•Snacks\n■ Map") { $0.removesSymbols = true }
+    tidy("dashes and asterisks are no symbols", "- one ★\n* two\n– three\n— four\n· five", "- one\n* two\n– three\n— four\n· five") { $0.removesSymbols = true }
+    tidy("dashes and asterisks are bullets", "- one\n* two\n– three\n— four\n· five\n*six*", "one\ntwo\nthree\nfour\nfive\n*six*") { $0.removesBullets = true }
+    tidy("a dot that is no bullet goes with the symbols", "●●●○○ Good\n•\n• ★\n● ● ●\n★ Home • News", "Good\nHome News") { $0.removesSymbols = true }
+    tidy("bullets and symbols both left out", "• one ★\n•two\n■ three\n⁃ four\n→ five", "one\ntwo\nthree\nfour\nfive") { ($0.removesSymbols, $0.removesBullets) = (true, true) }
+    tidy("a row of dots is no list", "●●●○○ Good\n■ one", "●●●○○ Good\none") { $0.removesBullets = true }
     tidy("bullets left out", "• one\n2. two\n- three\n-5 degrees\n3.14 pi", "one\ntwo\nthree\n-5 degrees\n3.14 pi") { $0.removesBullets = true }
     tidy("sentences start with a capital", "the ferry left. it was late, e.g. by an hour. iPhone users knew. see example.com. ok?", "The ferry left. It was late, e.g. by an hour. iPhone users knew. See example.com. Ok?") { $0.capitalisesSentences = true }
     tidy("a wrapped sentence stays one sentence", "the ferry leaves at nine so be at\nthe pier by half past eight. bring\na coat.", "The ferry leaves at nine so be at\nthe pier by half past eight. Bring\na coat.") { $0.capitalisesSentences = true }

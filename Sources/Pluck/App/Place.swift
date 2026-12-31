@@ -12,8 +12,8 @@ enum Place {
     static let isDriven = false, isRehearsal = false, group = ""
     #endif
     static let defaults = isRehearsal ? UserDefaults(suiteName: isDriven ? "app.pluck.rehearsal.data" + group : "app.pluck.nightly.data")! : .standard
-    /// Someone who opens the test build by hand wants to paste what it copies.
-    static let clipboard = isDriven ? NSPasteboard(name: .init("app.pluck.rehearsal" + group)) : .general
+    /// Someone who opens the test build by hand wants to paste what it copies. PLUCK_CLIPBOARD=real is for trying ⌘V in another app.
+    static let clipboard = isDriven && ProcessInfo.processInfo.environment["PLUCK_CLIPBOARD"] != "real" ? NSPasteboard(name: .init("app.pluck.rehearsal" + group)) : .general
     /// A window opens where and as large as it was left. macOS keeps that with the app's own settings, whatever `defaults` is, so a
     /// test would leave its sizes to whoever opens the test build by hand.
     @MainActor static func remember(_ window: NSWindow, _ name: String) { if !isDriven { window.setFrameAutosaveName(name) } }

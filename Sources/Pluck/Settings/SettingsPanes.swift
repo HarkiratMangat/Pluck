@@ -197,7 +197,6 @@ struct HistoryPane: View {
     @ObservedObject private var preferences = Preferences.shared
     @ObservedObject private var history = History.shared
     @ObservedObject private var exclusions = Exclusions.shared
-    @State private var isStartingOver = false
     private var kept: String { history.storage == .paused ? "not saved yet" : "saved" }
 
     var body: some View {
@@ -205,7 +204,7 @@ struct HistoryPane: View {
             if history.storage == .paused {
                 Card {
                     LabeledContent {
-                        Button("Start Over…") { isStartingOver = true }.hint("Give up the history that can’t be opened and begin a new one. You’re asked first.")
+                        Button("Start Over…") { NSAlert.ask("Start a new history?", "Captures saved before can’t be opened again.", "Start Over") { history.startOver() } }.hint("Give up the history that can’t be opened and begin a new one. You’re asked first.")
                     } label: {
                         Labelled("Saving is paused", "The keychain won’t open the key to your history. Capturing works as usual, and Pluck keeps trying.")
                     }
@@ -262,9 +261,6 @@ struct HistoryPane: View {
             }
             .disabled(preferences.historyLimit == 0)
         }
-        .confirmationDialog("Start a new history?", isPresented: $isStartingOver) {
-            Button("Start Over", role: .destructive) { history.startOver() }
-        } message: { Text("Captures saved before can’t be opened again.") }
     }
 }
 
@@ -410,17 +406,13 @@ struct ShortcutField: View {
                 Text(label)
                     // Quieter than a shortcut that is set, but never as faint as a button that can't be used.
                     .foregroundStyle(isRecording || shortcut == nil ? Ink.detail : .primary)
-                    .frame(minWidth: 118)
+                    // Without a shortcut there is nothing to remove, and the field takes that room too.
+                    .frame(minWidth: shortcut == nil ? 148 : 118)
             }
             .hint(isRecording ? "Esc to keep the old one, Delete to remove it" : "Click, then press the keys you want")
             .accessibilityLabel("\(action.title) shortcut")
             .accessibilityValue(shortcut?.symbols.joined() ?? "None")
-            Button { preferences.shortcuts[action] = nil; stop() } label: { ControlIcon(.remove).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .foregroundStyle(Ink.detail)
-                .opacity(shortcut == nil ? 0 : 1)
-                .disabled(shortcut == nil)
-                .accessibilityLabel("Remove shortcut").hint("Remove this shortcut", isSpoken: false)
+            if shortcut != nil { RemoveButton(name: "Remove shortcut", hint: "Remove this shortcut", isTwin: true) { preferences.shortcuts[action] = nil; stop() } }
         }
         .onDisappear { stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
@@ -528,7 +520,6 @@ private struct ParcelRow<Ready: View>: View {
     /// What there is to set once it is here.
     @ViewBuilder var ready: Ready
     @ObservedObject private var preferences = Preferences.shared
-    @State private var isRemoving = false
     private var size: Int { download.parcel.size }
 
     var body: some View {
@@ -550,10 +541,7 @@ private struct ParcelRow<Ready: View>: View {
             } label: { Labelled(name, n > 0 ? "Stopped at \(Parcel.said(n)). \(why)" : "The download didn’t start. \(why)") }
         case .ready:
             ready
-            LabeledContent { Button("Remove…") { isRemoving = true }.hint("Delete \(what). You’re asked first.") } label: { Labelled(what.prefix(1) == "t" ? what.dropFirst(4).prefix(1).uppercased() + what.dropFirst(5) : what, "\(Parcel.said(size)) on this Mac.") }
-                .confirmationDialog("Remove \(what)?", isPresented: $isRemoving) {
-                    Button("Remove", role: .destructive) { download.remove() }
-                } message: { Text("You can download it again at any time.") }
+            LabeledContent { Button("Remove…") { NSAlert.ask("Remove \(what)?", "You can download it again at any time.", "Remove") { download.remove() } }.hint("Delete \(what). You’re asked first.") } label: { Labelled(what.prefix(1) == "t" ? what.dropFirst(4).prefix(1).uppercased() + what.dropFirst(5) : what, "\(Parcel.said(size)) on this Mac.") }
         }
     }
 

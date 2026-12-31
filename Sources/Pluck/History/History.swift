@@ -172,7 +172,7 @@ final class History: ObservableObject {
         alert.messageText = "Clear all saved captures?"
         alert.informativeText = "This can’t be undone." + (hasBoth ? " Pinned captures stay." : "")
         if hasBoth { box.sizeToFit(); alert.accessoryView = box }
-        alert.addButton(withTitle: "Clear History").hasDestructiveAction = true
+        alert.addRemoval("Clear History")
         alert.addButton(withTitle: "Cancel")
         let answer: (NSApplication.ModalResponse) -> Void = { [self] in
             guard $0 == .alertFirstButtonReturn else { return }

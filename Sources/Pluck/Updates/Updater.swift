@@ -20,6 +20,8 @@ final class Updater: ObservableObject {
         var isSecurityFix = false
         /// The points of its notes, as they are written on GitHub.
         var notes: [String] = []
+        /// When it came out, in UTC: "2026-12-30".
+        var day = ""
     }
     enum State: Equatable {
         case idle, checking, current, available(Release), downloading(Release, Double), installing(Release), failed(String)
@@ -33,6 +35,7 @@ final class Updater: ObservableObject {
     @Published private(set) var isRiskyToGoBack = false
     /// The newest version, kept so that it is still known after a restart, and the one that isn't wanted.
     @Published private(set) var found = Place.defaults.string(forKey: "foundVersion")
+    private var workshop: URL?
     @Published private(set) var skipped = Place.defaults.string(forKey: "skippedVersion")
     /// What was to be installed when it failed.
     private var tried: Release?
@@ -42,14 +45,6 @@ final class Updater: ObservableObject {
     var waiting: String? { found.flatMap { Self.isNewer($0, than: Self.version) && $0 != skipped ? $0 : nil } }
     var isSkipped: Bool { if case .available(let r) = state { r.version == skipped } else { false } }
     var isBusy: Bool { switch state { case .checking, .downloading, .installing: true; default: false } }
-    /// The version all of it is about.
-    var subject: String {
-        switch state {
-        case .available(let r), .downloading(let r, _), .installing(let r): r.version
-        case .failed where tried != nil: tried!.version
-        default: waiting ?? Self.version
-        }
-    }
     /// Having gone back once, the only way is forward.
     static var wentBackFrom: String? { Place.defaults.string(forKey: "wentBackFrom").flatMap { isNewer($0, than: version) ? $0 : nil } }
 
@@ -174,7 +169,7 @@ final class Updater: ObservableObject {
     private static func releases() async throws -> [Release] {
         struct Reply: Decodable {
             struct Asset: Decodable { var name: String, size: Int, digest: String?, browser_download_url: URL }
-            var tag_name: String, html_url: URL, assets: [Asset], body: String?, draft: Bool?, prerelease: Bool?
+            var tag_name: String, html_url: URL, assets: [Asset], body: String?, draft: Bool?, prerelease: Bool?, published_at: String?
         }
         let (data, response) = try await session().data(from: feed)
         #if DEBUG
@@ -195,7 +190,7 @@ final class Updater: ObservableObject {
             let light = mark.flatMap { mark in reply.assets.first { $0.name.hasPrefix("in-app-update-") && $0.name.hasSuffix("-\(mark).zip") } }
             return Release(version: reply.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v")), page: reply.html_url, whole: file(whole), light: light.map(file),
                            isSecurityFix: reply.body?.range(of: #"(?m)^\W*Security fix\b"#, options: .regularExpression) != nil,
-                           notes: (reply.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) })
+                           notes: (reply.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }, day: String((reply.published_at ?? "").prefix(10)))
         }
         .sorted { isNewer($0.version, than: $1.version) }
     }
@@ -228,7 +223,8 @@ final class Updater: ObservableObject {
         state = .downloading(release, 0)
         work = Task {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
-            defer { try? FileManager.default.removeItem(at: folder) }
+            workshop = folder
+            defer { sweep() }
             do {
                 let home = try Self.replaceableHome()
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -249,6 +245,13 @@ final class Updater: ObservableObject {
                 Self.relaunch(home)
             } catch { fail(error) }
         }
+    }
+
+    /// The download and what was unpacked from it. Also called when Pluck quits: `terminate` never comes back
+    /// to the `defer` above, so until 2026-12-31 every update left up to 160 MB behind.
+    func sweep() {
+        if let workshop { try? FileManager.default.removeItem(at: workshop) }
+        workshop = nil
     }
 
     /// Downloads one of the two files and leaves a checked app, ready to take this one's place.
@@ -379,7 +382,7 @@ final class Updater: ObservableObject {
         if what == "idle" { state = .idle; news = []; found = nil; return }
         if news.isEmpty {
             let file = Release.File(url: Self.home, size: 8_600_000, sha256: nil)
-            news = [Release(version: "1.6.0", page: Self.home, whole: file, notes: Edition.own.first { $0.version == "Next" }?.changes.map { ($0.kind.map { $0.rawValue + ": " } ?? "") + $0.text } ?? [])]
+            news = [Release(version: "1.6.0", page: Self.home, whole: file, notes: Edition.own.first { $0.version == "Next" }?.changes.map { ($0.kind.map { $0.rawValue + ": " } ?? "") + $0.text } ?? [], day: "2026-12-30")]
             previous = Release(version: "1.4.3", page: Self.home, whole: file)
         }
         let r = news[0]

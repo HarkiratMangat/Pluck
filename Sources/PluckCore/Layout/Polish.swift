@@ -77,8 +77,14 @@ public struct Polish: Equatable, Sendable {
         return u.properties.generalCategory == .otherSymbol
     }
 
-    /// Nil when nothing but decoration was on the line.
+    /// A dot or square that starts an item, with the room around it. Several in a row are a score or a drawing.
+    private static let bullet = #"^\s*(?:[•‣◦⁃∙▪▫]\s*|[●○■□]\s+)(?=[^\s•‣◦⁃∙▪▫●○■□])"#
+
+    /// Nil when nothing but decoration was on the line. A bullet is no decoration: it has its own switch.
     private func strip(_ line: String, isCode: Bool) -> String? {
+        if let mark = line.range(of: Self.bullet, options: .regularExpression) {
+            return strip(String(line[mark.upperBound...]), isCode: isCode).map { line[mark] + $0 }
+        }
         let kept = line.filter { !(removesEmoji && Self.isEmoji($0) || removesSymbols && Self.isSymbol($0)) }
         guard kept.count != line.count else { return line }
         let indent = kept.prefix { $0 == " " || $0 == "\t" }
@@ -90,7 +96,8 @@ public struct Polish: Equatable, Sendable {
 
     /// "J. Smith" is a name, so a capital counts only with a bracket.
     private static func withoutBullet(_ line: String) -> String {
-        line.replacingOccurrences(of: #"^\s*([•◦▪‣●○–—*·☐☑✓✔➤➜→-]|\(?\d{1,3}[.)]|\(?[a-zA-Z]\)|[a-z]\.)\s+(?=\S)"#, with: "", options: .regularExpression)
+        if let mark = line.range(of: bullet, options: .regularExpression) { return String(line[mark.upperBound...]) }
+        return line.replacingOccurrences(of: #"^\s*([–—*·☐☑✓✔➤➜→-]|\(?\d{1,3}[.)]|\(?[a-zA-Z]\)|[a-z]\.)\s+(?=\S)"#, with: "", options: .regularExpression)
     }
 
     private static func plain(_ line: String) -> String {
