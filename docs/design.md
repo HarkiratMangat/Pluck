@@ -10,7 +10,14 @@ How Pluck looks, moves, sounds and speaks. Read it before changing anything peop
 
 All of it is built, and was used on macOS 14 and 27. Not tried yet: Apple's Writing Tools, a swipe on a trackpad, a second display, macOS 15, and VoiceOver.
 
-Nothing in the design is settled but not built, and nothing is open. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
+**Settled on 2026-12-31, not built yet,** for the Updates tab and the changelog in it:
+
+- No banner. The first row of the card is the ruled paper, 60 high, fading in from the middle to the right, with the version number in teal: "You have Pluck **1.6.0**", "Pluck **1.6.0** is ready". Turned down: a banner of 64 or less, a plain row, a row with Pluck's icon.
+- Beside a version the day it came out, in UTC, 11 in `detail`, and 17 of room below them.
+- A kind is said once, with its small icon (condensed) and its name beside it, and its lines stand to the right with a small quiet dot (4, `detail` at 60%) before each. "Housekeeping" gets a shorter name.
+- Removing a shortcut stays a button of its own beside the field, never an x inside it.
+
+Open: the look of a kind's label (tag, pill or no box), the shorter name, and the look of the remove button. On 2026-12-29 the app was compared with this page, and what differed was settled, one by one. `scripts/check-design.py` keeps the colours and text sizes from drifting apart again.
 
 ## The idea
 

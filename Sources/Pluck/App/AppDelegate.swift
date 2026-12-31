@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { Windows.shared.isQuitting = true; return .terminateNow }
-    func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Sharing.shared.stop() }
+    func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop() }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func perform(_ action: Action) {

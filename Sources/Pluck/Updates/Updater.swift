@@ -33,6 +33,7 @@ final class Updater: ObservableObject {
     @Published private(set) var isRiskyToGoBack = false
     /// The newest version, kept so that it is still known after a restart, and the one that isn't wanted.
     @Published private(set) var found = Place.defaults.string(forKey: "foundVersion")
+    private var workshop: URL?
     @Published private(set) var skipped = Place.defaults.string(forKey: "skippedVersion")
     /// What was to be installed when it failed.
     private var tried: Release?
@@ -228,7 +229,8 @@ final class Updater: ObservableObject {
         state = .downloading(release, 0)
         work = Task {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Pluck-\(UUID().uuidString)")
-            defer { try? FileManager.default.removeItem(at: folder) }
+            workshop = folder
+            defer { sweep() }
             do {
                 let home = try Self.replaceableHome()
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -249,6 +251,13 @@ final class Updater: ObservableObject {
                 Self.relaunch(home)
             } catch { fail(error) }
         }
+    }
+
+    /// The download and what was unpacked from it. Also called when Pluck quits: `terminate` never comes back
+    /// to the `defer` above, so until 2026-12-31 every update left up to 160 MB behind.
+    func sweep() {
+        if let workshop { try? FileManager.default.removeItem(at: workshop) }
+        workshop = nil
     }
 
     /// Downloads one of the two files and leaves a checked app, ready to take this one's place.

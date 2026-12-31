@@ -8,6 +8,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: The changelog has an order now, new things first. It also has more room, since the banner above it is half as tall.
 - Fixed: You can read "Clear History" now. It was red on red.
 - Fixed: Leaving out symbols no longer takes the bullets of a list with it. They have their own switch.
+- Fixed: Pluck cleans up after an update. Each one used to leave its download behind, up to 160 MB, until macOS cleared it away.
 
 ## 1.6.0
 
