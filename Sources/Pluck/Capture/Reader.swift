@@ -126,7 +126,12 @@ enum CommandLineReader {
 
         """
 
-    private static func complain(_ text: String) { FileHandle.standardError.write(Data("pluck: \(text)\n".utf8)) }
+    private static func complain(_ text: String) { FileHandle.standardError.write(Data("pluck: \(harmless(text))\n".utf8)) }
+
+    /// A code or a file name can hold characters that Terminal would obey instead of showing them.
+    private static func harmless(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control || $0 == "\n" || $0 == "\t" }))
+    }
 
     static func run(_ arguments: [String]) async -> Int32 {
         if arguments.first == "--version" { print(await MainActor.run { Updater.version }); return 0 }
@@ -152,7 +157,7 @@ enum CommandLineReader {
                 } catch { complain("\(label): \(error.localizedDescription)"); broke = true; failed = true }
             }
             if pages.isEmpty { if !broke { complain("\(label) isn’t a picture Pluck can open") }; failed = true; continue }
-            let all = pages.count == 1 ? text[0] : Page(joining: pages).text(options)
+            let all = harmless(pages.count == 1 ? text[0] : Page(joining: pages).text(options))
             guard !all.isEmpty else { continue }
             print(hasPrinted ? "\n" + all : all)
             hasPrinted = true
