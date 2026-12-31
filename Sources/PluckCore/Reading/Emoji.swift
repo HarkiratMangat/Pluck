@@ -11,7 +11,11 @@ final class EmojiReader: @unchecked Sendable {
         /// Blank pixels between the picture and whatever stands left and right of it.
         var before: CGFloat, after: CGFloat
     }
-    private struct Spot { var rect: CGRect, paper: SIMD3<Float>, before: CGFloat, after: CGFloat }
+    private struct Spot: Hashable {
+        var rect: CGRect, paper: SIMD3<Float>, before: CGFloat, after: CGFloat
+        /// Whether there is strong colour in its row.
+        var isAmongColour: Bool
+    }
 
     static let shared = EmojiReader()
     private static let side = 20, coarse = 5
@@ -91,7 +95,8 @@ final class EmojiReader: @unchecked Sendable {
         list += ["❤️‍🔥", "❤️‍🩹", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️", "🐻‍❄️", "🐈‍⬛", "🐕‍🦺", "👁️‍🗨️", "😮‍💨", "😵‍💫", "😶‍🌫️", "🐦‍⬛", "🐦‍🔥", "🍋‍🟩", "🍄‍🟫", "⛓️‍💥", "🙂‍↔️", "🙂‍↕️",
                  "👨‍👩‍👦", "👨‍👩‍👧", "👨‍👩‍👧‍👦", "👩‍❤️‍👨", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🏴󠁧󠁢󠁷󠁬󠁳󠁿"]
         list += "0123456789#*".map { "\($0)\u{FE0F}\u{20E3}" }
-        for region in Locale.Region.isoRegions.map(\.identifier) + ["EU", "UN", "XK"] where region.count == 2 && region.allSatisfy({ $0.isASCII && $0.isLetter }) {
+        let sameFlag = ["BV", "CP", "DG", "EA", "HM", "MF", "SJ", "UM"]  // As Norway, France, the Chagos Islands, Spain, Australia and the United States.
+        for region in Locale.Region.isoRegions.map(\.identifier) + ["EU", "UN", "XK"] where region.count == 2 && !sameFlag.contains(region) && region.allSatisfy({ $0.isASCII && $0.isLetter }) {
             list.append(String(String.UnicodeScalarView(region.unicodeScalars.map { Unicode.Scalar(0x1F1E6 + $0.value - 65)! })))
         }
         var seen = Set<String>()
@@ -130,16 +135,18 @@ final class EmojiReader: @unchecked Sendable {
     /// Averages a rectangle of four-byte pixels down to side × side.
     private static func sample(_ p: UnsafePointer<UInt8>, _ width: Int, _ height: Int, _ r: CGRect) -> [Float] {
         var out = [Float](repeating: 0, count: side * side * 4)
+        // A big one says enough with every second or third pixel.
+        let skip = max(1, Int(min(r.width, r.height)) / 60)
         let sx = Float(r.width) / Float(side), sy = Float(r.height) / Float(side), ox = Float(r.minX), oy = Float(r.minY)
         for j in 0..<side {
             let a = oy + Float(j) * sy, b = a + sy
             for i in 0..<side {
                 let c = ox + Float(i) * sx, d = c + sx
                 var sum = SIMD4<Float>(), weight: Float = 0
-                for y in max(0, Int(a))...min(height - 1, max(Int(a), Int(b.rounded(.up)) - 1)) {
+                for y in stride(from: max(0, Int(a)), through: min(height - 1, max(Int(a), Int(b.rounded(.up)) - 1)), by: skip) {
                     let wy = min(b, Float(y + 1)) - max(a, Float(y))
                     guard wy > 0 else { continue }
-                    for x in max(0, Int(c))...min(width - 1, max(Int(c), Int(d.rounded(.up)) - 1)) {
+                    for x in stride(from: max(0, Int(c)), through: min(width - 1, max(Int(c), Int(d.rounded(.up)) - 1)), by: skip) {
                         let w = wy * (min(d, Float(x + 1)) - max(c, Float(x)))
                         guard w > 0 else { continue }
                         let q = p + (y * width + x) * 4
@@ -170,22 +177,55 @@ final class EmojiReader: @unchecked Sendable {
         var strips = rows.filter { $0.height >= 9 }.map { box in
             box.bounds.insetBy(dx: -CGFloat(box.height) * 3, dy: -CGFloat(box.height) * 0.12).intersection(sheet).integral
         }
+        strips = strips.flatMap { Self.bands(in: image, $0) }
         strips += Self.colourfulRows(image, outside: rows.map(\.bounds))
-        let spots = strips.flatMap { strip in [36, 12, 4].flatMap { Self.spots(in: image, strip, contrast: $0) } }
+        var places = Set<Spot>()
+        let spots = Self.each(strips) { Self.spots(in: image, $0) }.flatMap { $0 }.filter { places.insert($0).inserted }
         guard !spots.isEmpty else { return [] }
         prepare()
         lock.lock(); defer { lock.unlock() }
         // Several guesses can cover the same picture. The closest match wins.
         var found: [Match] = []
-        for m in spots.compactMap({ match(image, $0) }).sorted(by: { $0.distance < $1.distance })
+        for m in Self.each(spots, { self.match(image, $0) }).compactMap({ $0 }).sorted(by: { $0.distance < $1.distance })
         where !found.contains(where: { $0.rect.intersects(m.rect.insetBy(dx: m.rect.width * 0.2, dy: m.rect.height * 0.2)) }) { found.append(m) }
         return found.sorted { $0.rect.minX < $1.rect.minX }
+    }
+
+    /// All at once, on as many cores as there are.
+    private static func each<A, B>(_ list: [A], _ work: (A) -> B) -> [B] {
+        guard list.count > 1 else { return list.map(work) }
+        return [B](unsafeUninitializedCapacity: list.count) { out, count in
+            nonisolated(unsafe) let base = out.baseAddress!, list = list, work = work
+            DispatchQueue.concurrentPerform(iterations: list.count) { (base + $0).initialize(to: work(list[$0])) }
+            count = list.count
+        }
     }
 
     /// Emoji stacked in a column are sometimes taken for one tall line. That is no row to put them in.
     static func isRow(_ box: TextBox) -> Bool { box.angle == 0 && box.height < box.width * 1.15 }
 
     private static func isColourful(_ p: UnsafePointer<UInt8>) -> Bool { max(p[0], p[1], p[2]) - min(p[0], p[1], p[2]) > 60 }
+
+    /// A block of nothing but emoji is taken for one tall line. Cut where whole rows are blank, it is several.
+    private static func bands(in image: PixelImage, _ strip: CGRect) -> [CGRect] {
+        let (x0, y0, w, h) = (Int(strip.minX), Int(strip.minY), Int(strip.width), Int(strip.height))
+        guard h >= 44, w < h * 8 else { return [strip] }
+        return image.pixels.withUnsafeBufferPointer { src in
+            var bands: [CGRect] = [], start: Int?
+            for y in 0...h {
+                var isBlank = true
+                if y < h {
+                    let first = src.baseAddress! + ((y0 + y) * image.width + x0) * 4
+                    for x in stride(from: 1, to: w, by: 1) where isBlank { let p = first + x * 4; if abs(Int(p[0]) - Int(first[0])) + abs(Int(p[1]) - Int(first[1])) + abs(Int(p[2]) - Int(first[2])) > 36 { isBlank = false } }
+                }
+                if !isBlank { if start == nil { start = y }; continue }
+                guard let from = start else { continue }
+                start = nil
+                if y - from >= 12 { bands.append(CGRect(x: x0, y: y0 + max(0, from - 2), width: w, height: min(h, y + 2) - max(0, from - 2))) }
+            }
+            return bands.count > 1 ? bands : [strip]
+        }
+    }
 
     /// Bands of rows that hold strong colour but no text, no taller than an emoji would be.
     private static func colourfulRows(_ image: PixelImage, outside text: [CGRect]) -> [CGRect] {
@@ -207,20 +247,48 @@ final class EmojiReader: @unchecked Sendable {
         }
     }
 
-    /// Solid, roughly square stretches with some colour, between blank columns. Letters are thinner, even in coloured text.
-    private static func spots(in image: PixelImage, _ strip: CGRect, contrast: Int) -> [Spot] {
+    /// Solid, roughly square stretches that look like a picture, between blank columns. Letters are thinner, even in coloured text.
+    private static func spots(in image: PixelImage, _ strip: CGRect) -> [Spot] {
         let (x0, y0, w, h) = (Int(strip.minX), Int(strip.minY), Int(strip.width), Int(strip.height))
-        guard h >= 10, w >= 8 else { return [] }
+        guard (10...600).contains(h), w >= 8 else { return [] }
         return image.pixels.withUnsafeBufferPointer { src -> [Spot] in
-            func pixel(_ x: Int, _ y: Int) -> UnsafePointer<UInt8> { src.baseAddress! + (y * image.width + x) * 4 }
-            // Any strong colour at all? Most text has none, and then there is nothing to do.
-            var colourful = 0
-            for y in stride(from: y0, to: y0 + h, by: 2) { for x in stride(from: x0, to: x0 + w, by: 2) where isColourful(pixel(x, y)) { colourful += 1 } }
-            guard colourful * 4 >= max(12, h * h / 12) else { return [] }
-            var counts: [UInt32: Int] = [:]
-            for y in stride(from: y0, to: y0 + h, by: 3) { for x in stride(from: x0, to: x0 + w, by: 3) { let p = pixel(x, y); counts[UInt32(p[0]) | UInt32(p[1]) << 8 | UInt32(p[2]) << 16, default: 0] += 1 } }
-            let usual = counts.max { $0.value < $1.value }!.key
-            let paper = SIMD3<Int>(Int(usual & 255), Int(usual >> 8 & 255), Int(usual >> 16 & 255))
+            let row = image.width * 4, first = src.baseAddress! + y0 * row + x0 * 4
+            // The paper and the ink are the two most common colours.
+            var counts = [Int32](repeating: 0, count: 4096)
+            for y in stride(from: 0, to: h, by: 3) { var p = first + y * row; for _ in stride(from: 0, to: w, by: 3) { counts[Int(p[0] >> 4) | Int(p[1] >> 4) << 4 | Int(p[2] >> 4) << 8] += 1; p += 12 } }
+            func usual() -> SIMD3<Int32> {
+                let k = counts.indices.max { counts[$0] < counts[$1] }!
+                counts[k] = 0
+                return SIMD3(Int32(k & 15), Int32(k >> 4 & 15), Int32(k >> 8)) &* 16 &+ 8
+            }
+            let rough = usual(), ink = usual()
+            func off(_ p: UnsafePointer<UInt8>, _ c: SIMD3<Int32>) -> Int32 { abs(Int32(p[0]) - c.x) + abs(Int32(p[1]) - c.y) + abs(Int32(p[2]) - c.z) }
+            /// Part of an even area that is neither paper nor ink. Letters have none: between the two they only have edges.
+            func isShade(_ p: UnsafePointer<UInt8>) -> Bool {
+                func step(_ q: UnsafePointer<UInt8>) -> Int32 { abs(Int32(p[0]) - Int32(q[0])) + abs(Int32(p[1]) - Int32(q[1])) + abs(Int32(p[2]) - Int32(q[2])) }
+                return off(p, rough) > 60 && off(p, ink) > 60 && step(p + 4) < 24 && step(p + row) < 24
+            }
+            var colourful = 0, shades = 0
+            for y in stride(from: 0, to: h - 1, by: 2) {
+                var p = first + y * row
+                for _ in stride(from: 0, to: w - 1, by: 2) { if isColourful(p) { colourful += 1 } else if isShade(p) { shades += 1 }; p += 8 }
+            }
+            // Most text has neither, and then there is nothing to do.
+            let isAmongColour = colourful * 4 >= max(12, h * h / 12)
+            guard isAmongColour || (colourful + shades) * 4 >= max(12, h * h / 40) else { return [] }
+            var sum = SIMD3<Int>(), count = 0
+            for y in stride(from: 0, to: h, by: 3) { var p = first + y * row; for _ in stride(from: 0, to: w, by: 3) {
+                if p[0] >> 4 == rough.x >> 4, p[1] >> 4 == rough.y >> 4, p[2] >> 4 == rough.z >> 4 { sum &+= SIMD3(Int(p[0]), Int(p[1]), Int(p[2])); count += 1 }
+                p += 12
+            } }
+            let paper = SIMD3((sum.x + count / 2) / count, (sum.y + count / 2) / count, (sum.z + count / 2) / count)
+            return [36, 12, 4].flatMap { spots(in: image, src.baseAddress!, (x0, y0, w, h), contrast: $0, paper, isAmongColour, isShade) }
+        }
+    }
+
+    private static func spots(in image: PixelImage, _ base: UnsafePointer<UInt8>, _ strip: (Int, Int, Int, Int), contrast: Int, _ paper: SIMD3<Int>, _ isAmongColour: Bool, _ isShade: (UnsafePointer<UInt8>) -> Bool) -> [Spot] {
+            let (x0, y0, w, h) = strip
+            func pixel(_ x: Int, _ y: Int) -> UnsafePointer<UInt8> { base + (y * image.width + x) * 4 }
             func isInk(_ x: Int, _ y: Int) -> Bool { let p = pixel(x, y); return abs(Int(p[0]) - paper.x) + abs(Int(p[1]) - paper.y) + abs(Int(p[2]) - paper.z) > contrast }
             var columns = [Bool](repeating: false, count: w)
             for y in y0..<(y0 + h) { for x in 0..<w where !columns[x] && isInk(x0 + x, y) { columns[x] = true } }
@@ -237,7 +305,7 @@ final class EmojiReader: @unchecked Sendable {
                 for y in 0..<h { for k in from..<to where isInk(x0 + k, y0 + y) {
                     inked[y] += 1
                     let p = pixel(x0 + k, y0 + y)
-                    if max(p[0], p[1], p[2]) - min(p[0], p[1], p[2]) > 50 { coloured[y] += 1 }
+                    if max(p[0], p[1], p[2]) - min(p[0], p[1], p[2]) > 50 || y0 + y + 1 < image.height && isShade(p) { coloured[y] += 1 }
                 } }
                 let before = CGFloat(first > 0 ? from - pieces[first - 1].upperBound : 999), after = CGFloat(last + 1 < pieces.count ? pieces[last + 1].lowerBound - to : 999)
                 // The strip can hold more than one row of emoji, one above the other.
@@ -247,14 +315,14 @@ final class EmojiReader: @unchecked Sendable {
                     guard let start = top else { continue }
                     top = nil
                     let height = y - start, ink = inked[start..<y].reduce(0, +), colour = coloured[start..<y].reduce(0, +)
-                    guard height >= 9, height * 10 >= h * 2, ink * 100 >= width * height * 22, colour * 100 >= ink * 6 else { continue }
+                    guard height >= 9, height * 10 >= h * 2, ink * 100 >= width * height * 12, colour * 100 >= ink * 2 else { continue }
                     // Emoji set side by side can touch.
                     let n = max(1, Int((Double(width) / Double(height)).rounded()))
                     guard first == last || n == 1 else { continue }
                     for k in 0..<n {
                         let step = CGFloat(width) / CGFloat(n)
                         result.append(Spot(rect: CGRect(x: CGFloat(x0 + from) + step * CGFloat(k), y: CGFloat(y0 + start), width: step, height: CGFloat(height)),
-                                           paper: SIMD3<Float>(paper) / 255, before: k == 0 ? before : 0, after: k == n - 1 ? after : 0))
+                                           paper: SIMD3<Float>(paper) / 255, before: k == 0 ? before : 0, after: k == n - 1 ? after : 0, isAmongColour: isAmongColour))
                     }
                 }
             }
@@ -264,7 +332,6 @@ final class EmojiReader: @unchecked Sendable {
                 for j in i + 1..<max(i + 1, min(i + 4, pieces.count)) where pieces[j].upperBound - pieces[i].lowerBound <= h * 3 / 2 { consider(i, j) }
             }
             return result
-        }
     }
 
     private func match(_ image: PixelImage, _ spot: Spot) -> Match? {
@@ -290,30 +357,70 @@ final class EmojiReader: @unchecked Sendable {
             }
         }
         best.sort { $0.1 < $1.1 }
-        var winner: (Int, Float)?
-        fine.withUnsafeBufferPointer { all in
-            seen.withUnsafeBufferPointer { s in
-                var one = [Float](repeating: 0, count: n * 4)
-                for (i, _) in best.prefix(40) {
-                    vDSP_vfltu8(all.baseAddress! + i * n * 4, 1, &one, 1, vDSP_Length(n * 4))
-                    vDSP.multiply(1 / 255, one, result: &one)
-                    let d = distance(s.baseAddress!, one, n, .infinity)
-                    if d < winner?.1 ?? .infinity { winner = (i, d) }
-                }
-            }
-        }
-        // Greyish pictures, a mouse or a moon, are close to any round letter on a grey tint. They have to match exactly.
-        if let (i, d) = winner, d > 0.06, colourless[i] { return nil }
-        guard let (i, d) = winner, d < (r.height < 16 && aspect > 1.2 ? 0.165 : r.height < 24 ? 0.135 : 0.118) else { return nil }
-        // In a photo there are dull patches everywhere, and on them a pale picture such as a cobweb is never far off. A real one has
-        // to fit better than one flat colour would. Measured: all of 779 invented ones went, and 4 in 1000 real ones.
         var mean = SIMD3<Float>(), spread: Float = 0
         for k in 0..<n { mean += SIMD3(seen[k * 4], seen[k * 4 + 1], seen[k * 4 + 2]) / Float(n) }
         for k in 0..<n { let off = SIMD3(seen[k * 4], seen[k * 4 + 1], seen[k * 4 + 2]) - mean; spread += (off * off).sum() }
-        guard d < 0.9 * (spread / Float(n * 3)).squareRoot() else { return nil }
+        spread = (spread / Float(n * 3)).squareRoot()
+        // The closest few, then each of them with the edges moved a little: on the screen they seldom fall on whole pixels.
+        var close: [(Int, Float, CGRect)] = []
+        fine.withUnsafeBufferPointer { all in
+            var one = [Float](repeating: 0, count: n * 4)
+            func load(_ i: Int) {
+                vDSP_vfltu8(all.baseAddress! + i * n * 4, 1, &one, 1, vDSP_Length(n * 4))
+                vDSP.multiply(1 / 255, one, result: &one)
+            }
+            for (i, _) in best.prefix(40) { load(i); close.append((i, distance(seen, one, n, .infinity), r)) }
+            close.sort { $0.1 < $1.1 }
+            guard let first = close.first?.1, first > 0.03, first < 0.24, first < 0.85 * spread else { return }
+            let step = max(0.5, r.height / 60), sheet = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            close = close.prefix(while: { $0.1 < first * 1.8 }).prefix(6).map { i, d, _ in
+                load(i)
+                var (d, at) = (d, r)
+                for _ in 0..<2 {
+                    let before = d
+                    for edge in 0..<4 { for by in [-2, -1, 1, 2] as [CGFloat] {
+                        var to = at
+                        switch edge {
+                        case 0: to.origin.x += by * step; to.size.width -= by * step
+                        case 1: to.size.width += by * step
+                        case 2: to.origin.y += by * step; to.size.height -= by * step
+                        default: to.size.height += by * step
+                        }
+                        guard sheet.contains(to), to.width >= 6, to.height >= 6 else { continue }
+                        let e = distance(image.pixels.withUnsafeBufferPointer { Self.sample($0.baseAddress!, image.width, image.height, to) }, one, n, d * d * Float(n * 3))
+                        if e < d { (d, at) = (e, to) }
+                    } }
+                    if d == before { break }
+                }
+                return (i, d, at)
+            }.sorted { $0.1 < $1.1 }
+        }
+        let winner = close.first.map { ($0.0, $0.1) }
+        guard let (i, d) = winner, d < 0.16 else { return nil }
+        // How far it is off, measured against how much there is to see: letters and patches of a photo have little, and on them a
+        // pale picture such as a cobweb is never far off. Measured on 1,246 real ones and 29,449 others, in 222 pictures without any.
+        let off = d / max(spread, 1e-4), height = r.height
+        if isPlain(i) {
+            // Squares, dots and crosses are what windows are made of.
+            guard height >= 15, off < 0.25, !colourless[i] || spot.isAmongColour && d < 0.06 else { return nil }
+        } else if colourless[i] {
+            guard height >= 15, off < (height < 24 ? 0.32 : 0.27) else { return nil }
+        } else {
+            guard off < (height < 14 ? 0.4 : height < 24 ? 0.43 : 0.46) else { return nil }
+        }
         return Match(text: texts[i], rect: r, distance: d, before: spot.before, after: spot.after)
     }
-    // The same picture scores about 0.03, or 0.1 when it is only 16 pixels tall. Anything else scores 0.15 and up.
+    /// One flat colour in an outline.
+    private func isPlain(_ i: Int) -> Bool {
+        var count: Float = 0, sum = SIMD3<Float>(), squares = sum
+        for k in stride(from: i * Self.perEmoji.fine, to: (i + 1) * Self.perEmoji.fine, by: 4) where fine[k + 3] > 235 {
+            let c = SIMD3(Float(fine[k]), Float(fine[k + 1]), Float(fine[k + 2])) / 255
+            count += 1; sum += c; squares += c * c
+        }
+        guard count > 0 else { return true }
+        let mean = sum / count
+        return (squares / count - mean * mean).max() < 0.004
+    }
 }
 
 /// The emoji's pictures, small enough to compare, kept in a file. Drawn from this Mac's own font by a second, short-lived
@@ -340,7 +447,7 @@ public enum EmojiTable {
         sysctlbyname("kern.osversion", nil, &size, nil, 0)
         var build = [CChar](repeating: 0, count: max(size, 1))
         sysctlbyname("kern.osversion", &build, &size, nil, 0)
-        return folder?.appendingPathComponent("emoji-1-\(String(cString: build)).table")
+        return folder?.appendingPathComponent("emoji-2-\(String(cString: build)).table")
     }
 
     /// Makes the file if this version of macOS has none yet.

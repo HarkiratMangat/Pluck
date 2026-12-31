@@ -100,6 +100,8 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
                 }
             }
         }
+        // Only now, or an emoji in an Arabic line would be put in from the wrong end.
+        readings = readings.map(Self.inSpokenOrder)
         timing = Timing(detect: t1 - t0, read: CFAbsoluteTimeGetCurrent() - t1, boxes: boxes.count)
         let lines = zip(boxes, readings).compactMap { box, reading -> TextLine? in
             let text = Cleanup.normalise(reading.text)
@@ -136,7 +138,7 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
             var readings = try reader.read(boxes, in: pixels)
             let others = readings.indices.filter { !script.appears(in: readings[$0].text) }
             for (i, reading) in zip(others, try recognizer.read(others.map { boxes[$0] }, in: pixels)) where reading.confidence >= readings[i].confidence { readings[i] = reading }
-            return readings.map(Self.inSpokenOrder)
+            return readings
         }
         var readings = try recognizer.read(boxes, in: pixels)
         guard language == .automatic else { return readings }
@@ -152,7 +154,7 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
                 readings[i] = reading.borrowing(from: readings[i], unless: script.appears)
             }
         }
-        return readings.map(Self.inSpokenOrder)
+        return readings
     }
 
     private static func parts(of r: Reading, in box: TextBox, _ bounds: CGRect) -> [(text: String, from: CGFloat, to: CGFloat)] {

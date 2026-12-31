@@ -6,8 +6,10 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
+- Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.
 - Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
 - Fixed: The weekly update check no longer shows a redundant hint over the version above it.
+- Fixed: An emoji in an Arabic or Persian line stays where it belongs. It used to end up at the wrong end.
 
 ## 1.6.1 (2026-12-31)
 

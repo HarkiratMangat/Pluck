@@ -73,6 +73,10 @@ func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
         expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
     }
+    for (name, lines) in [("grey emoji", ["Meet at the 🐼 house", "Pack the 🎩 and go"]), ("rows of nothing but emoji", ["😀 😃 😄 😁 😆", "🙂 🙃 😉 😊 😇", "😭 😢 😡 🤔 🤯"]), ("an emoji in an Arabic line", ["🚀 تم نشر التحديث"])] {
+        let got = try text(scene(520, 20 + 40 * CGFloat(lines.count), lines.enumerated().map { ($1, 20, 40 + 32 * CGFloat($0), 17, 0) })), truth = lines.joined(separator: "\n")
+        expect(name, distance(got.filter { $0 != " " }, truth.filter { $0 != " " }) <= 1, got)
+    }
     let odd = try tryAwkward(engine, quiet: true)
     expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
     let hand = try edges(engine, 240, slip: 1.6, seed: 7, verbose: false, quiet: true), every = hand["all"]!, exact = hand["exact"]!
