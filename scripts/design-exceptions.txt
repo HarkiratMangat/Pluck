@@ -30,3 +30,4 @@ History/HistorySidebar.swift | onHover without hoverFade | 1 | doc: a row of the
 Settings/Languages.swift | onHover without hoverFade | 1 | doc: a row of the list, under States
 Settings/SettingsWindow.swift | onHover without hoverFade | 1 | doc: the tabs in the sidebar, whose crop marks have their own time, under Settings
 App/Sky.swift | onHover without hoverFade | 1 | doc: the sky, which opens in its own time, under Who makes it
+Settings/Cards.swift | a plain button | 1 | doc: a list that is a menu, which gets its ground from ListGround, under States

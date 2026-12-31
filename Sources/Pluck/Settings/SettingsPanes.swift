@@ -349,7 +349,7 @@ struct ShortcutsPane: View {
                             let waits = preferences.shortcuts[action] != nil && !canPaste
                             HStack(spacing: 4) {
                                 Text(waits ? "Needs Accessibility to paste." : "Types the text where your cursor is.").foregroundStyle(Ink.detail)
-                                if waits { Button("Allow…") { SharedWords.request() }.buttonStyle(.link).hint("macOS lets Pluck press ⌘V for you only with this permission.") }
+                                if waits { LinkButton("Allow…") { SharedWords.request() }.hint("macOS lets Pluck press ⌘V for you only with this permission.") }
                             }
                             .lineLimit(1)
                             .font(.system(size: 11))

@@ -104,7 +104,7 @@ struct WelcomeView: View {
                 HStack(spacing: 4) { ForEach(shortcut.symbols, id: \.self) { KeyCap($0) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(shortcut.symbols.joined(separator: " "))
-                Button("Change…") { Windows.shared.showSettings(.shortcuts) }.buttonStyle(.link).hint("Choose other keys, in Settings.")
+                LinkButton("Change…") { Windows.shared.showSettings(.shortcuts) }.hint("Choose other keys, in Settings.")
             }
         }
         if step == .places { Toggle("Start Pluck at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) { _, on in try? LoginItem.set(on) } }
@@ -160,16 +160,13 @@ struct WelcomeView: View {
 /// One step back or on, beside the dots.
 private struct TurnButton: View {
     var icon: String, name: String, act: () -> Void
-    @State private var isOver = false
     @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         Button(action: act) {
             Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary.opacity(isEnabled ? 0.72 : 0.22))
                 .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver && isEnabled ? HeaderLook.over : .clear))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint(name, isSpoken: false).accessibilityLabel(name)
+        .buttonStyle(ToolStyle()).hint(name, isSpoken: false).accessibilityLabel(name)
     }
 }
 
@@ -181,11 +178,16 @@ private struct SkipButton: View {
         Button(action: act) {
             Text("Skip Welcome").font(.system(size: 11, weight: .medium)).foregroundStyle(isOver ? Color.primary : Ink.detail)
                 .padding(.horizontal, 8).frame(height: 22)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hoverFade(isOver).hint("Close it for good. You find it again under About.", .bottom)
+        .buttonStyle(ToolStyle()).onHover { isOver = $0 }.hoverFade(isOver).background(HoldsStill(isOver: isOver)).hint("Close it for good. You find it again under About.", .bottom)
     }
+}
+
+/// The welcome can be moved by any place in it. Held by a button beside the title bar it came along, and letting go was still a click.
+private struct HoldsStill: NSViewRepresentable {
+    var isOver: Bool
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) { view.window?.isMovable = !isOver }
 }
 
 /// A paste-up sheet with a faint ruling: white, and dark in dark mode.

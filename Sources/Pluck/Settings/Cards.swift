@@ -165,14 +165,18 @@ struct Choice<Value: Hashable, Options: View, Words: View>: View {
     var now: String
     @ViewBuilder var options: Options
     @ViewBuilder var label: Words
+    @State private var isOver = false
+    @State private var isOpen = false
     var body: some View {
         Row { label } thing: {
             Menu {
                 // macOS makes the rows of a menu from switches, and ours are not for menus.
                 Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
             } label: { ListWords(now) }
-            // A button style of its own would reach the rows of the menu too.
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            // A button style of its own would reach the rows of the menu too. The menu comes up as soon as it is pressed, so open is pressed.
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().modifier(ListGround(isPressed: isOpen, isOver: $isOver))
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in isOpen = isOver }
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in isOpen = false }
         }
     }
 }
@@ -187,6 +191,21 @@ struct ListWords: View {
         HStack(spacing: 5) { Text(words).fontWeight(.medium).foregroundStyle(Color.primary); ControlIcon(.opensList).foregroundStyle(Ink.detail) }
             .font(.system(size: 13)).lineLimit(1).frame(minHeight: 20).contentShape(Rectangle())
     }
+}
+
+/// The ground of words that open a list. It reaches 8 out at the sides and 2 above and below, and takes no room.
+private struct ListGround: ViewModifier {
+    var isPressed: Bool
+    @Binding var isOver: Bool
+    func body(content: Content) -> some View {
+        content.background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(HeaderLook.ground(isPressed: isPressed, isOver: isOver)).padding(.horizontal, -8).padding(.vertical, -2) }
+            .onHover { isOver = $0 }.hoverFade(isOver)
+    }
+}
+struct ListStyle: ButtonStyle {
+    var isOpen: Bool
+    @State private var isOver = false
+    func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(ListGround(isPressed: configuration.isPressed || isOpen, isOver: $isOver)) }
 }
 
 /// Takes something out of a list.

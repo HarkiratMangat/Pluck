@@ -96,6 +96,11 @@ def odd():
         # Buttons light up softly and all alike. A row, or something that only wants to know, stands in the list.
         bare = len(re.findall(r'\.onHover\b', text)) - len(re.findall(r'\.hoverFade\(', text))
         if bare > 0: found[file, 'onHover without hoverFade'] += bare
+        # Every button has a look at rest, under the pointer and pressed. macOS's plain one has none, and a style of our own must say all three.
+        plain = len(re.findall(r'buttonStyle\(\.(?:plain|borderless)\)', text))
+        if plain: found[file, 'a plain button'] += plain
+        for style in re.split(r'\bstruct (?=\w+: ButtonStyle)', text)[1:]:
+            if 'isPressed' not in re.split(r'\bstruct |\bextension |\benum ', style)[0]: found[file, f'{style.split(":")[0]} without isPressed'] += 1
         for size in re.findall(r'(?:\.system\(size:|[fF]ont\(ofSize:)\s*([^,)]+)', text):
             if number(size) not in allowed: found[file, f'text {size.strip()}'] += 1
         for name in re.findall(r'\.font\(\.(?!system\()(\w+)|\.system\(\.(\w+)', text): found[file, f'text .{name[0] or name[1]}'] += 1

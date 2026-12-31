@@ -28,6 +28,28 @@ private struct HoverFade: ViewModifier {
     func body(content: Content) -> some View { content.animation(isCalm ? nil : .easeOut(duration: (isOver ? 0.10 : 0.20) * SettingsPlace.pace), value: isOver) }
 }
 
+/// A small tool or quiet words: nothing at rest, then the usual ground under the pointer and a stronger one pressed. In place of `.plain`,
+/// which only dims. docs/design.md, States.
+struct ToolStyle: ButtonStyle {
+    /// Something of it shows at rest too.
+    var isAtRest = false
+    @State private var isOver = false
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isEnabled ? HeaderLook.ground(isPressed: configuration.isPressed, isOver: isOver, isAtRest: isAtRest) : .clear))
+            .contentShape(Rectangle()).onHover { isOver = $0 }.hoverFade(isOver)
+    }
+}
+
+/// Words that are a link. macOS colours them and darkens them while they are pressed, but does nothing under the pointer.
+struct LinkButton: View {
+    var title: String, act: () -> Void
+    init(_ title: String, act: @escaping () -> Void) { (self.title, self.act) = (title, act) }
+    @State private var isOver = false
+    var body: some View { Button(action: act) { Text(title).underline(isOver) }.buttonStyle(.link).onHover { isOver = $0 }.hoverFade(isOver) }
+}
+
 enum GlassParts {
     static var isHere: Bool { if #available(macOS 26, *) { true } else { false } }
 }
