@@ -2,7 +2,7 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
-## Next
+## 1.6.1 (2026-12-31)
 
 - Improved: The minus buttons in Settings turn red under the pointer. The one beside a shortcut looks like a button now.
 - Improved: The changelog is easier to read. New things come first, every version has its date, and the banner above it is gone.
