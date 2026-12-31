@@ -191,8 +191,30 @@ struct ListWords: View {
 
 /// Takes something out of a list.
 struct RemoveButton: View {
+    var name = "Remove", hint = "Remove"
     var act: () -> Void
-    var body: some View { Button(action: act) { ControlIcon(.remove).foregroundStyle(Ink.detail).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Remove").hint("Remove", isSpoken: false) }
+    @State private var isOver = false
+    var body: some View {
+        Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver))
+            // With every move, not only on coming in: after a removal the next row slides under a pointer that never came in.
+            .onContinuousHover { phase in
+                let isIn = if case .active = phase { true } else { false }
+                if isIn != isOver { isOver = isIn }
+            }
+            .accessibilityLabel(name).hint(hint, isSpoken: false)
+    }
+
+    /// Grey at rest, for a list of red ones would shout. Under the pointer the red of Quit. The ground takes no room, so the row stays as it is.
+    private struct Look: ButtonStyle {
+        var isOver: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        func makeBody(configuration: Configuration) -> some View {
+            let isLit = isEnabled && (isOver || configuration.isPressed)
+            configuration.label.foregroundStyle(isLit ? Color(nsColor: Ink.quit) : Ink.detail)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .systemRed).opacity(!isLit ? 0 : configuration.isPressed ? 0.40 : 0.30)).frame(width: 22, height: 22))
+                .contentShape(Rectangle().inset(by: -3))
+        }
+    }
 }
 
 /// How something stands, in a word or two on a pill of its ink.

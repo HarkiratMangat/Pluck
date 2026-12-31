@@ -26,4 +26,5 @@ Settings/BackdropPicker.swift | Color(white: 0.115) | 1 | drawn: the small deskt
 Settings/BackdropPicker.swift | Color(white: 0.88) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: scheme == .dark ? 0.30 : 0.74) | 1 | drawn: the lines of text in a small window
 Settings/SettingsPanes.swift | text 10 | 1 | doc: the second line of the connection pill, under Type
+Settings/Cards.swift | .systemRed | 1 | doc: the ground of the minus under the pointer, in Settings
 Settings/SettingsWindow.swift | .systemRed | 2 | doc: the ground of Quit in the sidebar, under What macOS draws

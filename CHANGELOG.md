@@ -2,6 +2,11 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- Improved: The minus buttons in Settings light up in red under the pointer, so they look like the buttons they are.
+- Fixed: You can read "Clear History" now. It was red on red.
+
 ## 1.6.0
 
 - New: **Copy an equation, paste it as LaTeX.** Download the formula reader in Settings, under Text.

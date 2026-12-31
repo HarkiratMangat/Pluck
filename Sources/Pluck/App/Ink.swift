@@ -11,6 +11,8 @@ enum Ink {
     static let teal = tone((0, 0.584, 0.553), (0.251, 0.816, 0.776)), orange = tone((0.949, 0.478, 0.122), (1, 0.627, 0.341))
     /// The words of the way out, in the menu and in Settings, and of what is wrong.
     static let quit = tone((0.68, 0.13, 0.10), (1, 0.62, 0.59))
+    /// Behind white words, on the button that removes something for good.
+    static let removal = tone((0.741, 0.200, 0.161), (0.741, 0.200, 0.161))
     /// Small words that explain, on see-through ground, where the system's own grey is too faint.
     static let detail = Color.primary.opacity(0.72)
     static let detailText = NSColor(name: nil) { look in var c = NSColor.labelColor; look.performAsCurrentDrawingAppearance { c = NSColor(cgColor: NSColor.labelColor.cgColor) ?? c }; return c.withAlphaComponent(c.alphaComponent * 0.72) }
@@ -144,5 +146,28 @@ struct CropMarks: View {
         let p = NSBezierPath(cgPath: path(around: r, size))
         p.lineWidth = size.line
         p.stroke()
+    }
+}
+
+extension NSAlert {
+    /// The button for what can't be taken back: white on red. macOS 27 makes its own in a strong red on red, hard to read, and allows no other words on it.
+    /// Return doesn't press it.
+    func addRemoval(_ title: String) {
+        let button = addButton(withTitle: title), middle = NSMutableParagraphStyle()
+        button.keyEquivalent = ""
+        button.bezelColor = Ink.removal
+        middle.alignment = .center
+        button.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: NSColor.white, .font: button.font ?? .systemFont(ofSize: 13), .paragraphStyle: middle])
+    }
+
+    /// Asks on the window in front before something is removed.
+    static func ask(_ question: String, _ detail: String, _ title: String, then act: @escaping () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = question
+        alert.informativeText = detail
+        alert.addRemoval(title)
+        alert.addButton(withTitle: "Cancel")
+        let answer: (NSApplication.ModalResponse) -> Void = { if $0 == .alertFirstButtonReturn { act() } }
+        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window, completionHandler: answer) } else { answer(alert.runModal()) }
     }
 }

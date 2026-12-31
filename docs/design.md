@@ -199,7 +199,8 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
 | `link` | `#00598C` | `#7ADBFF` | Open and Write in the notification |
-| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill, and words that say something is wrong |
+| `quit` | `#AD211A` | `#FF9E96` | the words on the Quit pill, the minus under the pointer, and words that say something is wrong |
+| `removal` | `#BD3329` | `#BD3329` | behind the white words of a button that removes for good |
 | `greenWords` | `#236C39` | `#70DB8C` | words in green: "Allowed", "Recommended" |
 | `yellowWords` | `#845502` | `#FFCC47` | words in yellow: "Allowed after a restart" |
 | `greyWords` | `#5A5A62` | `#B8B8BF` | words in grey: "Off" |
@@ -538,6 +539,11 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
+
+**What removes something is red when it matters** (Harkirat, 2026-12-30):
+
+- **The minus** is grey (`detail`) at rest. Under the pointer the icon takes `quit` on a ground of red at 30%, 40% pressed, as the Quit pill has them, 22 by 22 with corners of 6. The ground takes no room, so nothing in the row moves. It lights up at every move, so a row that slides under the pointer after a removal shows it too. Until then it had only its hint, "no like indication that its a clickable button"; the red was his idea, "to signify deletion/removal". Always red would shout in a list of ten. Which of the two is his to say: Nightly has red under the pointer.
+- **The button that does it for good**, as in "Clear all saved captures?", has white words on `removal`, 5.7 to 1. macOS 27 writes them in red on red, 2.3 to 1: "needs a legibility improvement". It allows only white on a button with a colour of its own, so not the pale red of Quit. Return doesn't press it, Escape cancels. All such questions go through `NSAlert.ask` or `addRemoval`: Clear History, Start Over, and Remove for both readers.
 
 ### Connection pill
 In About, 10 below the permission pills and as wide as the two of them: 260 by 36. It shows a state as they do, so it looks like them: a capsule in its ink at 12%, 22% under the pointer at once, 30% pressed, and no glass. It has a second line, which says what the state means. A click turns it round, and its size never changes. His words, place and look (2026-12-28). Before that it was a pill at the foot of the sidebar, then a glass button with round corners below the sentence.
