@@ -74,7 +74,21 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 <img src="docs/images/history.png" alt="The History window: captures by day at the left, one of them pinned, and the text of one at the right with tools above it" width="100%">
 
-There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
+### In Terminal
+
+Pluck can print the text of a picture, for scripts and the Shortcuts app. To set the command up once:
+
+```bash
+sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Resources/pluck /usr/local/bin/pluck
+```
+
+| Type | To get |
+|---|---|
+| `pluck picture.png` | the text of a picture, or of a PDF with all its pages |
+| `pluck *.png > text.txt` | several, one after the other |
+| `curl -s https://… \| pluck` | the text of a picture from another command |
+
+It uses the settings of the app, and leaves the clipboard and the history alone.
 
 ## What it reads
 

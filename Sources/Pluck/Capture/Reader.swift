@@ -113,20 +113,51 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
     }
 }
 
-/// `Pluck --read image.png` prints the text and exits.
+/// `pluck picture.png` prints the text and exits. The command is `Resources/pluck`, which starts Pluck with `--read`.
 enum CommandLineReader {
-    static func run(path: String) -> Int32 {
-        guard let image = ImageFile.load(URL(fileURLWithPath: path)) else {
-            FileHandle.standardError.write(Data("Could not open \(path)\n".utf8))
-            return 1
+    private static let help = """
+        Prints the text in pictures. Uses the settings of the app, and leaves the clipboard and the history alone.
+
+        pluck picture.png            one picture, or a PDF with all its pages
+        pluck *.png > text.txt       several, one after the other
+        curl -s https://… | pluck    a picture from another command
+
+        --help, --version
+
+        """
+
+    private static func complain(_ text: String) { FileHandle.standardError.write(Data("pluck: \(text)\n".utf8)) }
+
+    static func run(_ arguments: [String]) async -> Int32 {
+        if arguments.first == "--version" { print(await MainActor.run { Updater.version }); return 0 }
+        if arguments.contains(where: { ["--help", "-h"].contains($0) }) || arguments.isEmpty && isatty(STDIN_FILENO) == 1 { print(help, terminator: ""); return 0 }
+        if let odd = arguments.first(where: { $0.hasPrefix("-") && $0 != "-" }) { complain("there is no \(odd). Try pluck --help"); return 64 }
+        EmojiTable.folder = await MainActor.run { History.folder }
+        EmojiTable.maker = Bundle.main.executableURL
+        var failed = false, hasPrinted = false
+        for name in arguments.isEmpty ? ["-"] : arguments {
+            let data = name == "-" ? try? FileHandle.standardInput.readToEnd() : try? Data(contentsOf: URL(fileURLWithPath: name)), label = name == "-" ? "the input" : name
+            guard let data, !data.isEmpty else { complain(data == nil && name != "-" ? "\(label) can’t be opened" : "\(label) is empty"); failed = true; continue }
+            var pages: [Page] = [], text: [String] = [], options = TextOptions(), broke = false
+            for page in ImageFile.pages(in: data) {
+                guard let image = page() else { continue }
+                do {
+                    let (model, language, codes, asked) = await MainActor.run { let p = Preferences.shared; return (p.model, p.language, p.readsCodes, p.textOptions) }
+                    options = asked
+                    async let seen = MacReader.shared.look(at: image)
+                    var result = try await Reader.shared.read(image, model: model, language: language, codes: codes)
+                    let found = await seen
+                    await result.improve(with: image, seen: found)
+                    pages.append(result.page); text.append(result.text(options))
+                } catch { complain("\(label): \(error.localizedDescription)"); broke = true; failed = true }
+            }
+            if pages.isEmpty { if !broke { complain("\(label) isn’t a picture Pluck can open") }; failed = true; continue }
+            let all = pages.count == 1 ? text[0] : Page(joining: pages).text(options)
+            guard !all.isEmpty else { continue }
+            print(hasPrinted ? "\n" + all : all)
+            hasPrinted = true
         }
-        do {
-            print(try Engine(directory: Reader.directory(Preferences.shared.model)).read(image, language: Preferences.shared.language).text(Preferences.shared.textOptions))
-            return 0
-        } catch {
-            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
-            return 1
-        }
+        return failed ? 1 : 0
     }
 }
 
@@ -152,13 +183,16 @@ enum ImageFile {
     }
     /// A photo as one page, a scanned document as all of its pages. Each is drawn only when its turn comes.
     static func pages(on board: NSPasteboard) -> [() -> CGImage?] {
-        if let data = board.data(forType: .pdf), let file = CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init), file.numberOfPages > 0 {
-            return (1...file.numberOfPages).map { n in { file.page(at: n).flatMap(draw) } }
-        }
+        if let data = board.data(forType: .pdf), let pages = pages(ofDocument: data) { return pages }
         for type in board.types ?? [] where NSImage.imageTypes.contains(type.rawValue) {
             if let data = board.data(forType: type), let image = load(data) { return [{ image }] }
         }
         return []
+    }
+    static func pages(in data: Data) -> [() -> CGImage?] { pages(ofDocument: data) ?? load(data).map { image in [{ image }] } ?? [] }
+    private static func pages(ofDocument data: Data) -> [() -> CGImage?]? {
+        guard data.starts(with: Data("%PDF".utf8)), let file = CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init), file.numberOfPages > 0 else { return nil }
+        return (1...file.numberOfPages).map { n in { file.page(at: n).flatMap(draw) } }
     }
     private static func draw(_ page: CGPDFPage) -> CGImage? {
         let box = page.getBoxRect(.cropBox), isTurned = page.rotationAngle % 180 != 0

@@ -5,6 +5,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 ## Next
 
 - New: Pluck reads upside-down text.
+- New: A command for Terminal prints the text of a picture, for scripts and the Shortcuts app. The page on GitHub says how to set it up.
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
 - Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.

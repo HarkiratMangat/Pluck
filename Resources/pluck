@@ -1,0 +1,8 @@
+#!/bin/sh
+# The command for Terminal. A link to this file finds the app that it is in, wherever that is.
+file=$0
+while [ -L "$file" ]; do
+  next=$(readlink "$file")
+  case $next in /*) file=$next ;; *) file=$(dirname "$file")/$next ;; esac
+done
+exec "$(cd "$(dirname "$file")/../MacOS" && pwd -P)/Pluck" --read "$@"
