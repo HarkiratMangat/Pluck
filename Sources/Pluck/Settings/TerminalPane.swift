@@ -44,7 +44,7 @@ enum InTerminal {
         clear
         print -r -- \(quoted("% " + setup))
         if \(setup); then
-          print '\\nReady. Type pluck and a space, then drag a picture here.'
+          print '\\nReady. Type pluck and a space, then drag a picture here. pluck help shows the rest.'
         else
           print '\\nNot set up yet. Press Set Up in Pluck to try again.'
         fi
@@ -102,7 +102,8 @@ enum InTerminal {
             Example("Updates", "pluck update", [
                 Example("Only look", "pluck update --check"), Example("One version back", "pluck update --back"), Example("What changed", "pluck changelog")]),
             Example("Optional readers", "pluck models", [Example("Get one", "pluck models get [handwriting]"), Example("Remove one", "pluck models remove [handwriting]")]),
-            Example("Help", "pluck help", [
+            Example("Help in Terminal", "pluck help", [
+                Example("About one command", "pluck help [capture]"), Example("Every command and option", "pluck help all"),
                 Example("How Pluck is doing", "pluck status"), Example("Languages it reads", "pluck languages"), Example("Open a window", "pluck open settings"), Example("Quit", "pluck quit")])]),
     ]
 }
@@ -136,7 +137,7 @@ struct TerminalPane: View {
                     }
                 }
             }
-            Text("Put your own names where the color is. You can drag a file into Terminal.").font(.system(size: 11)).foregroundStyle(Ink.detail).padding(.horizontal, 12).padding(.top, -9)
+            Text("The colored words are examples. Type your own file instead, or drag it into Terminal.").font(.system(size: 11)).foregroundStyle(Ink.detail).padding(.horizontal, 12).padding(.top, -9)
         }
         .onReceive(tick) { _ in state = InTerminal.state }
     }
@@ -152,7 +153,7 @@ private struct Setup: View {
         VStack(alignment: .leading, spacing: 9) {
             LabeledContent {
                 Button("Set Up") { hasFailed = !InTerminal.open() }.disabled(state == .homeless).hint("Opens Terminal and runs the command below.")
-            } label: { Labelled("Use Pluck in Terminal", what) }
+            } label: { if let what { Labelled("Use Pluck in Terminal", what) } else { Text("Use Pluck in Terminal") } }
             if state != .homeless {
                 ZStack(alignment: .topTrailing) {
                     Text(InTerminal.setup).font(.system(size: 11, design: .monospaced)).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -160,14 +161,15 @@ private struct Setup: View {
                     CopyIcon(text: InTerminal.setup, name: "the setup").padding(5)
                 }
                 .recessed(7)
-                Text(hasFailed ? "Terminal didn’t open. Copy the command and paste it there." : "Set Up opens Terminal and runs this. Your Mac asks for your password.").font(.system(size: 11)).foregroundStyle(Ink.detail).padding(.top, -2)
+                Text(hasFailed ? "Terminal didn’t open. Copy the command and paste it there." : "Set Up runs this in Terminal to link it with Pluck. Your Mac will ask for your password.").font(.system(size: 11)).foregroundStyle(Ink.detail).padding(.top, -2)
             }
         }
         .padding(.vertical, 2)
     }
-    private var what: String {
+    /// Only what is unusual. The line below the command says what the setup does.
+    private var what: String? {
         switch state {
-        case .none, .ready: "Adds a link to this app, so Terminal knows pluck. Nothing else."
+        case .none, .ready: nil
         case .gone: "Pluck has moved since it was set up. Set it up again."
         case .other: "It opens another copy of Pluck. Set it up again for this one."
         case .taken: "Another command is called pluck already. Setting this up replaces it."

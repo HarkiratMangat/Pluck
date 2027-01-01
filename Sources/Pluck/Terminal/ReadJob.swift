@@ -41,7 +41,7 @@ struct ReadJob {
         entersFolders = typed.has("subfolders")
         (readsFormula, readsOnlyCodes) = (typed.has("formula"), typed.has("codes"))
         if readsFormula, readsOnlyCodes { throw Complaint(typed: "--formula and --codes don’t go together") }
-        if readsFormula, !FormulaReader.isHere { throw Complaint("formulas need a model that isn’t here yet. Get it in Pluck, under Settings, Text") }
+        if readsFormula, !FormulaReader.isHere { throw Complaint("formulas need a model that isn’t here yet. Get it: pluck models get formulas") }
 
         if typed.has("accurate"), typed.has("fast") { throw Complaint(typed: "--accurate and --fast don’t go together") }
         if typed.has("accurate") { model = .balanced }
@@ -217,6 +217,9 @@ struct Input {
 enum LastArea {
     static func picture() async throws -> CGImage {
         _ = CGMainDisplayID()
+        // macOS counts the permission of whoever is answerable for this. Started on its own, that would be Pluck, and any program
+        // could look at the screen with what Pluck was allowed.
+        guard Kin.answersToAnother else { throw Complaint("this works only from a program such as Terminal. pluck capture works without it") }
         guard let last = Preferences.shared.lastArea else { throw Complaint("nothing was captured yet. Begin with pluck capture") }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()

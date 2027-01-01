@@ -165,14 +165,17 @@ final class Desk {
     private func save(_ c: Caller) -> Int32 {
         guard let text = c.save?["text"] as? String, !text.isEmpty else { return 1 }
         guard Preferences.shared.historyLimit > 0 else { c.note("Not saved in History, which is off."); return 1 }
-        let all = [text] + (c.save?["judged"] as? [String] ?? [])
-        if all.contains(where: { Exclusions.shared.reason(for: $0, owners: nil) != nil }) {
-            // Not which one, or any program could find out what is on the list of phrases.
-            c.note("Not saved in History. Your rules there leave it out.")
-            return 1
+        let all = [text] + (c.save?["judged"] as? [String] ?? []), rules = Exclusions.shared
+        let isLeftOut = all.contains { rules.reason(for: $0, owners: nil) != nil }, isQuiet = c.save?["quiet"] as? Bool == true
+        if !isLeftOut { History.shared.add(text) }
+        // With a list of phrases the answer is the same either way, or any program could find out what is on it, one guess after another.
+        // A window that may see History is told.
+        if rules.phraseRule == .only || !(rules.phrases[rules.phraseRule] ?? []).isEmpty || !rules.canEditPhrases, !Approval.isGiven(c) {
+            if !isQuiet { c.note("Sent to History. Your phrases there decide whether it stays.") }
+            return 0
         }
-        History.shared.add(text)
-        if c.save?["quiet"] as? Bool != true { c.note("Saved in History.") }
+        if isLeftOut { c.note("Not saved in History. Your rules there leave it out."); return 1 }
+        if !isQuiet { c.note("Saved in History.") }
         return 0
     }
 
@@ -359,10 +362,15 @@ private enum Approval {
     private static var hasAsked = false
     #endif
 
+    /// This window was let in during the last ten minutes.
+    static func isGiven(_ c: Caller) -> Bool {
+        until = until.filter { $0.value > .now }
+        return c.window.map { until[$0] != nil } ?? false
+    }
+
     static func ask(_ c: Caller, _ what: String) async throws {
         let window = c.window
-        until = until.filter { $0.value > .now }
-        if let window, until[window] != nil { return }
+        if isGiven(c) { return }
         #if DEBUG
         // `once`: someone says yes the first time, and no to whoever asks after that.
         if let answer = ProcessInfo.processInfo.environment["PLUCK_APPROVAL"] {
@@ -403,6 +411,18 @@ enum Kin {
             pid = parent
         }
         return nil
+    }
+    /// Whether macOS holds some other program answerable for what this one does, such as the Terminal it is typed in. If that can't be told, no.
+    static var answersToAnother: Bool {
+        typealias Ask = @convention(c) (pid_t) -> pid_t
+        guard let ask = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return false }
+        let other = unsafeBitCast(ask, to: Ask.self)(getpid())
+        guard other > 0, other != getpid(), let its = path(of: other), let mine = path(of: getpid()) else { return false }
+        return its != mine
+    }
+    private static func path(of pid: pid_t) -> String? {
+        var room = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        return proc_pidpath(pid, &room, UInt32(room.count)) > 0 ? String(cString: room) : nil
     }
     private static func facts(_ pid: pid_t) -> kinfo_proc? {
         var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
