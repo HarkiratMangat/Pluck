@@ -130,6 +130,7 @@ struct TerminalPane: View {
                     } thing: { EmptyView() }
                 }
             } else { Card { Setup(state: state) } }
+            Card { LabeledContent { Button("Open Guide") { Windows.shared.showGuide() } } label: { Labelled("Guide", "Say what you want, and get the command for it.") } }
             ForEach(InTerminal.groups, id: \.title) { group in
                 Card(group.title, isBare: true) {
                     ForEach(group.examples) { e in
@@ -246,27 +247,29 @@ private struct CommandWords: View {
         }
     }
     private var inked: AttributedString {
+        let words = example.command.split(separator: " "), known = zip(words, (base ?? "").split(separator: " ")).prefix { $0 == $1 }.count
+        return InTerminal.inked(words.prefix(known).map { $0 + " " }.joined(), isPale: true) + InTerminal.inked(words.dropFirst(known).joined(separator: " "))
+    }
+}
+extension InTerminal {
+    /// The examples in a command, what stands in [ ], in color.
+    static func inked(_ command: some StringProtocol, isPale: Bool = false) -> AttributedString {
         var all = AttributedString()
-        func add(_ s: some StringProtocol, isPale: Bool) {
-            for (i, part) in s.split(separator: "[", omittingEmptySubsequences: false).enumerated() {
-                let halves = part.split(separator: "]", maxSplits: 1, omittingEmptySubsequences: false)
-                for (j, half) in (i == 0 ? [part] : halves).enumerated() {
-                    var piece = AttributedString(half)
-                    let ink = i > 0 && j == 0 ? Color(nsColor: Ink.limeWords) : .primary
-                    piece.foregroundColor = isPale ? ink.opacity(0.5) : ink
-                    all += piece
-                }
+        for (i, part) in command.split(separator: "[", omittingEmptySubsequences: false).enumerated() {
+            let halves = part.split(separator: "]", maxSplits: 1, omittingEmptySubsequences: false)
+            for (j, half) in (i == 0 ? [part] : halves).enumerated() {
+                var piece = AttributedString(half)
+                let ink = i > 0 && j == 0 ? Color(nsColor: Ink.limeWords) : .primary
+                piece.foregroundColor = isPale ? ink.opacity(0.5) : ink
+                all += piece
             }
         }
-        let words = example.command.split(separator: " "), known = zip(words, (base ?? "").split(separator: " ")).prefix { $0 == $1 }.count
-        add(words.prefix(known).map { $0 + " " }.joined(), isPale: true)
-        add(words.dropFirst(known).joined(separator: " "), isPale: false)
         return all
     }
 }
 
 /// Copies, and shows a tick for as long as a notification of success stays.
-private struct CopyIcon: View {
+struct CopyIcon: View {
     var text: String, name: String
     @State private var times = 0
     @State private var isTaken = false
@@ -285,7 +288,7 @@ private struct CopyIcon: View {
     }
 }
 
-private extension View { func recessed(_ corner: CGFloat) -> some View { modifier(Recess(corner: corner)) } }
+extension View { func recessed(_ corner: CGFloat) -> some View { modifier(Recess(corner: corner)) } }
 /// The colours of the preview's.
 private struct Recess: ViewModifier {
     var corner: CGFloat

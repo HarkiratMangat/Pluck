@@ -53,11 +53,14 @@ final class Windows: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var history: NSWindow?
     private var welcome: NSWindow?
+    private var guide: NSWindow?
     private(set) lazy var desk = HistoryDesk()
     var isQuitting = false
     var isWelcoming: Bool { welcome?.isVisible == true }
     /// Settings opens again on the pane it was closed on.
     let place = SettingsPlace()
+    /// And the guide with the command that stood there.
+    private lazy var guidePlace = GuidePlace()
 
     func showSettings(_ pane: SettingsPane? = nil) {
         if let pane { place.pane = pane }
@@ -96,6 +99,19 @@ final class Windows: NSObject, NSWindowDelegate {
             history = window
         }
         front(history)
+    }
+
+    func showGuide() {
+        if guide == nil {
+            let window = Self.sheet("Guide", NSRect(origin: .zero, size: NSSize(width: GuideView.usual.width, height: min(GuideView.usual.height, (NSScreen.main?.visibleFrame.height ?? 800) - 40))))
+            let host = NSHostingView(rootView: GuideView(place: guidePlace))
+            host.sizingOptions = [.minSize]
+            window.contentView = host
+            Place.remember(window, "Guide")
+            window.delegate = self
+            guide = window
+        }
+        front(guide)
     }
 
     /// See-through from edge to edge, with room for the window's buttons.
@@ -157,6 +173,7 @@ final class Windows: NSObject, NSWindowDelegate {
             if window === self.welcome { self.welcome = nil }
             if window === self.settings { self.settings = nil }
             if window === self.history { self.history = nil }
+            if window === self.guide { self.guide = nil }
             Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }

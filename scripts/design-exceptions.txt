@@ -24,6 +24,8 @@ Settings/BackdropPicker.swift | Color(red: Double(b[0]) / 255, green: Double(b[1
 Settings/BackdropPicker.swift | Color(white: 0.115) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: 0.88) | 1 | drawn: the small desktops under Window Background show what macOS makes
 Settings/BackdropPicker.swift | Color(white: scheme == .dark ? 0.30 : 0.74) | 1 | drawn: the lines of text in a small window
+Settings/GuideArt.swift | text 10 | 1 | drawn: the words on the note
+Settings/GuideArt.swift | text size | 1 | drawn: letters inside a picture, as large as the picture needs
 Settings/SettingsPanes.swift | text 10 | 1 | doc: the second line of the connection pill, under Type
 Capture/ResultCard.swift | onHover without hoverFade | 1 | doc: only keeps the notification from leaving, under Notification
 History/HistorySidebar.swift | onHover without hoverFade | 1 | doc: a row of the list, under States

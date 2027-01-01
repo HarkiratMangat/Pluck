@@ -556,7 +556,7 @@ enum Rehearsal {
             default: print("no such thing")
             }
         case "hits": // hits settings|history: which view would get a click at the places of the buttons at the top
-            words[1] == "history" ? Windows.shared.showHistory() : Windows.shared.showSettings(.general)
+            words[1] == "history" ? Windows.shared.showHistory() : words[1] == "guide" ? Windows.shared.showGuide() : Windows.shared.showSettings(.general)
             guard let w = words[1] == "history" ? Windows.shared.desk.stage?.window : NSApp.windows.first(where: { $0.title == "Settings" }), let frame = w.contentView?.superview else { return print("no window") }
             w.contentView?.layoutSubtreeIfNeeded()
             print("buttons", [NSWindow.ButtonType.closeButton, .zoomButton].map { w.standardWindowButton($0).map { b in let r = b.convert(b.bounds, to: nil); return "\(Int(r.minX)),\(Int(w.frame.height - r.maxY)) \(Int(r.width))" } ?? "none" })
@@ -715,6 +715,33 @@ enum Rehearsal {
                 }
                 print("pane \(pane.rawValue) \(Int(host.view.bounds.width)) x \(Int(host.view.bounds.height)), needs \(Int(host.view.fittingSize.width)) x \(Int(host.view.fittingSize.height))")
             }
+        case "showguide": Windows.shared.showGuide()
+        case "guide": // guide file dark|light topic [what [to [more,more]]] [width height]: the guide as a picture, without a window on screen
+            let place = GuidePlace(), t = Int(words[3])!
+            place.topic = t
+            if words.count > 4 { place.picks[t] = .init(what: words[4], to: words.count > 5 && words[5] != "-" ? words[5] : "", more: words.count > 6 && words[6] != "-" ? Set(words[6].split(separator: ",").map(String.init)) : []) }
+            let size = words.count > 8 ? NSSize(width: Double(words[7])!, height: Double(words[8])!) : GuideView.usual, host = NSHostingController(rootView: GuideView(place: place))
+            host.sizingOptions = []
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.appearance = NSAppearance(named: words[2] == "dark" ? .darkAqua : .aqua); window.contentViewController = host; window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(250))
+            host.view.layoutSubtreeIfNeeded()
+            if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "guides": // everything the guide can write, with its answer on one line, and how much of the room below the command the longest answer takes
+            var longest = (0, 0)
+            for topic in Guide.topics { for p in topic.all {
+                let lines = topic.answer(p).components(separatedBy: "\n")
+                longest = (max(longest.0, lines.count), max(longest.1, lines.map(\.count).max()!))
+                print("command: \(topic.command(p).filter { $0 != "[" && $0 != "]" })\t\(lines.joined(separator: "¶"))")
+            } }
+            var widest: (CGFloat, String) = (0, "")
+            func wide(_ s: String, _ font: NSFont) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+            for topic in Guide.topics { for way in topic.what + topic.to + topic.had + topic.more {
+                let w = wide(way.says, .systemFont(ofSize: 12)) + wide(way.typed.filter { $0 != "[" && $0 != "]" }, .monospacedSystemFont(ofSize: 11, weight: .regular))
+                if w > widest.0 { widest = (w, way.says) }
+            } }
+            print("widest: \(widest.0 <= GuideView.room ? "fits" : "too wide"), \(Int(widest.0)) of \(Int(GuideView.room)), \(widest.1)")
+            print("longest: \(longest.0) of \(Guide.lines) lines, \(longest.1) of \(Guide.letters) letters")
         case "deactivate": NSApp.hide(nil)
         case "cut": // selections whose edges run through letters, on a made-up screen: in the middle, in a corner of the display, and beside a code
             let size = CGDisplayBounds(CGMainDisplayID()).size, scale: CGFloat = 2, words: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.black]
@@ -813,6 +840,7 @@ enum Rehearsal {
             var left: [() -> NSWindow?] = []
             for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
             Windows.shared.showHistory()
+            Windows.shared.showGuide()
             try? await Task.sleep(for: .milliseconds(300))
             print("open \(footprint) MB")
             for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; if words[0] == "windowskept" { w.orderOut(nil) } else { w.close() } }

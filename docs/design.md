@@ -145,6 +145,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
 | Terminal | a window with the sign that waits for words *(own, after `apple.terminal`)* | the sidebar |
+| Capture | the corners of a selection round two lines of text *(own)* | the sidebar of the guide. Crop marks reach further out than the icons beside it |
 | Tidy, in History | the Clean Up wand | History |
 | Remove | `minus.circle` | a shortcut, a rule, an app, a phrase. Until 2026-12-29 a shortcut had a cross. The cross is only for emptying a search field |
 | Pinned | `pin`, `pin.fill` | History |
@@ -213,11 +214,12 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `tealWords` | `#006660` | `#40D0C6` | the number of a newer version |
 | `orangeWords` | `#8A3D00` | `#FFA057` | "Improved", the name of a kind of change |
 | `violetWords` | `#5A41BD` | `#BAA3FF` | "Security", the name of a kind of change |
-| `limeWords` | `#566800` | `#C8E23C` | in a command, the names to put your own in place of |
+| `limeWords` | `#566800` | `#C8E23C` | in a command, the examples to replace |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 | `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
-| `paper` | `#FBFCFE` | `#212428` | the sheet the pictures of the welcome lie on |
+| `paper` | `#FBFCFE` | `#212428` | the sheet the pictures of the welcome and of the guide lie on |
+| `terminal` | `#1D2430` | the same | what Terminal answers, in the guide. Dark in light mode too, as most windows of Terminal are |
 | `pointer` | `#0A86C8` | the same | the pointer while an area is drawn. Used for nothing else |
 | `marker` | `#FFCC47` at 35% | the same | Highlight, in the text of a capture |
 | `swipeCopy`, `swipePin`, `swipeDelete` | `#1A83B8`, `#7A62EA`, `#D8453A` | the same | behind a capture that is swiped aside, under white icons |
@@ -610,6 +612,16 @@ While screen recording is missing, or not in force yet, General says so too, in 
 - **No command is cut off**, at the smallest width either. A new one is tried there with every row open.
 - The setup links to the app where it is, wherever that is.
 
+**The guide** is a window of its own, "Guide", 920 by 661 and never smaller than 890 by 526 (2027-01-01). "Open Guide" stands in a row below the setup, his pick over the top corner of the tab: "Say what you want, and get the command for it." `pluck open guide` opens it too.
+
+- **You choose, and the command writes itself.** At the left what Pluck can do, as in the sidebar of Settings. At the right the command, its picture, what Terminal answers, and below them everything there is to choose. Every option is in sight, and whoever reads it sees what goes together.
+- **The picture, the command and the answer have a height of 140 together, whatever they say**, so nothing below them moves, and nothing lies over it. An answer has 4 lines of 64 letters, and `private/scripts/quiet-tests.sh guide` measures that. In the drawing a long answer ran over the choices: "make sure thats not an issue on the real build".
+- **Rows are 25 high**, words at 12, what they type at 11 fixed-width on the right. A round mark where one is chosen, a square one where any number is. Chosen: `lime` at 13%. Under the pointer 3% black, or 4% white in dark mode; pressed 8% or 10%. What doesn't go with the rest is at 40% and can't be pressed, and its hint says what it is for: "Only for a PDF.". It is never hidden, or the list would jump. Of two that exclude each other, such as Add to it and Replace it, the new one takes the place of the other.
+- **The lists are called after what they are for**: "What to read", "Where the text goes", "If something is there already", "Options". Not "If you like": "i dont like the label wording".
+- **The pictures** are drawn on a canvas of 74 by 80, shown at 64 by 69 on ruled `paper`, lines of 1.6, what matters in `lime`. What goes in, an arrow, what comes out. "The visuals drawing are fine, tho maybe a bit smaller/more compact."
+- **What it says Terminal answers is what the command answers.** The test runs the commands and compares. Examples are only what a test can't have: captures, formulas, QR codes, downloads and new versions.
+- **Turned down:** a command at the left and its page at the right; one long page; a cheat sheet without pictures ("the way some of the info is presented, its not intuitive"); a list of things one might want to do, which doesn't show how commands go together.
+
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
 **What removes something is red when it matters** (Harkirat, 2026-12-30):
@@ -948,6 +960,7 @@ So that nobody has to try them again without a reason.
 | Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
 | The Terminal tab | `Sources/Pluck/Settings/TerminalPane.swift` |
+| The guide to the command | what it knows: `Sources/Pluck/Settings/Guide.swift`; its pictures: `GuideArt.swift`; its window: `GuideWindow.swift` |
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
 | The Updates tab, the kinds of change | `Sources/Pluck/Updates/UpdatesPane.swift`, `Changelog.swift` |
 | The small bubble with a name | `Sources/Pluck/App/Hint.swift` |

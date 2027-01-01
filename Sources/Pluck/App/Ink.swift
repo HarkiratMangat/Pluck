@@ -45,6 +45,8 @@ enum Ink {
     static let bubble = tone((0.957, 0.961, 0.965), (0.169, 0.169, 0.184))
     /// The sheet the pictures of the welcome lie on.
     static let paper = tone((0.985, 0.99, 0.995), (0.13, 0.14, 0.155))
+    /// A window of Terminal, in the guide. Dark in light mode too.
+    static let terminal = NSColor(srgbRed: 0.114, green: 0.141, blue: 0.188, alpha: 1)
     /// A highlighter over the text of a capture.
     static let marker = NSColor(srgbRed: 1, green: 0.8, blue: 0.28, alpha: 0.35)
     /// Behind a capture that is swiped aside, under white icons.

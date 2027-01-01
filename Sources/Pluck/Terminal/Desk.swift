@@ -339,11 +339,12 @@ final class Desk {
         switch rest.first?.lowercased() {
         case "history": Windows.shared.showHistory()
         case "welcome": Windows.shared.showWelcome()
+        case "guide": Windows.shared.showGuide()
         case nil, "settings":
             let word = rest.dropFirst().joined(separator: " ").lowercased().replacingOccurrences(of: "-", with: " ")
             guard let pane = word.isEmpty ? SettingsPane.general : SettingsPane.allCases.first(where: { $0.title.lowercased() == word }) else { throw Complaint(typed: "the tabs are \(SettingsPane.allCases.map { $0.title.lowercased() }.joined(separator: ", "))") }
             Windows.shared.showSettings(pane)
-        default: throw Complaint(typed: "it is pluck open settings, history or welcome")
+        default: throw Complaint(typed: "it is pluck open settings, history, guide or welcome")
         }
         return 0
     }

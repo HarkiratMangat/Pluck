@@ -53,7 +53,7 @@ enum Help {
           pluck settings                 every setting, to see and to change
           pluck update                   gets the newest version
           pluck models                   the extra readers, to get and to remove
-          pluck open                     opens Settings or History
+          pluck open                     opens Settings, History or the guide
           pluck status                   how things are
           pluck quit                     closes the app
 
@@ -189,6 +189,7 @@ enum Help {
           pluck open                     Settings
           pluck open settings updates    one of its tabs
           pluck open history
+          pluck open guide               every command, with pictures
           pluck open welcome             the first steps, such as permissions
         """]
 }

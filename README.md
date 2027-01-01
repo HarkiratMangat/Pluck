@@ -95,7 +95,7 @@ sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Res
 | `pluck settings` | every setting, to see and to change |
 | `pluck update`, `pluck models` | the newest version, and the extra readers |
 
-`pluck help` shows the rest. Reading a file uses the settings of the app, and leaves your clipboard and history alone unless you add `--copy` or `--save`.
+`pluck help` shows the rest, and **Open Guide** in the same tab writes the command for you. Reading a file uses the settings of the app, and leaves your clipboard and history alone unless you add `--copy` or `--save`.
 
 ## What it reads
 

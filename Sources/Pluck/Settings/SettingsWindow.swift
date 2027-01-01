@@ -163,7 +163,7 @@ private struct SettingsSidebar: View {
 
 /// A slip of paper cut to size, between crop marks. Under the pointer the marks stand a little open. Chosen, they close in on
 /// the slip, the way a camera finds its focus. Nothing travels from tab to tab: the marks are where the click is already.
-private struct SidebarRow: ButtonStyle {
+struct SidebarRow: ButtonStyle {
     var title: String, icon: Icon, ink: Color
     var isChosen: Bool, hasNews: Bool, isSmall: Bool
     /// The arrow keys are here.
