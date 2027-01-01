@@ -71,8 +71,9 @@ extension Reading {
         var result = self
         for (k, c) in other.characters.enumerated() where c == "-" && other.scores[k] > 0.8 {
             guard let i = characters.indices.first(where: { characters[$0] == " " && abs(centers[$0] - other.centers[k]) <= 6 }) else { continue }
-            let isThere = i > 0 && characters[i - 1] == "-" || i + 1 < characters.count && characters[i + 1] == "-"
-            (result.characters[i], result.scores[i]) = (isThere ? "" : c, other.scores[k])
+            // Seen beside the gap already, it isn't written twice.
+            if i > 0 && characters[i - 1] == "-" || i + 1 < characters.count && characters[i + 1] == "-" { continue }
+            (result.characters[i], result.scores[i]) = (c, other.scores[k])
         }
         return result
     }

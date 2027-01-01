@@ -78,9 +78,10 @@ enum Bidi {
             i = end + 1
         }
         // Some fonts are read with their brackets the wrong way round. The space beside a bracket says which one it is.
-        for i in result.indices where "()[]".contains(result[i]) {
-            let opens = "([".contains(result[i]), isLoose = (i == 0 || result[i - 1] == " ", i == result.count - 1 || " .,:;".contains(result[i + 1]))
-            if isLoose.0 != isLoose.1, opens == isLoose.1 { result[i] = mirrored[result[i]]! }
+        for i in result.indices {
+            guard ["(", ")", "[", "]"].contains(result[i]), let other = mirrored[result[i]] else { continue }
+            let opens = ["(", "["].contains(result[i]), isLoose = (i == 0 || result[i - 1] == " ", i == result.count - 1 || [" ", ".", ",", ":", ";"].contains(result[i + 1]))
+            if isLoose.0 != isLoose.1, opens == isLoose.1 { result[i] = other }
         }
         return result
     }
