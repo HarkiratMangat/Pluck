@@ -63,9 +63,9 @@ final class GuidePlace: ObservableObject {
             if v.isDirectory == true { return (url, "folder") }
             return v.contentType.map { $0.conforms(to: .pdf) ? "doc" : $0.conforms(to: .image) ? "pic" : "" }.flatMap { $0.isEmpty ? nil : (url, $0) }
         }
-        guard let first = kinds.first else { return false }
+        guard !kinds.isEmpty else { return false }
+        guard kinds.allSatisfy({ Guide.isHarmless($0.0.path) }) else { choose(0); problem[0] = "this name has signs in it that Terminal would obey. Give the file another name first"; values = []; return true }
         let all = kinds.map(\.1), id = all.allSatisfy { $0 == "doc" } ? "doc" : all.allSatisfy { $0 == "folder" } ? (topic == 0 && picks[0].what == "watch" && kinds.count == 1 ? "watch" : "folder") : "pic"
-        _ = first
         choose(0)
         var p = picks[0]
         if p.what != id { p = Guide.topics[0].picking(id, p) }

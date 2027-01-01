@@ -9,10 +9,14 @@ extension Guide {
     struct Token: Equatable { var range: NSRange, raw: String, word: String }
     struct Reading { var topic: Int, picks: Picks, values: [(way: String, range: NSRange)] }
 
+    /// Nothing in it that a shell would take for anything but a letter. Each sign is looked at: a pattern with $ lets a new line at the end through.
+    static func isPlain(_ s: String) -> Bool { !s.isEmpty && s.unicodeScalars.allSatisfy { $0.properties.isAlphabetic || $0.properties.numericType != nil || "/._+,@%:=-".unicodeScalars.contains($0) } }
+    /// A file may have signs in its name that steer Terminal. Copied and pasted, they would do so even between quotation marks.
+    static func isHarmless(_ s: String) -> Bool { !s.unicodeScalars.contains { [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) } }
     /// A path as it has to be typed, short where it is in the home folder.
     static func typed(_ path: String) -> String {
         let home = NSHomeDirectory() + "/", isMine = path.hasPrefix(home), rest = isMine ? String(path.dropFirst(home.count)) : path
-        let isPlain = rest.range(of: "^[\\p{L}\\p{N}/._+,@%:=-]+$", options: .regularExpression) != nil && !(rest.hasPrefix("-") && !isMine)
+        let isPlain = isPlain(rest) && !(rest.hasPrefix("-") && !isMine)
         return (isMine ? "~/" : "") + (isPlain ? rest : "'" + rest.replacingOccurrences(of: "'", with: "'\\''") + "'")
     }
 

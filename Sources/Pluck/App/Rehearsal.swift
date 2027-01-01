@@ -730,6 +730,11 @@ enum Rehearsal {
             try? await Task.sleep(for: .milliseconds(250))
             host.view.layoutSubtreeIfNeeded()
             if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "names": // names folder: drops each file there on the guide whose name has a control character, and says whether one got in
+            let odd = (try? FileManager.default.contentsOfDirectory(atPath: words[1]))?.filter { !Guide.isHarmless($0) } ?? []
+            var refused = 0, inside = 0
+            for name in odd { let place = GuidePlace(); _ = place.take([URL(fileURLWithPath: words[1] + "/" + name)]); if place.text[0].contains("rm x") || !Guide.isHarmless(place.text[0]) { inside += 1 } else { refused += 1 } }
+            print("\(refused) refused, \(inside) in a command")
         case "typed": // typed file: each line as if typed in the guide, and what is chosen then. One that begins with + is a click, and one with < is a file dropped there
             let place = GuidePlace()
             for line in (try? String(contentsOfFile: words[1], encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [] {

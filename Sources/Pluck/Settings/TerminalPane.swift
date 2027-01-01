@@ -30,7 +30,7 @@ enum InTerminal {
     /// Links to this very app, wherever it is.
     static var setup: String { setup(for: Bundle.main.bundlePath) }
     static func setup(for app: String) -> String {
-        let file = app + "/Contents/Resources/pluck", isPlain = file.range(of: "^[A-Za-z0-9/._-]+$", options: .regularExpression) != nil
+        let file = app + "/Contents/Resources/pluck", isPlain = Guide.isPlain(file)
         return "sudo mkdir -p /usr/local/bin && sudo ln -sf \(isPlain ? file : quoted(file)) /usr/local/bin/pluck"
     }
     private static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
