@@ -197,6 +197,7 @@ enum Knobs {
 
     /// What the guide needs: the names there are, and what `answer` would say to words it doesn't understand.
     static var shortcutNames: [(name: String, title: String)] { actions.map { ($0.name, $0.action.title) } }
+    static func keys(_ typed: String) -> [String] { shortcut(typed)?.symbols ?? ["–"] }
     static func symbols(_ typed: String) -> String { shortcut(typed)?.symbols.joined() ?? typed }
     static func title(ofShortcut name: String) -> String { (try? action(name))?.title ?? name }
     static func check(_ words: [String]) throws {

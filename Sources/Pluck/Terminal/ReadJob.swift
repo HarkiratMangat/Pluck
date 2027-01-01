@@ -172,6 +172,8 @@ struct ReadJob {
             let wanted = try pages?.among(file.numberOfPages) ?? Array(1...file.numberOfPages)
             return (wanted.map { n in Sheet(number: n, page: file.page(at: n)) { file.page(at: n).flatMap { ImageFile.draw($0) } } }, true)
         }
+        let several = ImageFile.pages(in: data)
+        if several.count > 1 { return (try (pages?.among(several.count) ?? Array(1...several.count)).map { n in Sheet(number: n, page: nil) { ImageFile.load(data, at: several[n - 1]) } }, true) }
         guard let image = ImageFile.load(data) else { throw Complaint("it isn’t a picture Pluck can open") }
         _ = try pages?.among(1)
         return ([Sheet(number: 1, page: nil) { image }], false)

@@ -104,7 +104,7 @@ enum InTerminal {
                 Example("Save them all", "pluck settings export [mac.plucksettings]"), Example("Bring them in", "pluck settings import [mac.plucksettings]"), Example("Back to how it came", "pluck settings reset tables")]),
             Example("Updates", "pluck update", [
                 Example("Only look", "pluck update --check"), Example("One version back", "pluck update --back"), Example("What changed", "pluck changelog")]),
-            Example("Optional readers", "pluck models", [Example("Get one", "pluck models get [handwriting]"), Example("Remove one", "pluck models remove [handwriting]")]),
+            Example("Extra readers", "pluck models", [Example("Get one", "pluck models get [handwriting]"), Example("Remove one", "pluck models remove [handwriting]")]),
             Example("Help in Terminal", "pluck help", [
                 Example("About one command", "pluck help [capture]"), Example("Every command and option", "pluck help all"),
                 Example("How Pluck is doing", "pluck status"), Example("Languages it reads", "pluck languages"), Example("Open a window", "pluck open settings"), Example("Quit", "pluck quit")])]),

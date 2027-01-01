@@ -133,7 +133,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Text | three lines, the last one short *(own)* | Capture Text, "Text copied", "Text pasted", Text in Settings |
 | The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
-| A picture | a framed landscape *(own, after `photo`)* | Capture from File, "Image text copied" |
+| A picture | a framed landscape *(own, after `photo`)* | Capture from File, "Image text copied", "PDF text copied" |
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
 | Formula | `x.squareroot` | Capture Formula, "Formula copied" |
 | Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
@@ -466,6 +466,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 | Text pasted with Capture and Paste | cyan | "Text pasted", and how much. Without the permission, yellow: "Copied, not pasted", "Allow Accessibility first" |
 | A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
 | Text from a picture | yellow | "Image text copied", and how much |
+| Text from a PDF | yellow | "PDF text copied", and how much |
 | Kept out of history | magenta | "Copied, not saved" |
 | Nothing found | grey | "No text found", and what to try |
 | A problem | red | what went wrong, and what to do |
@@ -627,15 +628,18 @@ While screen recording is missing, or not in force yet, General says so too, in 
 - **What it says Terminal answers is what the command answers.** The test runs the commands and compares. Examples are only what a test can't have: captures, formulas, QR codes, downloads and new versions.
 - **Turned down:** a command at the left and its page at the right; one long page; a cheat sheet without pictures ("the way some of the info is presented, its not intuitive"); a list of things one might want to do, which doesn't show how commands go together.
 
-**Choosing what to read** is a window of its own, 920 by 640 and never smaller than 760 by 420 (2027-01-01). Browse, From Clipboard and a picture or scan from the phone open it (his: "instead of just assuming the user wants to ocr the entire pdf/file/image... can it then proceed to open a window"). A file that is opened with Pluck in the Finder is still read at once.
+**Choosing what to read** is a window of its own, 920 by 640 and never smaller than 760 by 420 (2027-01-01). Browse, From Clipboard and a picture or scan from the phone open it (his: "instead of just assuming the user wants to ocr the entire pdf/file/image... can it then proceed to open a window"). A picture that is opened with Pluck in the Finder is still read at once. A PDF, or a TIFF of several pages, opens the window there too: read at once, it gave its first page alone.
 
 - **Everything is chosen when it opens**, and Copy Text is what Return presses, so that reading all of it costs one key. Afterwards the window is gone.
 - **At the left the pages** of a PDF, or the files, 78 wide, with a round tick of 20 where they are read. What isn't read is at 45%. One picture has no list. The arrow keys go through it, and Space ticks.
 - **In the middle one page**, as large as fits. Dragging on it draws a box, with the light and the crop marks of a selection on the screen in `pointer`, its number at one corner and a minus at the other. The first box while everything is chosen means this page alone. Of a page with boxes only the boxes are read, in the order they were drawn.
 - **At the right the text**, 262 wide, as it will be copied (my addition, his: "ur pics and addition are good"). It is read while somebody looks, what they look at first. Of a long document no more than 12 pages ahead: a book would keep the Mac busy for minutes. The rest is read when it is wanted, with a count and Stop.
-- **Pages can be typed**, as in Terminal: 3, 2-5,9 or last. What isn't a page gets an edge in `red`.
+- **Pages can be typed**, as in Terminal: 3, 2-5,9 or last. What isn't a page gets an edge in `red`. An empty field is none, and no mistake. The row it stands in lies in front of everything that scrolls: macOS lets that go on behind a title bar, and the text took the clicks meant for the field.
 - **Copy Text** is in the accent colour, and the arrow beside it saves as text, Markdown, a spreadsheet or a searchable PDF. A PDF is always made of whole pages.
-- **A PDF with a password** asks for it in the place of its page. It isn't kept.
+- **A PDF with a password** asks for it in the place of its page. It isn't kept, and what was typed for one is gone at the next.
+- **Nothing goes missing without a word.** A file that can't be opened, or a page that can't be read, is named in `redWords` below the count. Copy Text takes the rest then, and the window stays and says "The rest is copied. Page 4 can't be read."
+- The line below the count may take two lines, so that the smallest window shows it whole.
+- **Escape** is Cancel, and Stop while pages are read.
 - **Turned down:** all pages first and a box only after opening one. Better for long documents, one step more for everything else.
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.

@@ -58,12 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func application(_ application: NSApplication, open urls: [URL]) {
         let files = urls.filter(\.isFileURL)
+        // As a picture it would give its first page alone.
+        if files.contains(where: ImageFile.holdsPages), Windows.shared.showFiles(SheetDesk(files)) { return }
         guard files.count > 1 else { return files.first.map(readFile) ?? () }
         CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { Windows.shared.isQuitting = true; return .terminateNow }
-    func applicationWillTerminate(_ notification: Notification) { Desk.shared.close(); History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop() }
+    func applicationWillTerminate(_ notification: Notification) { Desk.shared.close(); History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop(); Self.leaveAtOnce() }
+    /// Otherwise macOS would clear away what ONNX Runtime relies on while a page is still being read, and quitting would end in a crash. Asked for last, so it
+    /// comes first, when AppKit is done with everything.
+    private static func leaveAtOnce() { atexit { fflush(nil); _exit(0) } }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func perform(_ action: Action) {

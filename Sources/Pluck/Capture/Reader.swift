@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage
 import PluckCore
+import UniformTypeIdentifiers
 
 struct Result {
     var page: Page
@@ -119,10 +120,23 @@ final class Reader: @unchecked Sendable {  // Everything mutable is touched only
 enum ImageFile {
     /// Upright, and no larger than needed: phone photos carry far more pixels than their text requires.
     static func load(_ url: URL) -> CGImage? {
-        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(load) ?? NSImage(contentsOf: url).flatMap(drawing)
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { load($0) } ?? NSImage(contentsOf: url).flatMap(drawing)
     }
-    static func load(_ data: Data) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, nil).flatMap(load) ?? NSImage(data: data).flatMap(drawing)
+    static func load(_ data: Data, at i: Int = 0) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { load($0, at: i) } ?? NSImage(data: data).flatMap(drawing)
+    }
+    /// Where its pages are. Only a TIFF has several, as scanners and faxes write them. A smaller one of the same shape is the first once more, to show quickly.
+    static func pages(in data: Data) -> [Int] {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetType(source) as String? == UTType.tiff.identifier, CGImageSourceGetCount(source) > 1, let first = size(data) else { return [0] }
+        return (0..<CGImageSourceGetCount(source)).filter { i in
+            guard i > 0, let other = size(data, at: i) else { return i == 0 }
+            return other.width > first.width * 0.6 || abs(other.width / other.height / (first.width / first.height) - 1) > 0.03
+        }
+    }
+    /// A document, or a picture of several pages: more than what is read at once.
+    static func holdsPages(_ url: URL) -> Bool {
+        guard let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType else { return false }
+        return type.conforms(to: .pdf) || type.conforms(to: .tiff) && (try? Data(contentsOf: url)).map { pages(in: $0).count > 1 } == true
     }
     /// An SVG has no pixels of its own, and only AppKit draws it. Large enough for its small print.
     private static func drawing(_ image: NSImage) -> CGImage? {
@@ -144,15 +158,15 @@ enum ImageFile {
         data.starts(with: Data("%PDF".utf8)) ? CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init) : nil
     }
     /// As large as it is, upright, without reading all of it.
-    static func size(_ data: Data) -> CGSize? {
-        if let source = CGImageSourceCreateWithData(data as CFData, nil), let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any], let w = facts[kCGImagePropertyPixelWidth] as? CGFloat, let h = facts[kCGImagePropertyPixelHeight] as? CGFloat, w > 0, h > 0 {
+    static func size(_ data: Data, at i: Int = 0) -> CGSize? {
+        if let source = CGImageSourceCreateWithData(data as CFData, nil), let facts = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [CFString: Any], let w = facts[kCGImagePropertyPixelWidth] as? CGFloat, let h = facts[kCGImagePropertyPixelHeight] as? CGFloat, w > 0, h > 0 {
             return (facts[kCGImagePropertyOrientation] as? Int ?? 1) > 4 ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
         }
         return NSImage(data: data).flatMap { $0.isValid && $0.size.width > 0 && $0.size.height > 0 ? $0.size : nil }
     }
     /// To look at, no larger than `most`.
-    static func small(_ data: Data, _ most: CGFloat) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most] as CFDictionary) }.map(onPaper)
+    static func small(_ data: Data, _ most: CGFloat, at i: Int = 0) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, i, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most] as CFDictionary) }.map(onPaper)
     }
     static func draw(_ page: CGPDFPage, most: CGFloat = 2800) -> CGImage? {
         let box = page.getBoxRect(.cropBox), isTurned = page.rotationAngle % 180 != 0
@@ -170,12 +184,12 @@ enum ImageFile {
         return c.makeImage()
     }
     private static let most = 5000
-    private static func load(_ source: CGImageSource) -> CGImage? {
-        let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+    private static func load(_ source: CGImageSource, at i: Int = 0) -> CGImage? {
+        let facts = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [CFString: Any]
         let side = max(facts?[kCGImagePropertyPixelWidth] as? Int ?? .max, facts?[kCGImagePropertyPixelHeight] as? Int ?? .max)
         // Small and upright, it is taken as it is: macOS makes some grey pictures with transparency blank when it scales them.
-        if side <= most, facts?[kCGImagePropertyOrientation] as? Int ?? 1 == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil) { return onPaper(image) }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        if side <= most, facts?[kCGImagePropertyOrientation] as? Int ?? 1 == 1, let image = CGImageSourceCreateImageAtIndex(source, i, nil) { return onPaper(image) }
+        return CGImageSourceCreateThumbnailAtIndex(source, i, [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most,
         ] as CFDictionary).map(onPaper)
     }

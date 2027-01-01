@@ -20,7 +20,8 @@ struct SheetsView: View {
         HStack(spacing: 0) {
             if hasSide { list.frame(width: Self.side) }
             VStack(spacing: 0) {
-                head.padding(.leading, hasSide ? 20 : 96).padding(.trailing, 16).frame(height: Self.bar)
+                // In front, since macOS lets what scrolls go on behind a title bar: the text below would take the clicks meant for the field.
+                head.padding(.leading, hasSide ? 20 : 96).padding(.trailing, 16).frame(height: Self.bar).zIndex(1)
                 HStack(spacing: 0) {
                     Stage(desk: desk).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(isDark ? 0.22 : 0.05)).clipped()
                     line.frame(width: 1)
@@ -88,8 +89,8 @@ struct SheetsView: View {
                     if desk.isReading || desk.working != nil { ProgressView().controlSize(.mini) }
                 }
                 let text = desk.text
-                if text.isEmpty { Text(desk.isReading ? "Reading…" : desk.chosen.isEmpty ? "Nothing chosen." : "There is no text here.").foregroundStyle(Ink.detail) } else { Text(text).textSelection(.enabled) }
-                if desk.later > 0 { Text("The other \(counted(desk.later, "page")) will be read when you copy or save.").font(.system(size: 11)).foregroundStyle(Ink.detail) }
+                if text.isEmpty { Text(desk.isReading ? "Reading…" : desk.chosen.isEmpty ? desk.summary.title + "." : "There is no text here.").foregroundStyle(Ink.detail) } else { Text(text).textSelection(.enabled) }
+                if desk.later > 0 { Text("The other \(counted(desk.later, desk.unit)) will be read when you copy or save.").font(.system(size: 11)).foregroundStyle(Ink.detail) }
             }
             .font(.system(size: 12)).lineSpacing(2).padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -104,13 +105,14 @@ struct SheetsView: View {
                 let said = desk.summary
                 if let w = desk.working, w.all > 1 { Text("Reading \(w.done + 1) of \(w.all)").font(.system(size: 13, weight: .semibold)); Text("It can take a moment.").foregroundStyle(Ink.detail) } else {
                     Text(said.title).font(.system(size: 13, weight: .semibold))
-                    Text(desk.problem ?? said.detail).foregroundStyle(desk.problem == nil ? AnyShapeStyle(Ink.detail) : AnyShapeStyle(Color(nsColor: Ink.redWords)))
+                    let wrong = desk.problem ?? desk.gap
+                    Text(wrong ?? said.detail).lineLimit(2).fixedSize(horizontal: false, vertical: true).foregroundStyle(wrong == nil ? AnyShapeStyle(Ink.detail) : AnyShapeStyle(Color(nsColor: Ink.redWords)))
                 }
             }
             .font(.system(size: 11)).lineLimit(1)
             Spacer(minLength: 0)
             Toggle("Without line breaks", isOn: $desk.joinsLines).toggleStyle(.checkbox).font(.system(size: 12)).fixedSize()
-            if desk.working != nil { Button("Stop") { desk.cancelFinish() }.glassButtons() } else { Button("Cancel", action: close).keyboardShortcut(.cancelAction).glassButtons() }
+            if desk.working != nil { Button("Stop") { desk.cancelFinish() }.keyboardShortcut(.cancelAction).glassButtons() } else { Button("Cancel", action: close).keyboardShortcut(.cancelAction).glassButtons() }
             // Copying is the button, and saving is behind its arrow. Two of them, since macOS would paint a button that has a menu grey.
             HStack(spacing: 2) {
                 Button("Copy Text", action: copy).keyboardShortcut(.defaultAction).glassMain()
@@ -208,11 +210,9 @@ private struct Tick: View {
 /// The page that is looked at, as large as fits. Dragging draws a box.
 private struct Stage: View {
     @ObservedObject var desk: SheetDesk
-    @State private var image: (key: String, picture: CGImage)?
+    /// Without a picture when it can't be shown.
+    @State private var image: (key: String, picture: CGImage?)?
     @State private var drawn: CGRect?
-    @State private var password = ""
-    @State private var isWrong = false
-    @FocusState private var hasKeys: Bool
     private static let room = CGSize(width: 40, height: 32)
     /// As many pixels as the page has on the screen, in steps, so that it isn't drawn anew all the time while the window grows.
     private static func sharp(_ size: CGSize) -> CGFloat { min(2800, (max(size.width, size.height) * (NSScreen.main?.backingScaleFactor ?? 2) / 400).rounded(.up) * 400) }
@@ -222,8 +222,8 @@ private struct Stage: View {
             if desk.sheets.indices.contains(desk.now) {
                 let sheet = desk.sheets[desk.now], most = CGSize(width: max(40, g.size.width - Self.room.width), height: max(40, g.size.height - Self.room.height))
                 let size = most.width / most.height > sheet.shape ? CGSize(width: most.height * sheet.shape, height: most.height) : CGSize(width: most.width, height: most.width / sheet.shape)
-                Group { if sheet.isLocked { lock(desk.files[sheet.file].name) } else { page(sheet, size) } }.frame(width: g.size.width, height: g.size.height)
-                    .task(id: "\(sheet.key) \(Self.sharp(size))") { if image?.key != sheet.key { image = nil }; let s = sheet, most = Self.sharp(size); if let p = await Task.detached(priority: .userInitiated, operation: { s.draw(most) }).value, !Task.isCancelled { image = (s.key, p) } }
+                Group { if sheet.isLocked { Lock(name: desk.files[sheet.file].name, unlock: desk.unlock).id(sheet.key) } else { page(sheet, size) } }.frame(width: g.size.width, height: g.size.height)
+                    .task(id: "\(sheet.key) \(Self.sharp(size))") { if image?.key != sheet.key { image = nil }; let s = sheet, most = Self.sharp(size); let p = await Task.detached(priority: .userInitiated, operation: { s.draw(most) }).value; if !Task.isCancelled { image = (s.key, p) } }
             }
         }
     }
@@ -233,7 +233,9 @@ private struct Stage: View {
         func place(_ b: CGRect) -> CGRect { CGRect(x: b.minX * size.width, y: b.minY * size.height, width: b.width * size.width, height: b.height * size.height) }
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(.white).shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-            if let image, image.key == sheet.key { Image(decorative: image.picture, scale: 2).resizable().interpolation(.high) } else { ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if let image, image.key == sheet.key {
+                if let picture = image.picture { Image(decorative: picture, scale: 2).resizable().interpolation(.high) } else { Text("It can’t be shown.").font(.system(size: 12)).foregroundStyle(.black.opacity(0.6)).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            } else { ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity) }
             Color(nsColor: Ink.paper).opacity(isOn ? 0 : 0.5)
             ForEach(Array(boxes.enumerated()), id: \.offset) { i, b in Box(number: i + 1) { desk.remove(i, on: sheet.id) }.frame(width: place(b).width, height: place(b).height).offset(x: place(b).minX, y: place(b).minY) }
             if let drawn { Box(number: nil) {}.frame(width: drawn.width, height: drawn.height).offset(x: drawn.minX, y: drawn.minY).allowsHitTesting(false) }
@@ -253,19 +255,26 @@ private struct Stage: View {
         CGRect(x: min(d.startLocation.x, d.location.x), y: min(d.startLocation.y, d.location.y), width: abs(d.translation.width), height: abs(d.translation.height)).intersection(CGRect(origin: .zero, size: size))
     }
 
-    private func lock(_ name: String) -> some View {
-        VStack(spacing: 10) {
-            IconView(.safe).scaleEffect(2).foregroundStyle(Ink.detail).frame(height: 36)
-            Text("\(name) has a password").font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-            HStack(spacing: 8) {
-                SecureField("Password", text: $password).textFieldStyle(.roundedBorder).frame(width: 190).focused($hasKeys).onSubmit(open).onChange(of: password) { _, _ in isWrong = false }
-                Button("Unlock", action: open).glassButtons().disabled(password.isEmpty)
+    /// Each locked document has its own, so that what was typed for one is gone with it.
+    private struct Lock: View {
+        var name: String, unlock: (String) -> Bool
+        @State private var password = ""
+        @State private var isWrong = false
+        @FocusState private var hasKeys: Bool
+        var body: some View {
+            VStack(spacing: 10) {
+                IconView(.safe).scaleEffect(2).foregroundStyle(Ink.detail).frame(height: 36)
+                Text("\(name) has a password").font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 8) {
+                    SecureField("Password", text: $password).textFieldStyle(.roundedBorder).frame(width: 190).focused($hasKeys).onSubmit(open).onChange(of: password) { _, _ in isWrong = false }
+                    Button("Unlock", action: open).glassButtons().disabled(password.isEmpty)
+                }
+                Text(isWrong ? "That isn’t the password." : "It stays on this Mac, and isn’t kept.").font(.system(size: 11)).foregroundStyle(isWrong ? AnyShapeStyle(Color(nsColor: Ink.redWords)) : AnyShapeStyle(Ink.detail))
             }
-            Text(isWrong ? "That isn’t the password." : "It stays on this Mac, and isn’t kept.").font(.system(size: 11)).foregroundStyle(isWrong ? AnyShapeStyle(Color(nsColor: Ink.redWords)) : AnyShapeStyle(Ink.detail))
+            .padding(20).onAppear { DispatchQueue.main.async { hasKeys = true } }
         }
-        .padding(20).onAppear { DispatchQueue.main.async { hasKeys = true } }
+        private func open() { if !password.isEmpty, !unlock(password) { isWrong = true } }
     }
-    private func open() { if desk.unlock(password) { password = "" } else if !password.isEmpty { isWrong = true } }
 
     /// As a selection on the screen: its light, its crop marks.
     private struct Box: View {

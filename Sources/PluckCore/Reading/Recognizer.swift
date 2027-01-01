@@ -174,15 +174,18 @@ final class Recognizer {
     /// so measure it against the spaces that were read and put the missing ones back.
     private func restoreSpaces(in readings: inout [Reading]) {
         func spaceGaps(_ r: Reading) -> [Int] { r.characters.indices.filter { r.characters[$0] == " " }.map { r.gaps[$0] }.filter { $0 > 0 }.sorted() }
-        let page = readings.flatMap(spaceGaps).sorted()
+        let page = readings.flatMap(spaceGaps).sorted(), common = page.count >= 3 ? page[page.count / 2] : 14
         for i in readings.indices {
             let r = readings[i]
             let own = spaceGaps(r)
-            let usual = own.count >= 2 ? own[own.count / 2] : page.count >= 3 ? page[page.count / 2] : 14
+            let usual = own.count >= 2 ? own[own.count / 2] : common
             let needed = max(8, Int((Float(usual) * 0.78).rounded()))
+            // A 1 leaves most of its room empty at the right, in Helvetica 0.9 of what a space leaves, and with a space 1.2 or more. Or 11/11/2011 would
+            // be a row of ones. At its left, and beside a letter, there is less.
+            func needs(_ a: String, _ b: String) -> Int { a == "1" && !Self.isLetter(b) ? max(needed + 2, usual, common) : needed }
             var text: [String] = [], centers: [Int] = [], scores: [Float] = [], gaps: [Int] = []
             for (k, c) in r.characters.enumerated() {
-                if k > 0, c != " ", r.characters[k - 1] != " ", r.gaps[k] >= needed, Self.takesSpaces(c), Self.takesSpaces(r.characters[k - 1]) {
+                if k > 0, c != " ", r.characters[k - 1] != " ", r.gaps[k] >= needs(r.characters[k - 1], c), Self.takesSpaces(c), Self.takesSpaces(r.characters[k - 1]) {
                     text.append(" ")
                     centers.append((r.centers[k - 1] + r.centers[k]) / 2)
                     scores.append(1)
@@ -199,6 +202,8 @@ final class Recognizer {
             readings[i].gaps = gaps
         }
     }
+
+    private static func isLetter(_ c: String) -> Bool { c.first?.isLetter == true }
 
     /// Chinese, Japanese and fullwidth characters are set wide apart without any space between them.
     /// Thai has no spaces between words, and Arabic letters leave gaps inside them.

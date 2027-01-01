@@ -11,7 +11,7 @@ struct Intent: Equatable {
     /// The app that gets the text typed in as well.
     var pastesInto: pid_t?
     var source = Source.screen
-    enum Source { case screen, lastArea, image }
+    enum Source { case screen, lastArea, image, document }
 }
 
 @MainActor
@@ -467,7 +467,7 @@ enum Delivery {
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
-            else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
+            else { [.screen: .text, .lastArea: .lastArea, .image: .image, .document: .document][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
         let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)
             : ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)

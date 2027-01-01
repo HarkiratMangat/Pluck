@@ -15,6 +15,9 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Hindi, Marathi, Nepali, Tamil and Telugu come out with far fewer mistakes.
 - Optimized: Pluck takes up 6 MB less.
 - Optimized: Pluck needs less memory while it reads a large picture.
+- Fixed: Dates and numbers full of ones, like 11/11/2011, no longer come out with spaces in them.
+- Fixed: A PDF opened with Pluck in the Finder, or a scan of several pages in one TIFF, is read to the end. Only the first page was.
+- Fixed: Quitting Pluck while it reads no longer ends in a crash.
 - Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
 - Fixed: The weekly update check no longer shows a redundant hint over the version above it.
 - Fixed: An emoji in an Arabic or Persian line stays where it belongs. It used to end up at the wrong end.

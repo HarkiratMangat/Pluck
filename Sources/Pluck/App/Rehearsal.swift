@@ -556,6 +556,13 @@ enum Rehearsal {
                 stage.pointer(at: NSPoint(x: 500, y: 200)); try? await Task.sleep(for: .milliseconds(300)); print("back", stage.rehearse(2)); stage.toggleSidebar(); print("shown", stage.rehearse(2))
             default: print("no such thing")
             }
+        case "over": // over x y: what lies there in the window of the files, from the top down
+            guard let w = NSApp.windows.first(where: { $0.title == "Choose What to Read" }), let frame = w.contentView?.superview else { return print("no window") }
+            w.contentView?.layoutSubtreeIfNeeded()
+            var hit = frame.hitTest(frame.convert(NSPoint(x: Double(words[1])!, y: w.frame.height - Double(words[2])!), from: nil)), chain: [String] = []
+            print("moves the window:", hit?.mouseDownCanMoveWindow ?? false)
+            while let h = hit { chain.append("\(type(of: h))".prefix(48).description); hit = h.superview }
+            print("there:", chain.joined(separator: " < "))
         case "hits": // hits settings|history: which view would get a click at the places of the buttons at the top
             words[1] == "history" ? Windows.shared.showHistory() : words[1] == "guide" ? Windows.shared.showGuide() : Windows.shared.showSettings(.general)
             guard let w = words[1] == "history" ? Windows.shared.desk.stage?.window : NSApp.windows.first(where: { $0.title == "Settings" }), let frame = w.contentView?.superview else { return print("no window") }
@@ -738,6 +745,7 @@ enum Rehearsal {
             print("\(refused) refused, \(inside) in a command")
         case "shut": NSApp.windows.filter { $0.title == words[1...].joined(separator: " ") }.forEach { $0.close() }
         case "clip": Place.clipboard.clearContents(); Place.clipboard.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1])), forType: .png)
+        case "desk": print("window: \(Windows.shared.fileDesk.map { $0.summary.title } ?? "none")")
         case "sheets": // sheets file,file|clipboard op op …: opens the window to choose what to read, and does in it what somebody would
             guard let desk = words[1] == "clipboard" ? CaptureController.clipboardDesk() : SheetDesk(words[1].split(separator: ",").map { URL(fileURLWithPath: String($0)) }), Windows.shared.showFiles(desk) else { return print("sheets: nothing to read") }
             func settle() async { await wait(30) { !desk.isReading } }
@@ -753,11 +761,13 @@ enum Rehearsal {
                 case "none": desk.chooseNone()
                 case "join": desk.joinsLines.toggle()
                 case "unlock": print("unlocked \(desk.unlock(v))")
-                case "say": print("summary: \(desk.summary.title) | \(desk.summary.detail) | pages \(desk.pages) | now \(desk.now + 1) of \(desk.sheets.count) | \(desk.problem ?? "no problem")")
+                case "say": print("summary: \(desk.summary.title) | \(desk.summary.detail) | pages \(desk.pages) | now \(desk.now + 1) of \(desk.sheets.count) | \(desk.problem ?? desk.gap ?? "no problem")")
                 case "text": await settle(); print("text: [\(desk.text.replacingOccurrences(of: "\n", with: "¶"))] later \(desk.later)")
                 case "copy": var end: Bool?; desk.copy { end = $0 }; await wait(desk.chosen.isEmpty ? 0.3 : 60) { end != nil }; print("copied \(end.map(String.init) ?? "never"): [\((Place.clipboard.string(forType: .string) ?? "").replacingOccurrences(of: "\n", with: "¶"))]")
                 case "save": let n = v.split(separator: ":", maxSplits: 1).map(String.init); var end: Bool?; desk.save(Keep.Kind(rawValue: n[0])!, to: URL(fileURLWithPath: n[1])) { end = $0 }; await wait(60) { end != nil }; print("saved \(end.map(String.init) ?? "never")")
                 case "ahead": await settle(); print("read \(desk.read.count)")
+                case "break": desk.broken = Int(v)! - 1
+                case "reads": print("read \(desk.reads) times")
                 case "shot": // shot=file:dark[:w:h]
                     await settle()
                     let n = v.split(separator: ":").map(String.init), size = n.count > 3 ? NSSize(width: Double(n[2])!, height: Double(n[3])!) : SheetsView.usual, host = NSHostingController(rootView: SheetsView(desk: desk) {})
@@ -987,6 +997,10 @@ enum Rehearsal {
             let most = words[1].hasPrefix("+") ? (memoryAtFirst ?? 0) + UInt64(words[1].dropFirst())! : UInt64(words[1])!
             await wait(Double(words[2])!) { footprint <= most }
         case "windows": for w in NSApp.windows where w.isVisible { print("window \(w.windowNumber) \(type(of: w)) \(w.title) \(w.frame)") }
+        case "loading": // loads the small model over and over, so that quitting falls into it. `loading still` quits as if nothing waited for it
+            for _ in 0..<3 { Thread.detachNewThread { let place = Reader.directory(.fast); while true { autoreleasepool { _ = try? Engine(directory: place) } } } }
+            try? await Task.sleep(for: .milliseconds(150))
+            if words.last == "still" { exit(0) }
         case "quit": NSApp.terminate(nil)
         default: print("unknown step \(step)")
         }

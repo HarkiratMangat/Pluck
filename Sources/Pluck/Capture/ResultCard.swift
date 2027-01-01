@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What a capture brought. The notification says this much and never shows the text itself, which others may see.
 enum Copied: Equatable {
-    case text, pasted, formula, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
+    case text, pasted, formula, lastArea, image, document, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum Copied: Equatable {
         case .formula: "Formula copied"
         case .lastArea: "Last area copied"
         case .image: "Image text copied"
+        case .document: "PDF text copied"
         case .added: "Added to clipboard"
         case .code: "QR code copied"
         case .table: "Table copied"
@@ -25,7 +26,7 @@ enum Copied: Equatable {
         case .text, .pasted: .text
         case .formula: .formula
         case .lastArea: .again
-        case .image: .picture
+        case .image, .document: .picture
         case .added: .added
         case .code: .code
         case .table: .table
@@ -34,7 +35,7 @@ enum Copied: Equatable {
         }
     }
     /// The colour of the row in the menu it came from.
-    var color: NSColor { self == .image ? Ink.yellow : Ink.cyan }
+    var color: NSColor { self == .image || self == .document ? Ink.yellow : Ink.cyan }
 
     /// Where a link leads is said, so that nobody opens it blindly.
     func detail(_ text: String) -> String {

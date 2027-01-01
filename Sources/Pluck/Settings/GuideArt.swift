@@ -3,7 +3,7 @@ import SwiftUI
 /// The small pictures of the guide: what goes in, and what comes out. All on a canvas of 74 by 80, lines 1.6, and what matters in lime.
 enum GuideArt: Equatable {
     case note, text, pages(Set<Int>), folder, watch, clipboard(_ isAdded: Bool), web, file(String), files, added, table, json, code, formula, latex
-    case screen, again, history, found, pin, bin, sliders, slider, keys, app, mac, back, news, reader, ticks, languages, window, quit, terminal
+    case screen, again, history, found, pin, bin, sliders, slider, keys(_ signs: [String]), app, mac, back, news, reader, ticks, languages, window, quit, terminal
 }
 
 /// One or two of them, with an arrow between and their names below.
@@ -117,7 +117,10 @@ private struct Pen {
         case .bin: shape(lines([(18, 26), (56, 26), (52, 69), (22, 69)], isClosed: true)); stroke(lines([(13, 26), (61, 26)])); stroke(lines([(29, 26), (29, 16), (45, 16), (45, 26)])); stroke(lines([(31, 38), (32.5, 58)])); stroke(lines([(43, 38), (41.5, 58)]))
         case .sliders: for (y, x) in [(24, 26), (40, 48), (56, 34)] as [(CGFloat, CGFloat)] { stroke(lines([(10, y), (64, y)])); ring(x, y, 6, isLit: true) }
         case .slider: stroke(lines([(10, 40), (64, 40)])); ring(48, 40, 8, isLit: true)
-        case .keys: for (i, k) in ["⇧", "⌘", "1"].enumerated() { let x = 3 + 23 * CGFloat(i); sheet(x, 29, 21, 22, 5); type(k, x + 10.5, 40, 12, .medium, .default) }
+        case .keys(let signs):
+            // In the middle, and narrower from the fourth on.
+            let w = min(21, (70 - 2 * CGFloat(signs.count - 1)) / CGFloat(signs.count)), left = 37 - ((w + 2) * CGFloat(signs.count) - 2) / 2
+            for (i, k) in signs.enumerated() { let x = left + (w + 2) * CGFloat(i); sheet(x, 29, w, 22, min(5, w / 4)); type(k, x + w / 2, 40, k.count > 1 ? 9 : min(12, w * 0.7), .medium, .default) }
         case .app: sheet(14, 17, 46, 46, 11); stroke(lines([(27, 30), (47, 50)]), lit); stroke(lines([(47, 30), (27, 50)]), lit)
         case .mac: sheet(12, 18, 50, 34); stroke(lines([(5, 60), (69, 60)])); arrow(37, 27, 15)
         case .back: ring(37, 40, 25); stroke(lines([(26, 40), (48, 40)]), lit); stroke(lines([(34, 31), (25.5, 40), (34, 49)]), lit)
