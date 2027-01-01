@@ -170,7 +170,7 @@ struct ReadJob {
             if !file.isUnlocked { try unlock(file, name) }
             guard file.numberOfPages > 0 else { throw Complaint("it has no pages") }
             let wanted = try pages?.among(file.numberOfPages) ?? Array(1...file.numberOfPages)
-            return (wanted.map { n in Sheet(number: n, page: file.page(at: n)) { file.page(at: n).flatMap(ImageFile.draw) } }, true)
+            return (wanted.map { n in Sheet(number: n, page: file.page(at: n)) { file.page(at: n).flatMap { ImageFile.draw($0) } } }, true)
         }
         guard let image = ImageFile.load(data) else { throw Complaint("it isn’t a picture Pluck can open") }
         _ = try pages?.among(1)

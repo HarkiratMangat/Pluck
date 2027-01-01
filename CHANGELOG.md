@@ -8,7 +8,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - New: Pluck reads upside-down text.
 - New: A command for Terminal reads pictures, PDFs and whole folders, and saves them as text, Markdown, tables or searchable PDFs.
 - New: The command does all that the app does too: capture, History, every setting, updates and models. Settings has a tab for it, with Set Up, every command to copy, and a guide that writes the command for you.
-- Improved: "OCR an Image" in the menu is now Capture from File.
+- Improved: "OCR an Image" in the menu is now Capture from File. It reads PDFs too, several files at once, and only the pages or parts you choose.
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
 - Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.

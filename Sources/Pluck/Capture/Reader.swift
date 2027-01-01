@@ -136,28 +136,30 @@ enum ImageFile {
         image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
         return c.makeImage().map(onPaper)
     }
-    /// A photo as one page, a scanned document as all of its pages. Each is drawn only when its turn comes.
-    static func pages(on board: NSPasteboard) -> [() -> CGImage?] {
-        if let data = board.data(forType: .pdf), let pages = pages(ofDocument: data) { return pages }
-        for type in board.types ?? [] where NSImage.imageTypes.contains(type.rawValue) {
-            if let data = board.data(forType: type), let image = load(data) { return [{ image }] }
-        }
-        return []
-    }
-    static func pages(in data: Data) -> [() -> CGImage?] { pages(ofDocument: data) ?? load(data).map { image in [{ image }] } ?? [] }
-    private static func pages(ofDocument data: Data) -> [() -> CGImage?]? {
-        guard let file = document(in: data), file.numberOfPages > 0 else { return nil }
-        return (1...file.numberOfPages).map { n in { file.page(at: n).flatMap(draw) } }
+    /// A photo or a scanned document, as a phone sends it.
+    static func data(on board: NSPasteboard) -> Data? {
+        ([.pdf] + (board.types ?? []).filter { NSImage.imageTypes.contains($0.rawValue) }).lazy.compactMap { board.data(forType: $0) }.first { !$0.isEmpty }
     }
     static func document(in data: Data) -> CGPDFDocument? {
         data.starts(with: Data("%PDF".utf8)) ? CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init) : nil
     }
-    static func draw(_ page: CGPDFPage) -> CGImage? {
+    /// As large as it is, upright, without reading all of it.
+    static func size(_ data: Data) -> CGSize? {
+        if let source = CGImageSourceCreateWithData(data as CFData, nil), let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any], let w = facts[kCGImagePropertyPixelWidth] as? CGFloat, let h = facts[kCGImagePropertyPixelHeight] as? CGFloat, w > 0, h > 0 {
+            return (facts[kCGImagePropertyOrientation] as? Int ?? 1) > 4 ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
+        }
+        return NSImage(data: data).flatMap { $0.isValid && $0.size.width > 0 && $0.size.height > 0 ? $0.size : nil }
+    }
+    /// To look at, no larger than `most`.
+    static func small(_ data: Data, _ most: CGFloat) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most] as CFDictionary) }.map(onPaper)
+    }
+    static func draw(_ page: CGPDFPage, most: CGFloat = 2800) -> CGImage? {
         let box = page.getBoxRect(.cropBox), isTurned = page.rotationAngle % 180 != 0
         let size = isTurned ? CGSize(width: box.height, height: box.width) : box.size
         guard size.width > 0, size.height > 0 else { return nil }
         // About 250 dots per inch for a sheet of paper.
-        let scale = 2800 / max(size.width, size.height), width = Int(size.width * scale), height = Int(size.height * scale)
+        let scale = most / max(size.width, size.height), width = Int(size.width * scale), height = Int(size.height * scale)
         guard width > 0, height > 0, let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         c.setFillColor(.white)
         c.fill(CGRect(x: 0, y: 0, width: width, height: height))

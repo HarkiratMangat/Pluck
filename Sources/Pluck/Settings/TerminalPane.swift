@@ -124,7 +124,7 @@ struct TerminalPane: View {
                 Card(isBare: true) {
                     Fold("the setup command", height: 52, isOpen: isOpen("setup"), options: [.init("Undo the setup", InTerminal.undo)], base: "") {
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 8) { Text("Use Pluck in Terminal"); StatePill("Ready", Ink.green) }
+                            SetupName(state: state)
                             Text("The commands below work now.").font(.system(size: 11)).foregroundStyle(Ink.detail)
                         }
                     } thing: { EmptyView() }
@@ -146,6 +146,22 @@ struct TerminalPane: View {
     private func isOpen(_ id: String) -> Binding<Bool> { Binding { open.contains(id) } set: { if $0 { open.insert(id) } else { open.remove(id) } } }
 }
 
+/// How the command stands, beside its name, in every state.
+private struct SetupName: View {
+    var state: InTerminal.State
+    var body: some View {
+        let said: (String, NSColor) = switch state {
+        case .none: ("Pending setup", Ink.grey)
+        case .ready: ("Linked", Ink.green)
+        case .gone: ("Link broken", Ink.yellow)
+        case .other: ("Linked to another copy", Ink.yellow)
+        case .taken: ("Name in use", Ink.yellow)
+        case .homeless: ("Move Pluck first", Ink.yellow)
+        }
+        HStack(spacing: 8) { Text("Use Pluck in Terminal"); StatePill(said.0, said.1) }
+    }
+}
+
 /// The setup: what it is for, the button, and the command in plain sight.
 private struct Setup: View {
     var state: InTerminal.State
@@ -154,7 +170,7 @@ private struct Setup: View {
         VStack(alignment: .leading, spacing: 9) {
             LabeledContent {
                 Button("Set Up") { hasFailed = !InTerminal.open() }.disabled(state == .homeless).hint("Opens Terminal and runs the command below.")
-            } label: { if let what { Labelled("Use Pluck in Terminal", what) } else { Text("Use Pluck in Terminal") } }
+            } label: { VStack(alignment: .leading, spacing: 2) { SetupName(state: state); if let what { Text(what).font(.system(size: 11)).foregroundStyle(Ink.detail) } } }
             if state != .homeless {
                 ZStack(alignment: .topTrailing) {
                     Text(InTerminal.setup).font(.system(size: 11, design: .monospaced)).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)

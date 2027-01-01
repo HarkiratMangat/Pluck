@@ -412,7 +412,7 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Capture Last Area | cyan | |
 | Capture Without Saving | magenta | not there while history is off |
 | Capture Formula | cyan | only once the formula reader is downloaded |
-| Capture from File | yellow | Browse…, From Clipboard, From iPhone or iPad. Until 2026-12-31 "OCR an Image", with From File…: a word nobody has to know, and it reads PDFs too |
+| Capture from File | yellow | Browse…, From Clipboard…, From iPhone or iPad. All three open the window to choose what to read. Until 2026-12-31 "OCR an Image", with From File…: a word nobody has to know, and it read pictures only |
 | History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | teal while a new version waits: "Update to 1.6.0…" |
 
@@ -593,14 +593,14 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
 | Capture and Paste, in Shortcuts | below its name "Types the text where your cursor is.". With a shortcut but without the permission: "Needs Accessibility to paste." and the link "Allow…" |
-| Use Pluck in Terminal | Not set up: no words, only Set Up, and below the command "Set Up runs this in Terminal to link it with Pluck. Your Mac will ask for your password." Set up: the pill Ready, "The commands below work now." The app has moved: "Pluck has moved since it was set up. Set it up again." Another copy: "It opens another copy of Pluck. Set it up again for this one." Another command of that name: "Another command is called pluck already. Setting this up replaces it." Never moved out of Downloads: "Move Pluck to your Applications folder first, and open it again." |
+| Use Pluck in Terminal | Not set up: no words, only Set Up, and below the command "Set Up runs this in Terminal to link it with Pluck. Your Mac will ask for your password." Set up: "The commands below work now." Beside the name a pill says how it stands: Pending setup (`grey`), Linked (`green`), and in `yellow` Link broken, Linked to another copy, Name in use, Move Pluck first. The app has moved: "Pluck has moved since it was set up. Set it up again." Another copy: "It opens another copy of Pluck. Set it up again for this one." Another command of that name: "Another command is called pluck already. Setting this up replaces it." Never moved out of Downloads: "Move Pluck to your Applications folder first, and open it again." |
 | Formulas | The same row and the same states, with Download 59 MB and "Copies an equation as LaTeX, for papers and notes." There: "Capture Formula", "Select one equation, and its LaTeX is copied.", with its shortcut right there |
 | Better handwriting | Not there: "Reads messy writing and Persian better.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
 **Terminal has a tab of its own**, between Shortcuts and Updates (2026-12-31): "i'd also move it to its own tab". Until then it was a box at the end of Shortcuts. In `lime`, with the window icon, his pick.
 
-- **The setup stands on top, its command in plain sight** (his: "i'd show the raw command as a copy paste block alongside the "set up" option which opens terminal and runs the command, so they can enter their password"). Set Up is beside the name, where every row has its control. The command lies below in full, 11 fixed-width with 3 between its lines, in a recess with corners 7, with the icon that copies in its corner. Once it is done the block goes: a row of 52 with the pill Ready, which opens to show how to undo it.
+- **The setup stands on top, its command in plain sight** (his: "i'd show the raw command as a copy paste block alongside the "set up" option which opens terminal and runs the command, so they can enter their password"). Set Up is beside the name, where every row has its control. The command lies below in full, 11 fixed-width with 3 between its lines, in a recess with corners 7, with the icon that copies in its corner. Once it is done the block goes: a row of 52 with the pill Linked, which opens to show how to undo it.
 - **Set Up opens Terminal and runs the command there.** Pluck never sees the password. Terminal shows the command first, then whether it worked, and stays open to try it.
 - **Below it the commands, in three boxes**: Read, Keep the text, Use Pluck. Each row, 36 high, has the plainest command of its kind. **Its chevron opens more of them** (his: "like a dropdown icon for each of the rows which expands the row and reveals the additional flags/options/etc."). The whole row opens it, and everything starts closed.
 - **Opened**, the rows below are 31 high, 12 further in, words at 12 in `heading`, on black at 3%, or 15% in dark mode. They come out from under the row in 0.22 s, without a bounce, while the chevron turns over. With Reduce Motion on they are there at once. Under the pointer a row has black at 3%, or white at 4% in dark mode.
@@ -626,6 +626,17 @@ While screen recording is missing, or not in force yet, General says so too, in 
 - **The pictures** are drawn on a canvas of 74 by 80, shown at 64 by 69 on ruled `paper`, lines of 1.6, what matters in `lime`. What goes in, an arrow, what comes out. "The visuals drawing are fine, tho maybe a bit smaller/more compact."
 - **What it says Terminal answers is what the command answers.** The test runs the commands and compares. Examples are only what a test can't have: captures, formulas, QR codes, downloads and new versions.
 - **Turned down:** a command at the left and its page at the right; one long page; a cheat sheet without pictures ("the way some of the info is presented, its not intuitive"); a list of things one might want to do, which doesn't show how commands go together.
+
+**Choosing what to read** is a window of its own, 920 by 640 and never smaller than 760 by 420 (2027-01-01). Browse, From Clipboard and a picture or scan from the phone open it (his: "instead of just assuming the user wants to ocr the entire pdf/file/image... can it then proceed to open a window"). A file that is opened with Pluck in the Finder is still read at once.
+
+- **Everything is chosen when it opens**, and Copy Text is what Return presses, so that reading all of it costs one key. Afterwards the window is gone.
+- **At the left the pages** of a PDF, or the files, 78 wide, with a round tick of 20 where they are read. What isn't read is at 45%. One picture has no list. The arrow keys go through it, and Space ticks.
+- **In the middle one page**, as large as fits. Dragging on it draws a box, with the light and the crop marks of a selection on the screen in `pointer`, its number at one corner and a minus at the other. The first box while everything is chosen means this page alone. Of a page with boxes only the boxes are read, in the order they were drawn.
+- **At the right the text**, 262 wide, as it will be copied (my addition, his: "ur pics and addition are good"). It is read while somebody looks, what they look at first. Of a long document no more than 12 pages ahead: a book would keep the Mac busy for minutes. The rest is read when it is wanted, with a count and Stop.
+- **Pages can be typed**, as in Terminal: 3, 2-5,9 or last. What isn't a page gets an edge in `red`.
+- **Copy Text** is in the accent colour, and the arrow beside it saves as text, Markdown, a spreadsheet or a searchable PDF. A PDF is always made of whole pages.
+- **A PDF with a password** asks for it in the place of its page. It isn't kept.
+- **Turned down:** all pages first and a box only after opening one. Better for long documents, one step more for everything else.
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
@@ -966,6 +977,7 @@ So that nobody has to try them again without a reason.
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
 | The Terminal tab | `Sources/Pluck/Settings/TerminalPane.swift` |
 | The guide to the command | what it knows: `Sources/Pluck/Settings/Guide.swift`; how it reads what is typed: `GuideWriting.swift`; the field: `GuideField.swift`; its pictures: `GuideArt.swift`; its window: `GuideWindow.swift` |
+| Choosing what to read | what it remembers and reads: `Sources/Pluck/Capture/Sheets.swift`; its window: `SheetsWindow.swift` |
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
 | The Updates tab, the kinds of change | `Sources/Pluck/Updates/UpdatesPane.swift`, `Changelog.swift` |
 | The small bubble with a name | `Sources/Pluck/App/Hint.swift` |

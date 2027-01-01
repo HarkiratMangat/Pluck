@@ -173,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         let read = submenu("Capture from File", row(.picture, Ink.yellow))
         add("Browse…", #selector(chooseFile), to: read)
-        add("From Clipboard", #selector(readClipboard), to: read)
+        add("From Clipboard…", #selector(readClipboard), to: read)
         // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
         read.delegate = self
         phones = read
@@ -228,7 +228,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func capture() { afterMenu { CaptureController.shared.begin() } }
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
-    @objc private func readClipboard() { CaptureController.shared.readClipboardImage() }
+    @objc private func readClipboard() {
+        guard let desk = CaptureController.clipboardDesk(), Windows.shared.showFiles(desk) else { return ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil) }
+    }
     @objc private func copyEntry(_ item: NSMenuItem) { 
         guard let text = item.representedObject as? String else { return }
         Clipboard.copy(text)
@@ -252,14 +254,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func chooseFile() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
-        panel.message = "Choose an image to read the text from."
-        panel.prompt = "Read"
+        (panel.allowedContentTypes, panel.allowsMultipleSelection) = ([.image, .pdf], true)
+        panel.message = "Choose pictures or PDFs. Which pages and parts of them are read comes next."
+        panel.prompt = "Open"
         Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
-        defer { Focus.giveBack() }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        readFile(url)
+        guard panel.runModal() == .OK, Windows.shared.showFiles(SheetDesk(panel.urls)) else {
+            if !panel.urls.isEmpty, panel.url != nil { ResultCard.shared.show(.failure("It can’t be opened", "Choose a picture or a PDF"), near: nil) }
+            return Focus.giveBack()
+        }
     }
 
     /// macOS asks who would take a picture from a phone.
@@ -272,18 +275,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// macOS doesn't promise on which thread the picture arrives.
     nonisolated func readSelection(from board: NSPasteboard) -> Bool {
-        let pages = ImageFile.pages(on: board)
-        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { read(pages) } } }
-        return MainActor.assumeIsolated { read(pages) }
+        let found = ImageFile.data(on: board)
+        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { take(found) } } }
+        return MainActor.assumeIsolated { take(found) }
     }
 
-    private func read(_ pages: [() -> CGImage?]) -> Bool {
-        guard !pages.isEmpty else {
-            ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
-            return false
-        }
-        CaptureController.shared.read(pages)
-        return true
+    private func take(_ found: Data?) -> Bool {
+        if let found, Windows.shared.showFiles(SheetDesk(found, "From iPhone or iPad")) { return true }
+        ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
+        return false
     }
 
     private func readFile(_ url: URL) {

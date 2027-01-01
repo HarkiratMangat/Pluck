@@ -223,8 +223,8 @@ private extension URL {
     }
 }
 
-/// Everything that goes into one file, in its own way of writing.
-private final class Paper {
+/// Everything that goes into one file, in its own way of writing. For the command, and for the window to choose what to read.
+final class Paper {
     private let kind: Keep.Kind
     private struct File { var name: String, isDocument: Bool, pieces: [(number: Int, text: String)] = [], keepsBreaks = true, lines: [[String: Any]] = [] }
     private var files: [File] = [], tables: [[[String]]] = [], document: PagePrinter?

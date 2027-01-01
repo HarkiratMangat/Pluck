@@ -54,6 +54,9 @@ final class Windows: NSObject, NSWindowDelegate {
     private var history: NSWindow?
     private var welcome: NSWindow?
     private var guide: NSWindow?
+    private var files: NSWindow?
+    /// What is being chosen from, while that window is open.
+    private(set) var fileDesk: SheetDesk?
     private(set) lazy var desk = HistoryDesk()
     var isQuitting = false
     var isWelcoming: Bool { welcome?.isVisible == true }
@@ -99,6 +102,26 @@ final class Windows: NSObject, NSWindowDelegate {
             history = window
         }
         front(history)
+    }
+
+    /// False when there is nothing in it that Pluck can read.
+    @discardableResult
+    func showFiles(_ desk: SheetDesk) -> Bool {
+        guard !desk.sheets.isEmpty else { return false }
+        fileDesk?.stop()
+        fileDesk = desk
+        if files == nil {
+            let window = Self.sheet("Choose What to Read", NSRect(origin: .zero, size: NSSize(width: SheetsView.usual.width, height: min(SheetsView.usual.height, (NSScreen.main?.visibleFrame.height ?? 800) - 40))))
+            window.contentMinSize = SheetsView.smallest
+            Place.remember(window, "Files")
+            window.delegate = self
+            files = window
+        }
+        let host = NSHostingView(rootView: SheetsView(desk: desk) { [weak self] in self?.files?.close() }.id(ObjectIdentifier(desk)))
+        host.sizingOptions = []
+        files?.contentView = host
+        front(files)
+        return true
     }
 
     func showGuide() {
@@ -168,12 +191,14 @@ final class Windows: NSObject, NSWindowDelegate {
         // Closed by hand, after the permission. macOS closing it to restart Pluck doesn't count: the welcome goes on after that.
         if window === welcome, ScreenGrabber.isAllowed, !isQuitting { Preferences.shared.hasWelcomed = true; Preferences.shared.welcomeStep = 0 }
         if window === history { desk.stage?.close() }
+        if window === files { fileDesk?.stop(); fileDesk = nil }
         // Kept, they would hold on to some 15 MB between captures.
         DispatchQueue.main.async {
             if window === self.welcome { self.welcome = nil }
             if window === self.settings { self.settings = nil }
             if window === self.history { self.history = nil }
             if window === self.guide { self.guide = nil }
+            if window === self.files { self.files = nil }
             Focus.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
         }

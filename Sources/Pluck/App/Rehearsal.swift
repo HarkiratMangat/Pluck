@@ -166,6 +166,8 @@ enum Rehearsal {
             board.declareTypes([url.pathExtension == "pdf" ? .pdf : .init("public.\(url.pathExtension)")], owner: nil)
             if let data = try? Data(contentsOf: url) { board.setData(data, forType: board.types![0]) }
             print("phone taken \((NSApp.delegate as? AppDelegate)?.readSelection(from: board) ?? false)")
+            // As Return would, in the window that opened.
+            Windows.shared.fileDesk?.copy { _ in }
             board.releaseGlobally()
         case "phonemenu": // what Capture from File offers when it opens, how long that takes, and what it leaves in memory
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
@@ -280,6 +282,8 @@ enum Rehearsal {
             for flags in [NSEvent.ModifierFlags.shift, .option, []] {
                 let panel = OverlayPanel(screen: NSScreen.screens[0], frozen: nil)
                 panel.surface.delegate = listener
+// A key that somebody really holds down meanwhile would count as one from before.
+                panel.surface.flagsChanged(with: NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!)
                 panel.surface.flagsChanged(with: NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!)
                 func mouse(_ t: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent { NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: panel.frame.height - y), modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
                 panel.surface.mouseDown(with: mouse(.leftMouseDown, 100, 100))
@@ -330,10 +334,7 @@ enum Rehearsal {
             let middle = times.map { Int($0.sorted()[$0.count / 2] * 1000) }, least = times.map { Int($0.min()! * 1000) }
             print("speed: alone \(middle[0]), capture \(middle[1]), picture \(middle[2]) ms; at best \(least[0]), \(least[1]), \(least[2])")
         case "alone": // alone file.pdf: what Pluck's own model reads on each page, without macOS
-            let board = NSPasteboard.withUniqueName()
-            defer { board.releaseGlobally() }
-            board.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1...].joined(separator: " "))), forType: .pdf)
-            for page in ImageFile.pages(on: board) { if let image = page() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
+            for sheet in SheetDesk([URL(fileURLWithPath: words[1...].joined(separator: " "))]).sheets { if let image = sheet.draw() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
         case "looks": // looks file: the picture as a screen, read by drawing an area. Who was asked, and how long it took
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
             (MacReader.shared.last, ExtraReader.last) = (nil, nil)
@@ -735,6 +736,39 @@ enum Rehearsal {
             var refused = 0, inside = 0
             for name in odd { let place = GuidePlace(); _ = place.take([URL(fileURLWithPath: words[1] + "/" + name)]); if place.text[0].contains("rm x") || !Guide.isHarmless(place.text[0]) { inside += 1 } else { refused += 1 } }
             print("\(refused) refused, \(inside) in a command")
+        case "shut": NSApp.windows.filter { $0.title == words[1...].joined(separator: " ") }.forEach { $0.close() }
+        case "clip": Place.clipboard.clearContents(); Place.clipboard.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1])), forType: .png)
+        case "sheets": // sheets file,file|clipboard op op …: opens the window to choose what to read, and does in it what somebody would
+            guard let desk = words[1] == "clipboard" ? CaptureController.clipboardDesk() : SheetDesk(words[1].split(separator: ",").map { URL(fileURLWithPath: String($0)) }), Windows.shared.showFiles(desk) else { return print("sheets: nothing to read") }
+            func settle() async { await wait(30) { !desk.isReading } }
+            for op in words.dropFirst(2) {
+                let two = op.split(separator: "=", maxSplits: 1).map(String.init), v = two.count > 1 ? two[1] : ""
+                switch two[0] {
+                case "tick": desk.tick(Int(v)! - 1)
+                case "now": desk.show(Int(v)! - 1)
+                case "pages": print("pages \(v): \(desk.choose(v))")
+                case "box": let n = v.split(separator: ",").map { Double($0)! }; desk.add(CGRect(x: n[1], y: n[2], width: n[3], height: n[4]), on: Int(n[0]) - 1)
+                case "unbox": let n = v.split(separator: ",").map { Int($0)! }; desk.remove(n[1] - 1, on: n[0] - 1)
+                case "all": desk.chooseAll()
+                case "none": desk.chooseNone()
+                case "join": desk.joinsLines.toggle()
+                case "unlock": print("unlocked \(desk.unlock(v))")
+                case "say": print("summary: \(desk.summary.title) | \(desk.summary.detail) | pages \(desk.pages) | now \(desk.now + 1) of \(desk.sheets.count) | \(desk.problem ?? "no problem")")
+                case "text": await settle(); print("text: [\(desk.text.replacingOccurrences(of: "\n", with: "¶"))] later \(desk.later)")
+                case "copy": var end: Bool?; desk.copy { end = $0 }; await wait(desk.chosen.isEmpty ? 0.3 : 60) { end != nil }; print("copied \(end.map(String.init) ?? "never"): [\((Place.clipboard.string(forType: .string) ?? "").replacingOccurrences(of: "\n", with: "¶"))]")
+                case "save": let n = v.split(separator: ":", maxSplits: 1).map(String.init); var end: Bool?; desk.save(Keep.Kind(rawValue: n[0])!, to: URL(fileURLWithPath: n[1])) { end = $0 }; await wait(60) { end != nil }; print("saved \(end.map(String.init) ?? "never")")
+                case "ahead": await settle(); print("read \(desk.read.count)")
+                case "shot": // shot=file:dark[:w:h]
+                    await settle()
+                    let n = v.split(separator: ":").map(String.init), size = n.count > 3 ? NSSize(width: Double(n[2])!, height: Double(n[3])!) : SheetsView.usual, host = NSHostingController(rootView: SheetsView(desk: desk) {})
+                    host.sizingOptions = []
+                    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+                    window.isReleasedWhenClosed = false; window.appearance = NSAppearance(named: n[1] == "dark" ? .darkAqua : .aqua); window.contentViewController = host; window.setContentSize(size)
+                    try? await Task.sleep(for: .milliseconds(900))
+                    if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: n[0])) }
+                default: print("unknown \(op)")
+                }
+            }
         case "typed": // typed file: each line as if typed in the guide, and what is chosen then. One that begins with + is a click, and one with < is a file dropped there
             let place = GuidePlace()
             for line in (try? String(contentsOfFile: words[1], encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [] {
@@ -860,6 +894,7 @@ enum Rehearsal {
             for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
             Windows.shared.showHistory()
             Windows.shared.showGuide()
+            if let dot = NSImage(named: NSImage.applicationIconName)?.tiffRepresentation { Windows.shared.showFiles(SheetDesk(dot, "x")) }
             try? await Task.sleep(for: .milliseconds(300))
             print("open \(footprint) MB")
             for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; if words[0] == "windowskept" { w.orderOut(nil) } else { w.close() } }

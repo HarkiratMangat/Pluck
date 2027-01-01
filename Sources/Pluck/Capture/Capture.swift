@@ -378,22 +378,23 @@ final class CaptureController: NSObject, OverlayDelegate {
     }
 
     /// Several pages as one, and one after the other as they stood before.
-    private static func joined(_ pages: [Result]) -> Result {
+    static func joined(_ pages: [Result]) -> Result {
         let steps = pages.map(\.earlier.count).max() ?? 0
         return Result(page: Page(joining: pages.map(\.page)), earlier: (0..<steps).map { k in Page(joining: pages.map { $0.earlier.indices.contains(k) ? $0.earlier[k] : $0.page }) })
     }
 
-    func readClipboardImage() {
+    /// The picture or PDF that was copied, or the files.
+    static func clipboardDesk() -> SheetDesk? {
         let board = Place.clipboard
-        if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
-        for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
-        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil)
+        if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { let desk = SheetDesk(urls); if !desk.sheets.isEmpty { return desk } }
+        for type in [NSPasteboard.PasteboardType.pdf, .png, .tiff] { if let data = board.data(forType: type) { let desk = SheetDesk(data, "From the clipboard"); if !desk.sheets.isEmpty { return desk } } }
+        return nil
     }
 
     static var clipboardHasImage: Bool {
         let board = Place.clipboard
-        return board.availableType(from: [.png, .tiff]) != nil
-            || board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: ["public.image"]])
+        return board.availableType(from: [.png, .tiff, .pdf]) != nil
+            || board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: ["public.image", "com.adobe.pdf"]])
     }
 }
 
@@ -418,13 +419,13 @@ extension Notification.Name { static let textDelivered = Notification.Name("Pluc
 /// Puts the text where it is wanted and says so.
 @MainActor
 enum Delivery {
-    /// Gives back the text, or nil when there was none.
-    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?) -> String? {
+    /// Gives back the text, or nil when there was none. `as` is for text that is laid out already, and as it stood before.
+    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?, as said: (text: String, judged: [String])? = nil) -> String? {
         let preferences = Preferences.shared
         var options = preferences.textOptions
         if intent.joinsLines { options.keepLineBreaks.toggle() }
         // LaTeX is left as it is. Clean Up would take its signs apart.
-        let text = result.formula ?? result.text(options)
+        let text = said?.text ?? result.formula ?? result.text(options)
         Trace.mark("laid out")
         guard !text.isEmpty else {
             ResultCard.shared.show(.nothing, near: area)
@@ -443,7 +444,7 @@ enum Delivery {
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
         // And as it stood each time before an app, macOS or the extra reader had its say.
-        let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
+        let before = said?.judged ?? result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
         let isPrivate = intent.isUnsaved || ([text, options == untouched && result.formula == nil ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
