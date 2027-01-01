@@ -88,7 +88,7 @@ final class SheetDesk: ObservableObject {
         guard sheets.indices.contains(now), case .locked(let file) = sheets[now].source, file.unlockWithPassword(password) else { return false }
         // Its pages come in its place, and everything is numbered anew. Nothing else can have been read or chosen differently of it yet.
         let old = sheets, at = now, kept = chosen, keptBoxes = boxes, keptReads = read
-        sheets = []; chosen = []; boxes = [:]; read = [:]
+        sheets = []; chosen = []; boxes = [:]; read = [:]; written.texts = [:]
         var places: [Int: Int] = [:]
         for s in old {
             if s.id == at { let first = sheets.count; add(file, s.file); chosen.formUnion(first..<sheets.count); now = first } else {
