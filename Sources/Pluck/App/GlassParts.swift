@@ -25,7 +25,7 @@ extension View {
 private struct HoverFade: ViewModifier {
     var isOver: Bool
     @Environment(\.accessibilityReduceMotion) private var isCalm
-    func body(content: Content) -> some View { content.animation(isCalm ? nil : .easeOut(duration: (isOver ? 0.10 : 0.20) * SettingsPlace.pace), value: isOver) }
+    func body(content: Content) -> some View { content.animation(isCalm ? nil : .easeOut(duration: (isOver ? 0.08 : 0.15) * SettingsPlace.pace), value: isOver) }
 }
 
 /// A small tool or quiet words: nothing at rest, then the usual ground under the pointer and a stronger one pressed. In place of `.plain`,
