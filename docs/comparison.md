@@ -96,7 +96,7 @@ PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text 
 | | Together with macOS | With the extra reader too | It was asked for |
 |---|--:|--:|--:|
 | Handwriting, wrong letters in 100 | 11 | **3.3** | 47 of 75 |
-| Hebrew and Punjabi, wrong characters in 100 | can't | **7** | 11 of 14 |
+| Hebrew and Punjabi, wrong characters in 100 | can't (Punjabi since 1.7.0) | **7** | 11 of 14 |
 | Arabic and Persian, wrong characters in 100 | 7.2 | **2.0** | 5 of 14 |
 | Signs and streets, words missed in 100 | 36 | 35 | 3 of 60 |
 | English, code, symbols and European languages on screens | | the same | 0 of 155 |

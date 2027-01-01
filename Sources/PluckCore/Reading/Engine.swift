@@ -21,7 +21,7 @@ public final class Engine {
     private let workers: Int
     private let scripts: URL
     /// Loaded the first time a line needs them.
-    private var readers: [Script: Recognizer] = [:]
+    private var readers: [String: Recognizer] = [:]
     public struct Timing { public var detect = 0.0, read = 0.0, boxes = 0 }
     public private(set) var timing = Timing()
     /// Overrides the detection scale. For measurement only.
@@ -150,25 +150,35 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
     }
 
     private func read(_ boxes: [TextBox], in pixels: PixelImage, _ language: Language) throws -> [Reading] {
-        if case .script(let script) = language, let reader = try reader(for: script) {
+        if case .script(let script) = language, let reader = try reader(script.model) {
             // The chosen model reads English too, but the main one is better at it, code above all.
             var readings = try reader.read(boxes, in: pixels)
-            let others = readings.indices.filter { !script.appears(in: readings[$0].text) }
+            let others = readings.indices.filter { !Script.appears(script.model, in: readings[$0].text) }
             for (i, reading) in zip(others, try recognizer.read(others.map { boxes[$0] }, in: pixels)) where reading.confidence >= readings[i].confidence { readings[i] = reading }
             return readings
         }
         var readings = try recognizer.read(boxes, in: pixels)
         guard language == .automatic else { return readings }
-        var foreign = Dictionary(grouping: readings.indices.filter { readings[$0].script != nil }, by: { readings[$0].script! })
+        var foreign = Dictionary(grouping: readings.indices.filter { readings[$0].model != nil }, by: { readings[$0].model! })
+        let others = readings.indices.filter { readings[$0].model ?? readings[$0].unreadable ?? Script.indic != Script.indic }
+            .filter { !["arabic", "hebrew"].contains(readings[$0].model ?? readings[$0].unreadable) }  // Nobody takes these two for one.
         // Short lines say little about their script. Where the main model is unsure, try the one the rest of the page is in.
         if let (usual, _) = foreign.max(by: { $0.value.count < $1.value.count }) {
-            foreign[usual]! += readings.indices.filter { readings[$0].script == nil && readings[$0].confidence < 0.93 && !readings[$0].characters.isEmpty }
+            foreign[usual]! += readings.indices.filter { readings[$0].model == nil && readings[$0].confidence < 0.93 && !readings[$0].characters.isEmpty }
         }
-        for (script, lines) in foreign {
-            guard let reader = try reader(for: script) else { continue }
+        for (model, lines) in foreign {
+            guard let reader = try reader(model) else { continue }
             for (i, reading) in zip(lines, try reader.read(lines.map { boxes[$0] }, in: pixels))
-            where script.appears(in: reading.text) && reading.confidence > min(readings[i].confidence, 0.9) {
-                readings[i] = reading.borrowing(from: readings[i], unless: script.appears)
+            where Script.appears(model, in: reading.text) && reading.confidence > min(readings[i].confidence, 0.9) {
+                readings[i] = reading.borrowing(from: readings[i]) { Script.appears(model, in: $0) }
+            }
+        }
+        // The main model never learned some scripts of India and takes them for Georgian or Thai. Their own reader knows better.
+        let unsure = others.filter { readings[$0].unreadable != nil || readings[$0].confidence < 0.9 }
+        if !unsure.isEmpty, let reader = try reader(Script.indic) {
+            for (i, reading) in zip(unsure, try reader.read(unsure.map { boxes[$0] }, in: pixels))
+            where Script.appears(Script.indic, in: reading.text) && reading.confidence > 0.9 && (readings[i].unreadable != nil || reading.confidence > readings[i].confidence + 0.1) {
+                readings[i] = reading.borrowing(from: readings[i]) { Script.appears(Script.indic, in: $0) }
             }
         }
         return readings
@@ -194,12 +204,12 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
         return r
     }
 
-    private func reader(for script: Script) throws -> Recognizer? {
-        if let reader = readers[script] { return reader }
-        let folder = scripts.appendingPathComponent(script.rawValue)
+    private func reader(_ model: String) throws -> Recognizer? {
+        if let reader = readers[model] { return reader }
+        let folder = scripts.appendingPathComponent(model)
         guard FileManager.default.fileExists(atPath: folder.path) else { return nil }
         let reader = try Recognizer(path: folder.appendingPathComponent("rec.onnx").path, dictionary: folder.appendingPathComponent("dict.txt").path, workers: workers)
-        readers[script] = reader
+        readers[model] = reader
         return reader
     }
 

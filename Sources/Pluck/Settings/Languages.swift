@@ -13,8 +13,10 @@ struct Tongue: Identifiable, Equatable {
         Afrikaans|Afrikaans|af
         Albanian|Shqip|sq
         Arabic|العربية|ar|arabic
+        Assamese|অসমীয়া|as|bengali
         Basque|Euskara|eu
         Belarusian|Беларуская|be|cyrillic
+        Bengali|বাংলা|bn|bengali
         Bosnian|Bosanski|bs
         Bulgarian|Български|bg|cyrillic
         Catalan|Català|ca
@@ -31,6 +33,7 @@ struct Tongue: Identifiable, Equatable {
         Galician|Galego|gl
         German|Deutsch|de
         Greek|Ελληνικά|el|greek
+        Gujarati|ગુજરાતી|gu|gujarati
         Hindi|हिन्दी|hi|devanagari
         Hungarian|Magyar|hu
         Icelandic|Íslenska|is
@@ -38,16 +41,20 @@ struct Tongue: Identifiable, Equatable {
         Irish|Gaeilge|ga
         Italian|Italiano|it
         Japanese|日本語|ja
+        Kannada|ಕನ್ನಡ|kn|kannada
         Korean|한국어|ko|korean
         Latvian|Latviešu|lv
         Lithuanian|Lietuvių|lt
         Malay|Bahasa Melayu|ms
+        Malayalam|മലയാളം|ml|malayalam
         Marathi|मराठी|mr|devanagari
         Nepali|नेपाली|ne|devanagari
         Norwegian|Norsk|nb
+        Odia|ଓଡ଼ିଆ|or|odia
         Persian|فارسی|fa|arabic
         Polish|Polski|pl
         Portuguese|Português|pt
+        Punjabi|ਪੰਜਾਬੀ|pa|gurmukhi
         Romanian|Română|ro
         Russian|Русский|ru|cyrillic
         Serbian|Српски|sr|cyrillic

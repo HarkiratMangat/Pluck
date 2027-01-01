@@ -36,6 +36,12 @@ extension Script {
         case .thai: "Thai"
         case .tamil: "Tamil"
         case .telugu: "Telugu"
+        case .bengali: "Bengali and Assamese"
+        case .gujarati: "Gujarati"
+        case .gurmukhi: "Punjabi"
+        case .kannada: "Kannada"
+        case .malayalam: "Malayalam"
+        case .odia: "Odia"
         }
     }
 }

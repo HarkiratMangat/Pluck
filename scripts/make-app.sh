@@ -45,6 +45,8 @@ cp Resources/Sounds/Failed.flac CHANGELOG.md Resources/pluck "$app/Contents/Reso
   echo; cat LICENSE; echo
   echo "PP-OCRv6 and PP-OCRv5 models, copyright PaddlePaddle Authors, Apache License 2.0. Modified for Pluck: the graphs were"
   echo "rewritten, the weights are stored in 16 bits, and the last layer of the PP-OCRv6 readers was taught new letters and symbols."
+  echo "indic-tiny-ocr, by sulabhkatiyar, Apache License 2.0, reads the scripts of India. Modified for Pluck: the graph was rewritten, and"
+  echo "the weights are stored in 16 bits."
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt

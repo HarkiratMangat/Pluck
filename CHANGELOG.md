@@ -4,11 +4,14 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- New: Pluck reads Bengali, Assamese, Gujarati, Punjabi, Kannada, Malayalam and Odia.
 - New: Pluck reads upside-down text.
 - New: A command for Terminal prints the text of a picture, for scripts and the Shortcuts app. Set it up in Settings, under Shortcuts.
 - Improved: Quit has a clearer red, the same as the minus buttons.
 - Improved: Every button changes softly under the pointer, and again when you press it.
 - Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.
+- Improved: Hindi, Marathi, Nepali, Tamil and Telugu come out with far fewer mistakes.
+- Optimized: Pluck takes up 8 MB less.
 - Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
 - Fixed: The weekly update check no longer shows a redundant hint over the version above it.
 - Fixed: An emoji in an Arabic or Persian line stays where it belongs. It used to end up at the wrong end.

@@ -102,7 +102,10 @@ It uses the settings of the app, and leaves the clipboard and the history alone.
 | Greek | |
 | Arabic | Arabic, Persian, Urdu |
 | Devanagari | Hindi, Marathi, Nepali |
-| Thai, Tamil, Telugu | |
+| Bengali | Bengali, Assamese |
+| Gujarati, Punjabi, Odia | |
+| Tamil, Telugu, Kannada, Malayalam | |
+| Thai | |
 
 It works out the script line by line, so mixed pages are fine. You can also fix one in Settings.
 
@@ -110,9 +113,9 @@ Symbols come through as well: ⌘ ⌥ ⇧ ⌃ and the other keys, ✓ ✗ ★ �
 
 Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. Pictures made of Braille dots are copied dot for dot.
 
-**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
+**Not yet:** Hebrew and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
 
-**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Hebrew and Punjabi, and Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
+**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Hebrew, and Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
 
 ## How it compares
 

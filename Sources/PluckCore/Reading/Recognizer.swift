@@ -9,8 +9,8 @@ struct Reading {
     var centers: [Int] = []
     /// How sure the network is of each character.
     var scores: [Float] = []
-    /// The script the line seems to be in, when the main model was asked and it is not one it reads itself.
-    var script: Script?
+    /// The model for the script the line seems to be in, when the main one was asked and doesn't read it itself.
+    var model: String?
     /// The name of a script no model here can read, such as "hebrew".
     var unreadable: String?
     var text: String { characters.joined() }
@@ -28,7 +28,7 @@ struct Reading {
         let slope = top / bottom
         guard slope > 4 else { return nil }
         let error = centers.enumerated().map { abs(Float($1) - mean - (Float($0) - meanIndex) * slope) }.sorted()
-        // One step of the network is 8 pixels, so half a character of slack is as tight as this can be.
+        // One step of the network is 8 pixels, or 4 for the scripts of India, so half a character of slack is as tight as this can be.
         return error[error.count * 9 / 10] < max(6, slope * 0.45) ? slope / 48 : nil
     }
     /// Three times a space or more, in the units of `gaps`.
@@ -91,6 +91,8 @@ final class Recognizer {
     var isCancelled: () -> Bool = { false }
     /// What the extra rows after the characters stand for: the scripts a line can be in, "standard" first.
     private let scripts: [String]
+    /// The same rows by the model that reads them, or by name if none does. The first one is left out.
+    private let kinds: [(name: String, rows: [Int], isReadable: Bool)]
 
     init(path: String, dictionary: String, workers: Int) throws {
         self.workers = workers
@@ -99,6 +101,8 @@ final class Recognizer {
         characters = [""] + list + [" "]
         let names = URL(fileURLWithPath: dictionary).deletingLastPathComponent().appendingPathComponent("scripts.txt")
         scripts = (try? String(contentsOf: names, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
+        kinds = Dictionary(grouping: scripts.indices.dropFirst()) { [scripts] in Script(rawValue: scripts[$0])?.model ?? scripts[$0] }
+            .map { [scripts] in ($0, $1, Script(rawValue: scripts[$1[0]]) != nil) }.sorted { $0.0 < $1.0 }
     }
 
     func read(_ boxes: [TextBox], in image: PixelImage) throws -> [Reading] {
@@ -222,11 +226,11 @@ final class Recognizer {
             let steps = dims[1] - scripts.count
             var reading = decode(data, steps: steps, crop: crop, stepWidth: Float(width) / Float(steps))
             // Rows after the last step say how likely each script is. An unsure reading is itself a sign of a foreign one.
-            if let best = scripts.indices.dropFirst().max(by: { data[(steps + $0) * 2 + 1] < data[(steps + $1) * 2 + 1] }) {
-                let likely = data[(steps + best) * 2 + 1]
+            func share(_ row: Int) -> Float { data[(steps + row) * 2 + 1] }
+            if let row = scripts.indices.dropFirst().max(by: { share($0) < share($1) }), let best = kinds.first(where: { $0.rows.contains(row) }) {
+                let likely = best.rows.reduce(0) { $0 + share($1) }
                 if likely > 0.6 || likely > 0.12 && reading.confidence < 0.9 {
-                    reading.script = Script(rawValue: scripts[best])
-                    if reading.script == nil { reading.unreadable = scripts[best] }
+                    if best.isReadable { reading.model = best.name } else { reading.unreadable = best.name }
                 }
             }
             return reading

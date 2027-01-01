@@ -2,7 +2,18 @@ import Foundation
 
 /// Writing systems with a reading model of their own. Latin, Chinese and Japanese share the main one.
 public enum Script: String, CaseIterable, Sendable {
-    case korean, cyrillic, greek, arabic, devanagari, thai, tamil, telugu
+    case korean, cyrillic, greek, arabic, devanagari, thai, tamil, telugu, bengali, gujarati, gurmukhi, kannada, malayalam, odia
+
+    /// The folder of its model. The scripts of India share one.
+    var model: String {
+        switch self {
+        case .korean, .cyrillic, .greek, .arabic, .thai: rawValue
+        case .devanagari, .tamil, .telugu, .bengali, .gujarati, .gurmukhi, .kannada, .malayalam, .odia: Self.indic
+        }
+    }
+    static let indic = "indic"
+    /// Whether a text has letters that this model is for.
+    static func appears(_ model: String, in text: String) -> Bool { allCases.contains { $0.model == model && $0.appears(in: text) } }
 
     func contains(_ c: Unicode.Scalar) -> Bool {
         switch self {
@@ -14,6 +25,12 @@ public enum Script: String, CaseIterable, Sendable {
         case .thai: (0x0E00...0x0E7F).contains(c.value)
         case .tamil: (0x0B80...0x0BFF).contains(c.value)
         case .telugu: (0x0C00...0x0C7F).contains(c.value)
+        case .bengali: (0x0980...0x09FF).contains(c.value)
+        case .gujarati: (0x0A80...0x0AFF).contains(c.value)
+        case .gurmukhi: (0x0A00...0x0A7F).contains(c.value)
+        case .kannada: (0x0C80...0x0CFF).contains(c.value)
+        case .malayalam: (0x0D00...0x0D7F).contains(c.value)
+        case .odia: (0x0B00...0x0B7F).contains(c.value)
         }
     }
 
