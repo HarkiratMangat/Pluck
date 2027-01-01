@@ -47,6 +47,9 @@ cp Resources/Sounds/Failed.flac CHANGELOG.md Resources/pluck "$app/Contents/Reso
   echo "rewritten, the weights are stored in 16 bits, and the last layer of the PP-OCRv6 readers was taught new letters and symbols."
   echo "indic-tiny-ocr, by sulabhkatiyar, Apache License 2.0, reads the scripts of India. Modified for Pluck: the graph was rewritten, and"
   echo "the weights are stored in 16 bits."
+  echo "Myna OCR, by greasebird, Apache License 2.0, reads Hebrew and Georgian. Modified for Pluck: the graph was written anew, the"
+  echo "weights are stored in 16 bits, and the characters Pluck doesn't ask it for were left out. Its own notice:"
+  echo; cat Models/NOTICE
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt

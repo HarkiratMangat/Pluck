@@ -19,8 +19,6 @@ public enum TableStyle: String, CaseIterable, Sendable {
 /// Everything found in one image, in reading order.
 public struct Page {
     public private(set) var lines: [TextLine]
-    /// Set when most of the text is in a script no model here can read, such as "hebrew". The lines are then guesses.
-    public internal(set) var unreadable: String?
     /// The size of the picture, when it was upside down. The lines then lie on it as if it had been turned round.
     public internal(set) var turnedIn: CGSize?
     private var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
@@ -46,7 +44,6 @@ public struct Page {
         blocks = pages.flatMap(\.blocks)
         let drawings = pages.compactMap(\.drawn)
         drawn = drawings.isEmpty ? nil : drawings.joined(separator: "\n")
-        unreadable = pages.allSatisfy { $0.unreadable != nil } ? pages.first?.unreadable : nil
     }
 
     public var isEmpty: Bool { lines.isEmpty }
@@ -196,10 +193,10 @@ public struct Page {
         return a.isEmpty || wide(a.last) && wide(b.first) ? "" : " "
     }
 
-    /// Arabic pages run from right to left: the first piece of a row is the rightmost.
+    /// Arabic and Hebrew pages run from right to left: the first piece of a row is the rightmost.
     private static func readsLeftwards(_ rows: [[TextLine]]) -> Bool {
         let all = rows.flatMap { $0 }
-        return all.filter { Script.arabic.appears(in: $0.text) }.count * 2 > all.count
+        return all.filter { Bidi.appears(in: $0.text) }.count * 2 > all.count
     }
 
     static func median(_ values: [CGFloat]) -> CGFloat {

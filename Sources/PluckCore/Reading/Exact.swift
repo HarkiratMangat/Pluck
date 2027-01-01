@@ -15,7 +15,7 @@ public extension Page {
     func settled(by shared: [SharedText]) -> Page {
         guard !shared.isEmpty, !isDrawing else { return self }
         let sources = shared.map { (Exact.Source($0.text), $0.bounds) }.filter { !$0.0.keys.isEmpty }
-        var page = Page(lines.map { line in
+        return Page(lines.map { line in
             var near = sources.filter { $0.1.insetBy(dx: -8, dy: -8).intersects(line.bounds) }
             // Labels side by side may have been found as one line.
             let row = near.filter { min($0.1.maxY, line.bounds.maxY) - max($0.1.minY, line.bounds.minY) > line.bounds.height / 2 && $0.1.height < line.bounds.height * 2.5 }.sorted { $0.1.minX < $1.1.minX }
@@ -32,8 +32,6 @@ public extension Page {
             }
             return better
         })
-        page.unreadable = unreadable
-        return page
     }
 }
 

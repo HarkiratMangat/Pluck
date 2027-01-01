@@ -65,6 +65,21 @@ public struct PixelImage {
         }
     }
 
+    /// A region that may reach beyond the image, whose edge then goes on.
+    func cut(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> PixelImage {
+        var out = PixelImage(width: w, height: h)
+        pixels.withUnsafeBytes { from in
+            out.pixels.withUnsafeMutableBytes { to in
+                let (a, b) = (from.bindMemory(to: UInt32.self), to.bindMemory(to: UInt32.self))
+                for j in 0..<h {
+                    let row = min(max(y + j, 0), height - 1) * width
+                    for i in 0..<w { b[j * w + i] = a[row + min(max(x + i, 0), width - 1)] }
+                }
+            }
+        }
+        return out
+    }
+
     /// Crops an axis-aligned region and resamples it in one pass.
     func resampled(_ rect: (x: Int, y: Int, w: Int, h: Int), to size: (w: Int, h: Int)) -> PixelImage {
         var out = PixelImage(width: size.w, height: size.h)
@@ -140,6 +155,28 @@ public struct PixelImage {
                 }
             }
         }
+    }
+
+    /// Writes how much ink each pixel has, from 0 for the paper to 1, whichever of the two is darker.
+    func writeInk(into out: UnsafeMutablePointer<Float>, planeWidth: Int) {
+        var grey = [UInt8](repeating: 0, count: width * height), counts = [Int](repeating: 0, count: 256)
+        pixels.withUnsafeBufferPointer { src in
+            for i in grey.indices {
+                let p = src.baseAddress! + i * 4
+                grey[i] = UInt8((Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77) >> 8)
+                counts[Int(grey[i])] += 1
+            }
+        }
+        func level(_ share: Double) -> Int {
+            var seen = 0
+            return counts.indices.first { seen += counts[$0]; return Double(seen) > share * Double(grey.count) } ?? 255
+        }
+        let isDark = level(0.5) < 100
+        let paper = Float(isDark ? level(0.10) : level(0.90)), ink = Float(isDark ? level(0.97) : level(0.03))
+        // What little there is on a faint line counts in full, but the grain of an empty one doesn't.
+        let range = isDark ? max(ink - paper, 40) : min(ink - paper, -40)
+        let table = (0..<256).map { max(0, min(1, (Float($0) - paper) / range)) }
+        for y in 0..<height { for x in 0..<width { out[y * planeWidth + x] = table[Int(grey[y * width + x])] } }
     }
 
     /// Which pixel columns hold nothing but background.

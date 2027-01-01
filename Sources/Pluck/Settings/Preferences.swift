@@ -42,6 +42,8 @@ extension Script {
         case .kannada: "Kannada"
         case .malayalam: "Malayalam"
         case .odia: "Odia"
+        case .hebrew: "Hebrew"
+        case .georgian: "Georgian"
         }
     }
 }

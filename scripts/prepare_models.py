@@ -6,8 +6,9 @@
 <download dir> holds inference.onnx and inference.yml from huggingface.co/PaddlePaddle, one folder per model:
     small_det, small_rec, tiny_det, tiny_rec           PP-OCRv6_<tier>_{det,rec}_onnx
     script_korean, script_cyrillic, script_greek ...   <language>_PP-OCRv5_mobile_rec_onnx
-and, for the scripts of India, one folder from another maker:
+and two folders from other makers, for the scripts of India and for Hebrew and Georgian:
     indic                                              model.onnx and vocab.json of huggingface.co/sulabhkatiyar/indic-tiny-ocr
+    myna                                               woth.onnx and meta_W_woth.json of huggingface.co/greasebird/myna-ocr
 <taught dir> holds what scripts/teach makes, small.npz and small.json, tiny.npz and tiny.json. The shipped ones are in scripts/teach.
 """
 import json
@@ -251,6 +252,123 @@ def rewrite(path, ctc, taught=None, newer=False):
     return model, converted
 
 
+def single(path, listed, wanted):
+    """Myna reads many lines at once, looks twice at the hard ones, and needs operations Pluck's runtime doesn't have. This is the same
+    network for one line, written out by hand, with only the characters in `wanted`. Returns it and its characters."""
+    w = {t.name: numpy_helper.to_array(t) for t in onnx.load(path).graph.initializer}
+    after = lambda kind: [w[k] for k in sorted((k for k in w if k.startswith(f"onnx::{kind}_")), key=lambda k: int(k.split("_")[1]))]
+    scales, local, lines = after("Mul"), after("Conv"), after("MatMul")
+    nodes, tensors, known = [], [], {}
+
+    def put(value, kind=np.float32):
+        value = np.asarray(value, kind)
+        key = value.shape, value.tobytes()
+        if key not in known:
+            known[key] = f"t{len(tensors)}"
+            tensors.append(numpy_helper.from_array(value, known[key]))
+        return known[key]
+
+    def do(op, *inputs, domain="", **attributes):
+        nodes.append(helper.make_node(op, list(inputs), [f"n{len(nodes)}"], domain=domain, **attributes))
+        return nodes[-1].output[0]
+
+    def conv(x, weight, bias=None, strides=(1, 1), keeps=False):
+        """With `keeps`, what came in is added to what comes out, which the middle of the kernel can do by itself."""
+        weight = (weight if weight.ndim == 4 else weight[:, :, None]).copy()
+        high, wide = weight.shape[2:]
+        groups = weight.shape[0] if weight.shape[1] == 1 and high * wide > 1 and x != "x" else 1
+        if keeps:
+            weight[:, 0, high // 2, wide // 2] += 1
+        return do("Conv", x, put(weight), put(np.zeros(len(weight)) if bias is None else bias),
+                  kernel_shape=[high, wide], pads=[high // 2, wide // 2] * 2, strides=strides, group=groups)
+
+    ints = lambda *values: put(values, np.int64)
+    linear = lambda x, weight, bias: do("Add", do("MatMul", x, put(weight)), put(bias))
+
+    def even(x, name):
+        off = do("Sub", x, do("ReduceMean", x, axes=[-1], keepdims=1))
+        size = do("Sqrt", do("Add", do("ReduceMean", do("Mul", off, off), axes=[-1], keepdims=1), put(1e-5)))
+        return do("Add", do("Mul", do("Div", off, size), put(w[name + ".weight"])), put(w[name + ".bias"]))
+
+    take = iter(scales)
+    drawn = lambda x, name, **more: conv(x, w[name] * next(take)[:, None], **more)
+    relu = lambda x: do("Relu", x)
+    x = relu(drawn("x", "stem.0.weight", strides=(2, 2)))
+    x = relu(drawn(drawn(x, "stem.2.weight", strides=(1, 2)), "stem.4.weight"))
+
+    def block(x, name):
+        x = drawn(x, name + ".dw.0.weight", keeps=True)
+        return do("Add", x, drawn(relu(drawn(x, name + ".ffn.0.weight")), name + ".ffn.2.weight"))
+
+    x = block(x, "s1.0")
+    x = block(relu(drawn(drawn(x, "s2.0.m.0.weight", strides=(2, 1)), "s2.0.m.2.weight")), "s2.1")
+    x = block(block(relu(drawn(drawn(x, "s3.0.m.0.weight", strides=(2, 1)), "s3.0.m.2.weight")), "s3.1"), "s3.2")
+    x = do("MaxPool", x, kernel_shape=[6, 1], strides=[1, 1])
+    for i in range(6):
+        a, ab, b, bb, c, cb = local[i * 6:i * 6 + 6]
+        x = conv(x, a, ab, keeps=True)
+        more = conv(relu(conv(x, b, bb)), c, cb)
+        if i == 5:
+            gate = relu(conv(do("GlobalAveragePool", more), w["local.5.se.f1.weight"], w["local.5.se.f1.bias"]))
+            more = do("Mul", more, do("Sigmoid", conv(gate, w["local.5.se.f2.weight"], w["local.5.se.f2.bias"])))
+        x = do("Add", x, more)
+
+    # Each step looks at the 128 around it, a window at a time. The last window is filled up with nothing.
+    part = lambda x, a, b, axis: do("Slice", x, ints(a), ints(b), ints(axis))
+    end = 2**31 - 1
+    count = part(do("Shape", x), 3, 4, 0)
+    window = do("Cast", do("Clip", do("Cast", count, to=1), put(1.0), put(128.0)), to=7)
+    windows = do("Div", do("Sub", do("Add", count, window), ints(1)), window)
+    spare = do("Sub", do("Mul", windows, window), count)
+    nothing = onnx.numpy_helper.from_array(np.zeros(1, np.float32))
+    fill = do("ConstantOfShape", do("Concat", ints(1), spare, ints(128), axis=0), value=nothing)
+    empty = do("ConstantOfShape", do("Concat", ints(1), spare, ints(1), axis=0), value=nothing)
+    one = do("ConstantOfShape", do("Concat", ints(1), count, ints(1), axis=0), value=onnx.numpy_helper.from_array(np.ones(1, np.float32)))
+    real = do("Concat", one, empty, axis=1)
+    flat = lambda x: do("Reshape", x, ints(1, 128, -1))
+    x = do("Concat", do("Transpose", flat(x), perm=[0, 2, 1]), fill, axis=1)
+
+    roll = lambda x, by: do("Concat", part(x, by, end, 1), part(x, 0, by, 1), axis=1)
+    heads = do("Concat", windows, window, ints(4, 32), axis=0)
+    unseen = lambda shifted: do("Mul", do("Sub", do("Reshape", roll(real, 64) if shifted else real, do("Concat", windows, ints(1, 1), window, axis=0)), put(1.0)), put(1e4))
+    hidden = [unseen(False), unseen(True)]
+
+    def look(x, i):
+        name = f"glob.{i}"
+        qkv, proj, up, down = lines[i * 4:i * 4 + 4]
+        x = do("Reshape", do("Transpose", do("Mul", x, real), perm=[0, 2, 1]), ints(1, 128, 1, -1))
+        x = do("Transpose", flat(conv(x, w[name + ".pe.weight"], w[name + ".pe.bias"], keeps=True)), perm=[0, 2, 1])
+        seen = even(x, name + ".n1")
+        seen = roll(seen, 64) if i else seen
+        q, k, v = (do("Reshape", linear(seen, qkv[:, j * 128:j * 128 + 128], w[name + ".qkv.bias"][j * 128:j * 128 + 128]), heads) for j in range(3))
+        q, k, v = do("Transpose", q, perm=[0, 2, 1, 3]), do("Transpose", k, perm=[0, 2, 3, 1]), do("Transpose", v, perm=[0, 2, 1, 3])
+        share = do("Softmax", do("Add", do("Mul", do("MatMul", q, k), put(32**-0.5)), hidden[i]), axis=3)
+        seen = do("Reshape", do("Transpose", do("MatMul", share, v), perm=[0, 2, 1, 3]), ints(1, -1, 128))
+        seen = linear(seen, proj, w[name + ".proj.bias"])
+        x = do("Add", x, roll(seen, -64) if i else seen)
+        return do("Add", x, linear(relu(linear(even(x, name + ".n2"), up, w[name + ".ffn.0.bias"])), down, w[name + ".ffn.2.bias"]))
+
+    x = look(look(x, 0), 1)
+    x = look(look(do("Add", x, put(w["pass_emb"])), 0), 1)
+    x = even(do("Slice", x, ints(0), count, ints(1)), "head.norm")
+
+    # A character is the direction its step points in. Some are made of parts: a base, a form and a mark.
+    code = w["hp_code"]
+    points = np.concatenate([w["hp_free"], w["hp_S"][code // 360] + w["hp_A"][code // 60 % 6] + w["hp_B"][code % 60]])
+    points /= np.linalg.norm(points, axis=1, keepdims=True)
+    kept = [i for i, c in enumerate(listed) if wanted(c)]
+    way = do("Reshape", linear(x, lines[9], w["head.to_q.bias"]), ints(1, -1, 48))
+    way = do("Div", way, do("Sqrt", do("Add", do("Mul", do("ReduceMean", do("Mul", way, way), axes=[-1], keepdims=1), put(48.0)), put(1e-12))))
+    scale = np.exp(w["head.log_scale"])
+    best = do("CTCHead", way, put(points[kept].T * scale), put(w["head.bias"][kept]), domain="pluck")
+    blank = do("Sigmoid", do("Reshape", linear(x, lines[8], w["head.to_blank.bias"]), ints(1, -1, 1)))
+    sure = do("Mul", part(best, 1, 2, 2), do("Sub", put(1.0), blank))
+    there = do("Clip", do("Mul", do("Sub", sure, blank), put(1e9)), put(0.0), put(1.0))
+    nodes.append(helper.make_node("Concat", [do("Mul", do("Add", part(best, 0, 1, 2), put(1.0)), there), sure], ["best"], axis=2))
+    graph = helper.make_graph(nodes, "line", [helper.make_tensor_value_info("x", 1, [1, 1, 48, None])], [helper.make_tensor_value_info("best", 1, [None, None, 2])], tensors)
+    return helper.make_model(graph, opset_imports=[helper.make_opsetid("", 11), helper.make_opsetid("pluck", 1)], ir_version=6), [listed[i] for i in kept]
+
+
 source, target = map(pathlib.Path, sys.argv[1:3])
 teaching = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
 
@@ -295,3 +413,15 @@ if (source / "indic").exists():
     # Its list holds the numbers of the characters, after the blank.
     (out / "dict.txt").write_text("\n".join(map(chr, json.loads((source / "indic" / "vocab.json").read_text())[1:])), encoding="utf-8")
     print(f"indic: {converted} convolutions moved to Accelerate")
+
+if (source / "myna").exists():
+    out = target / "scripts" / "myna"
+    out.mkdir(parents=True, exist_ok=True)
+    notes = json.loads((source / "myna" / "meta_W_woth.json").read_text(encoding="utf-8"))["vocab"]
+    # It knows Arabic, Armenian and Ethiopic too, but is only asked for Hebrew and Georgian. One network less to get wrong.
+    extra = "–—…„“”‘’«»•·№°×₪€£§©®™−≤≥½"
+    own = lambda c: c.isascii() or c in extra or any(a <= ord(c[0]) <= b for a, b in ((0x590, 0x5FF), (0xFB1D, 0xFB4F), (0x10A0, 0x10FF), (0x1C90, 0x1CBF)))
+    model, listed = single(source / "myna" / "woth.onnx", (notes if isinstance(notes, dict) else json.loads(notes))["chars"], own)
+    save(model, out / "rec.onnx")
+    (out / "dict.txt").write_text("\n".join(listed), encoding="utf-8")
+    print(f"myna: {len(listed)} characters")

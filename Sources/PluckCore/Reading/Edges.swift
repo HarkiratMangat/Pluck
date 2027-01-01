@@ -23,7 +23,7 @@ struct Settled {
     /// "username" in "user/username" is easily selected with most of the "/" still inside. A mark that was not cut stays,
     /// and so does the full stop at the end of a line.
     func dropCutMarks(from reading: inout Reading, at box: CGRect) {
-        guard !cut.isEmpty, reading.scores.count == reading.characters.count, !Script.arabic.appears(in: reading.text) else { return }
+        guard !cut.isEmpty, reading.scores.count == reading.characters.count, !Bidi.appears(in: reading.text) else { return }
         for c in cut where c.share < 0.85 && c.place.midY > box.minY && c.place.midY < box.maxY {
             guard abs(c.isLeft ? c.place.minX - box.minX : box.maxX - c.place.maxX) < box.height * 0.6, reading.characters.count > 1,
                   let mark = c.isLeft ? reading.characters.first : reading.characters.last else { continue }

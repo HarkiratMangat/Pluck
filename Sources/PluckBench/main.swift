@@ -74,17 +74,13 @@ func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
                          ("Hindi, found by itself", "कृपया दरवाज़ा बंद करें"), ("Thai, found by itself", "กรุณาปิดประตู"),
                          ("Bengali, found by itself", "দয়া করে দরজা বন্ধ করুন"), ("Gujarati, found by itself", "કૃપા કરીને દરવાજો બંધ કરો"), ("Punjabi, found by itself", "ਕਿਰਪਾ ਕਰਕੇ ਦਰਵਾਜ਼ਾ ਬੰਦ ਕਰੋ"),
                          ("Tamil, found by itself", "தயவுசெய்து கதவை மூடவும்"), ("Telugu, found by itself", "దయచేసి తలుపు మూసివేయండి"), ("Kannada, found by itself", "ದಯವಿಟ್ಟು ಬಾಗಿಲು ಮುಚ್ಚಿ"),
-                         ("Malayalam, found by itself", "ദയവായി വാതിൽ അടയ്ക്കുക"), ("Odia, found by itself", "ଦୟାକରି କବାଟ ବନ୍ଦ କରନ୍ତୁ"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
+                         ("Malayalam, found by itself", "ദയവായി വാതിൽ അടയ്ക്കുക"), ("Odia, found by itself", "ଦୟାକରି କବାଟ ବନ୍ଦ କରନ୍ତୁ"), ("Georgian, found by itself", "გთხოვთ დახუროთ კარი"), ("Hebrew, in spoken order", "נא לסגור את הדלת"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
         expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
     }
     for (name, lines) in [("grey emoji", ["Meet at the 🐼 house", "Pack the 🎩 and go"]), ("rows of nothing but emoji", ["😀 😃 😄 😁 😆", "🙂 🙃 😉 😊 😇", "😭 😢 😡 🤔 🤯"]), ("an emoji in an Arabic line", ["🚀 تم نشر التحديث"])] {
         let got = try text(scene(520, 20 + 40 * CGFloat(lines.count), lines.enumerated().map { ($1, 20, 40 + 32 * CGFloat($0), 17, 0) })), truth = lines.joined(separator: "\n")
         expect(name, distance(got.filter { $0 != " " }, truth.filter { $0 != " " }) <= 1, got)
-    }
-    for (name, line) in [("georgian", "გთხოვთ დახუროთ კარი"), ("hebrew", "נא לסגור את הדלת")] {
-        let page = try engine.read(scene(520, 60, [(line, 20, 40, 17, 0)]))
-        expect("\(name.capitalized) is named, not guessed at", page.unreadable == name, page.unreadable ?? text(page))
     }
     let odd = try tryAwkward(engine, quiet: true)
     expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
@@ -277,7 +273,7 @@ func joinSet(_ models: URL, _ files: [URL]) throws {
             return Sighting(line["t"] as! String, confidence: Float(line["c"] as! Double), bounds: CGRect(x: b[0] * size.0, y: b[1] * size.1, width: (b[2] - b[0]) * size.0, height: (b[3] - b[1]) * size.1))
         } ?? (facts["text"] as! String).split(separator: "\n").map { Sighting(String($0)) }
         let start = CFAbsoluteTimeGetCurrent(), joined = page.joined(with: sightings)
-        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "script": page.unreadable ?? "", "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
+        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
     }
     try JSONSerialization.data(withJSONObject: ["results": results]).write(to: files[2])
 }

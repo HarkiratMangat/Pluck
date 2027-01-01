@@ -31,9 +31,11 @@ struct Tongue: Identifiable, Equatable {
         Finnish|Suomi|fi
         French|Français|fr
         Galician|Galego|gl
+        Georgian|ქართული|ka|georgian
         German|Deutsch|de
         Greek|Ελληνικά|el|greek
         Gujarati|ગુજરાતી|gu|gujarati
+        Hebrew|עברית|he|hebrew
         Hindi|हिन्दी|hi|devanagari
         Hungarian|Magyar|hu
         Icelandic|Íslenska|is

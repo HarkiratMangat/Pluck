@@ -122,10 +122,7 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
             let drawn = art.rows.enumerated().map { TextLine(text: $1, confidence: 1, bounds: CGRect(x: place.minX, y: place.minY + height * CGFloat($0), width: place.width, height: height * 0.9)) }
             return Page(drawing: drawn, around: (lines + loose).filter { !$0.bounds.intersects(place.insetBy(dx: height / 2, dy: height / 2)) })
         }
-        var page = Page(Self.withoutIcons(Self.withoutSlivers(lines + loose, height: CGFloat(image.height))))
-        let strange = readings.compactMap(\.unreadable)
-        if language == .automatic, strange.count * 2 > readings.filter({ !$0.characters.isEmpty }).count { page.unreadable = strange[0] }
-        return page
+        return Page(Self.withoutIcons(Self.withoutSlivers(lines + loose, height: CGFloat(image.height))))
     }
 
     /// Upside-down text comes out as unsure nonsense. Then the longest lines are read the other way round too, and win only by far.
@@ -160,24 +157,28 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
         var readings = try recognizer.read(boxes, in: pixels)
         guard language == .automatic else { return readings }
         var foreign = Dictionary(grouping: readings.indices.filter { readings[$0].model != nil }, by: { readings[$0].model! })
-        let others = readings.indices.filter { readings[$0].model ?? readings[$0].unreadable ?? Script.indic != Script.indic }
-            .filter { !["arabic", "hebrew"].contains(readings[$0].model ?? readings[$0].unreadable) }  // Nobody takes these two for one.
+        let others = readings.indices.filter { ![nil, Script.indic].contains(readings[$0].model) }
+        var strange = Set<Int>()
         // Short lines say little about their script. Where the main model is unsure, try the one the rest of the page is in.
         if let (usual, _) = foreign.max(by: { $0.value.count < $1.value.count }) {
             foreign[usual]! += readings.indices.filter { readings[$0].model == nil && readings[$0].confidence < 0.93 && !readings[$0].characters.isEmpty }
         }
         for (model, lines) in foreign {
             guard let reader = try reader(model) else { continue }
-            for (i, reading) in zip(lines, try reader.read(lines.map { boxes[$0] }, in: pixels))
-            where Script.appears(model, in: reading.text) && reading.confidence > min(readings[i].confidence, 0.9) {
-                readings[i] = reading.borrowing(from: readings[i]) { Script.appears(model, in: $0) }
+            for (i, reading) in zip(lines, try reader.read(lines.map { boxes[$0] }, in: pixels)) {
+                // This one is poor at English words in a line, which the main model has right. So only its own letters say how sure it is.
+                // Handwriting can look like Hebrew, and Gujarati like Georgian: it is sure of less than half of those.
+                if model == Script.myna {
+                    guard reading.sureness(of: { Script.appears(model, in: $0) }) > 0.8 else { strange.insert(i); continue }
+                } else if !Script.appears(model, in: reading.text) || reading.confidence <= min(readings[i].confidence, 0.9) { continue }
+                readings[i] = (model == Script.myna ? reading.hyphenated(like: readings[i]) : reading).borrowing(from: readings[i]) { Script.appears(model, in: $0) }
             }
         }
         // The main model never learned some scripts of India and takes them for Georgian or Thai. Their own reader knows better.
-        let unsure = others.filter { readings[$0].unreadable != nil || readings[$0].confidence < 0.9 }
+        let unsure = others.filter { strange.contains($0) || readings[$0].confidence < 0.9 }
         if !unsure.isEmpty, let reader = try reader(Script.indic) {
             for (i, reading) in zip(unsure, try reader.read(unsure.map { boxes[$0] }, in: pixels))
-            where Script.appears(Script.indic, in: reading.text) && reading.confidence > 0.9 && (readings[i].unreadable != nil || reading.confidence > readings[i].confidence + 0.1) {
+            where Script.appears(Script.indic, in: reading.text) && reading.confidence > 0.9 && (strange.contains(i) || reading.confidence > readings[i].confidence + 0.1) {
                 readings[i] = reading.borrowing(from: readings[i]) { Script.appears(Script.indic, in: $0) }
             }
         }
@@ -185,8 +186,8 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
     }
 
     private static func parts(of r: Reading, in box: TextBox, _ bounds: CGRect) -> [(text: String, from: CGFloat, to: CGFloat)] {
-        // An emoji or a borrowed word shifts the characters against their gaps, and Arabic is no longer in the order it was drawn.
-        guard box.angle == 0, r.gaps.count == r.characters.count, r.gaps.contains(where: { $0 >= Reading.wideGap }), !Script.arabic.appears(in: r.text) else { return [] }
+        // An emoji or a borrowed word shifts the characters against their gaps, and Arabic and Hebrew are no longer in the order they were drawn.
+        guard box.angle == 0, r.gaps.count == r.characters.count, r.gaps.contains(where: { $0 >= Reading.wideGap }), !Bidi.appears(in: r.text) else { return [] }
         let left = box.center.x - max(box.width, box.height * 1.25) / 2 - Float(margin)
         func x(_ v: Float) -> CGFloat { CGFloat(left + v * box.height / 48) }
         var result: [(text: String, from: CGFloat, to: CGFloat)] = [], start = 0, from = bounds.minX
@@ -208,7 +209,8 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
         if let reader = readers[model] { return reader }
         let folder = scripts.appendingPathComponent(model)
         guard FileManager.default.fileExists(atPath: folder.path) else { return nil }
-        let reader = try Recognizer(path: folder.appendingPathComponent("rec.onnx").path, dictionary: folder.appendingPathComponent("dict.txt").path, workers: workers)
+        let reader = try Recognizer(path: folder.appendingPathComponent("rec.onnx").path, dictionary: folder.appendingPathComponent("dict.txt").path, workers: workers,
+                                    room: model == Script.myna ? Self.room : nil)
         readers[model] = reader
         return reader
     }
@@ -224,6 +226,8 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
     }
 
     private static let margin = 16
+    /// What the reader of Hebrew and Georgian wants to see around a line, measured on 458 pictures.
+    private static let room: (above: Float, below: Float, beside: Float) = (0.25, 0.3, 0.2)
 
     /// A loose selection often clips the tops or tails of the lines next to it. Those read as nonsense, so drop them.
     static func withoutSlivers(_ lines: [TextLine], height: CGFloat) -> [TextLine] {

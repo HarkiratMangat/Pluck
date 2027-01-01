@@ -404,10 +404,6 @@ enum Delivery {
         // LaTeX is left as it is. Clean Up would take its signs apart.
         let text = result.formula ?? result.text(options)
         Trace.mark("laid out")
-        if let script = result.page.unreadable, result.codes.isEmpty, result.formula == nil {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !Parcel.handwriting.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
-            return false
-        }
         guard !text.isEmpty else {
             ResultCard.shared.show(.nothing, near: area)
             return false

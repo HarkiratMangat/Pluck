@@ -23,16 +23,15 @@ extension Page {
     public var isDoubtful: Bool {
         guard turnedIn == nil else { return false }
         guard !isDrawing else { return false }
-        return lines.isEmpty || unreadable != nil || Self.isArabic(whole) || share(below: Doubt.line) > 0.5
+        return lines.isEmpty || Self.isArabic(whole) || share(below: Doubt.line) > 0.5
     }
 
-    /// Whether this is something for the extra reader: handwriting, Persian, or a script no model here can read.
+    /// Whether this is something for the extra reader: handwriting, or Persian in doubt.
     /// A sign is read with doubt too, but has a word or two to a line, and there the extra reader makes things up.
     /// `limit` is what the model reaches on ordinary text: on handwriting, more than half stays below it.
     public func wantsExtraReader(below limit: Float) -> Bool {
         guard turnedIn == nil else { return false }
         guard !isDrawing, !lines.isEmpty else { return false }
-        if unreadable != nil { return true }
         // macOS reads Arabic as well, and at once.
         guard !Self.isArabic(whole), share(below: limit) > 0.5 else { return false }
         return Double(whole.split(whereSeparator: \.isWhitespace).count) >= 2.5 * Double(lines.count)
@@ -48,7 +47,7 @@ extension Page {
             y += 30
         }
         let length = seen.reduce(0) { $0 + $1.text.count }
-        guard length > 0, unreadable != nil || length <= 3 * whole.count + 20 else { return nil }
+        guard length > 0, length <= 3 * whole.count + 20 else { return nil }
         return Page(Self.placed(seen))
     }
 
@@ -65,10 +64,6 @@ extension Page {
         guard !isDrawing, !seen.isEmpty else { return self }
         let theirs = seen.map(\.text).joined(separator: "\n")
         if lines.isEmpty || (Self.isArabic(whole) && Self.isArabic(theirs)) { return Page(Self.placed(seen)) }
-        if unreadable != nil {
-            // Handwriting can look like a script that no model here knows. In a real one macOS finds nothing, or just the few English words in it.
-            return Self.isLatin(theirs) && theirs.count * 2 > whole.count ? Page(Self.placed(seen)) : self
-        }
         // The other scripts are read as well or better here, Greek and Persian by far.
         guard Self.isLatin(whole), Self.isLatin(theirs) else { return self }
         return seen.allSatisfy { $0.bounds != nil } ? joined(byPlace: seen) : joined(byText: seen)

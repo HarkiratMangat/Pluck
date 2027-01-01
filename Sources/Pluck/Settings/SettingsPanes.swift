@@ -624,7 +624,7 @@ private struct ParcelRow<Ready: View>: View {
 private struct HandwritingRow: View {
     @ObservedObject private var preferences = Preferences.shared
     var body: some View {
-        ParcelRow(name: "Better handwriting", offer: "Reads messy writing better. Adds Hebrew.", from: "Hugging Face", what: "the extra reader", download: .shared) {
+        ParcelRow(name: "Better handwriting", offer: "Reads messy writing and Persian better.", from: "Hugging Face", what: "the extra reader", download: .shared) {
             Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
         }
     }

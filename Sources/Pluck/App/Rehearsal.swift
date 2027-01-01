@@ -492,7 +492,7 @@ enum Rehearsal {
             let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
                 .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbor"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
                 .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
-                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
+                .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
             for message in messages {
                 let state = ResultCard.State(); state.isShown = true; state.message = message
                 let panel = NSPanel(contentRect: NSRect(x: stage.minX + x, y: y, width: CardView.room.width, height: CardView.room.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

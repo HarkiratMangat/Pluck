@@ -11,8 +11,6 @@ struct Reading {
     var scores: [Float] = []
     /// The model for the script the line seems to be in, when the main one was asked and doesn't read it itself.
     var model: String?
-    /// The name of a script no model here can read, such as "hebrew".
-    var unreadable: String?
     var text: String { characters.joined() }
 
     /// Character spacing as a fraction of the line height, if the characters sit on a fixed grid.
@@ -62,6 +60,23 @@ extension Reading {
     }
     private func score(_ r: Range<Int>) -> Float { scores[r].reduce(0, +) / Float(r.count) }
 
+    /// How sure the network is of some of the characters. 0 when there are none.
+    func sureness(of isWanted: (String) -> Bool) -> Float {
+        let those = zip(characters, scores).filter { isWanted($0.0) }
+        return those.reduce(0) { $0 + $1.1 } / Float(max(1, those.count))
+    }
+
+    /// A thin hyphen, as Hebrew has before its numbers, is easily taken for a space. Where `other` saw one, it is one.
+    func hyphenated(like other: Reading) -> Reading {
+        var result = self
+        for (k, c) in other.characters.enumerated() where c == "-" && other.scores[k] > 0.8 {
+            guard let i = characters.indices.first(where: { characters[$0] == " " && abs(centers[$0] - other.centers[k]) <= 6 }) else { continue }
+            let isThere = i > 0 && characters[i - 1] == "-" || i + 1 < characters.count && characters[i + 1] == "-"
+            (result.characters[i], result.scores[i]) = (isThere ? "" : c, other.scores[k])
+        }
+        return result
+    }
+
     /// Takes over words that `other`, a second reading of the same picture, is surer of: an English name in a Russian
     /// sentence, which the Russian model spells with letters that look alike.
     func borrowing(from other: Reading, unless foreign: (String) -> Bool) -> Reading {
@@ -77,6 +92,7 @@ extension Reading {
             result.centers.replaceSubrange(mine, with: other.centers[match])
             result.scores.replaceSubrange(mine, with: other.scores[match])
         }
+        if !result.scores.isEmpty { result.confidence = result.scores.reduce(0, +) / Float(result.scores.count) }
         return result
     }
 }
@@ -91,18 +107,20 @@ final class Recognizer {
     var isCancelled: () -> Bool = { false }
     /// What the extra rows after the characters stand for: the scripts a line can be in, "standard" first.
     private let scripts: [String]
-    /// The same rows by the model that reads them, or by name if none does. The first one is left out.
-    private let kinds: [(name: String, rows: [Int], isReadable: Bool)]
+    /// The same rows by the model that reads them. The first one is left out.
+    private let kinds: [(model: String, rows: [Int])]
+    /// For a model that wants the ink alone, whatever its color, with more blank space around the line: how much, in heights of the line.
+    private let room: (above: Float, below: Float, beside: Float)?
 
-    init(path: String, dictionary: String, workers: Int) throws {
+    init(path: String, dictionary: String, workers: Int, room: (above: Float, below: Float, beside: Float)? = nil) throws {
         self.workers = workers
+        self.room = room
         session = try Session(path: path, threads: max(1, workers / 2))
         let list = try String(contentsOfFile: dictionary, encoding: .utf8).components(separatedBy: "\n")
         characters = [""] + list + [" "]
         let names = URL(fileURLWithPath: dictionary).deletingLastPathComponent().appendingPathComponent("scripts.txt")
         scripts = (try? String(contentsOf: names, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
-        kinds = Dictionary(grouping: scripts.indices.dropFirst()) { [scripts] in Script(rawValue: scripts[$0])?.model ?? scripts[$0] }
-            .map { [scripts] in ($0, $1, Script(rawValue: scripts[$1[0]]) != nil) }.sorted { $0.0 < $1.0 }
+        kinds = Dictionary(grouping: scripts.indices.dropFirst()) { [scripts] in Script(rawValue: scripts[$0])?.model ?? "" }.map { ($0, $1) }.sorted { $0.0 < $1.0 }
     }
 
     func read(_ boxes: [TextBox], in image: PixelImage) throws -> [Reading] {
@@ -146,7 +164,8 @@ final class Recognizer {
             }
         }
         if let failure { throw failure }
-        restoreSpaces(in: &results)
+        // The reader of Hebrew and Georgian finds the spaces by itself.
+        if room == nil { restoreSpaces(in: &results) }
         return results
     }
 
@@ -188,11 +207,23 @@ final class Recognizer {
     }
 
     private func crop(_ box: TextBox, in image: PixelImage, turned: Int) -> PixelImage {
+        var box = box
+        if let room {
+            box.center += box.down * (box.height * (room.below - room.above) / 2)
+            box.width = max(box.width, box.height * 1.25) + box.height * room.beside * 2
+            box.height *= 1 + room.above + room.below
+        }
         let (w, h) = turned == 0 ? (box.width, box.height) : (box.height, box.width)
         let targetWidth = min(3200, max(16, Int(((w + h * 0.4) / h * Float(lineHeight)).rounded(.up))))
         if turned == 0, box.angle == 0 {
             // A lone "}" or "1" is hard to tell apart without some blank space around it.
-            let w = max(w, h * 1.25)
+            let w = room == nil ? max(w, h * 1.25) : w
+            if room != nil {
+                let (x, y, cw, ch) = (Int((box.center.x - w / 2).rounded()), Int((box.center.y - h / 2).rounded()), max(1, Int(w.rounded())), max(1, Int(h.rounded())))
+                let tw = min(3200, max(16, Int((Float(cw) / Float(ch) * Float(lineHeight)).rounded(.up))))
+                if x >= 0, y >= 0, x + cw <= image.width, y + ch <= image.height { return image.resampled((x, y, cw, ch), to: (tw, lineHeight)) }
+                return image.cut(x, y, cw, ch).resampled((0, 0, cw, ch), to: (tw, lineHeight))
+            }
             let x0 = max(0, Int((box.center.x - w / 2).rounded())), y0 = max(0, Int((box.center.y - h / 2).rounded()))
             let x1 = min(image.width, Int((box.center.x + w / 2).rounded())), y1 = min(image.height, Int((box.center.y + h / 2).rounded()))
             let (cw, ch) = (max(1, x1 - x0), max(1, y1 - y0))
@@ -217,6 +248,7 @@ final class Recognizer {
     }
 
     private func run(_ crop: PixelImage) throws -> Reading {
+        if let room { return try runInk(crop, room) }
         let width = crop.width
         var input = [Float](repeating: 0, count: 3 * lineHeight * width)
         input.withUnsafeMutableBufferPointer {
@@ -229,12 +261,28 @@ final class Recognizer {
             func share(_ row: Int) -> Float { data[(steps + row) * 2 + 1] }
             if let row = scripts.indices.dropFirst().max(by: { share($0) < share($1) }), let best = kinds.first(where: { $0.rows.contains(row) }) {
                 let likely = best.rows.reduce(0) { $0 + share($1) }
-                if likely > 0.6 || likely > 0.12 && reading.confidence < 0.9 {
-                    if best.isReadable { reading.model = best.name } else { reading.unreadable = best.name }
+                // Hebrew and Georgian among English words are easily missed, and their reader tells when it isn't either.
+                let needed: (Float, Float) = best.model == Script.myna ? (0.3, 0.03) : (0.6, 0.12)
+                if likely > needed.0 || likely > needed.1 && reading.confidence < 0.9 {
+                    reading.model = best.model
                 }
             }
             return reading
         }
+    }
+
+    private func runInk(_ crop: PixelImage, _ room: (above: Float, below: Float, beside: Float)) throws -> Reading {
+        let width = (crop.width + 3) / 4 * 4
+        var input = [Float](repeating: 0, count: lineHeight * width)
+        input.withUnsafeMutableBufferPointer { crop.writeInk(into: $0.baseAddress!, planeWidth: width) }
+        var reading = try session.run(&input, shape: [1, 1, Int64(lineHeight), Int64(width)]) { data, dims in
+            decode(data, steps: dims[1], crop: crop, stepWidth: Float(width) / Float(dims[1]))
+        }
+        // Back to the measure of the other models, so that their readings of a line can be compared.
+        let scale = 1 + room.above + room.below
+        reading.centers = reading.centers.map { Int((Float($0) * scale - room.beside * Float(lineHeight)).rounded()) }
+        reading.gaps = reading.gaps.map { Int((Float($0) * scale).rounded()) }
+        return reading
     }
 
     /// Greedy CTC over (class, probability) pairs: collapse repeats, drop blanks.
