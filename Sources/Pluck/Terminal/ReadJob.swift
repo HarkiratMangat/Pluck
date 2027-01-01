@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Reading pictures from Terminal: which ones, how, and where the text goes.
 struct ReadJob {
-    enum Origin { case files, clipboard, watch }
+    enum Origin { case files, clipboard, watch, lastArea }
     private let origin: Origin
     private var names: [String], pages: Pages?, entersFolders = false
     private var readsFormula = false, readsOnlyCodes = false, readsCodes: Bool, model: Model, language: Language
@@ -25,7 +25,7 @@ struct ReadJob {
 
     init(_ arguments: [String], from origin: Origin) async throws {
         let typed = try Typed(arguments, values: ["pages", "language", "tables", "output", "as"],
-                              switches: ["subfolders", "formula", "codes", "accurate", "fast", "copy", "add", "replace", "quiet"],
+                              switches: ["save", "subfolders", "formula", "codes", "accurate", "fast", "copy", "add", "replace", "quiet"],
                               either: Set(Self.either.map(\.name) + ["read-codes", "handwriting"]))
         self.origin = origin
         let asked = await MainActor.run { let p = Preferences.shared; return (p.model, p.language, p.readsCodes, p.textOptions, p.usesExtraReader) }
@@ -34,6 +34,7 @@ struct ReadJob {
         switch origin {
         case .files: if names.isEmpty { names = ["-"] }
         case .clipboard: if let odd = names.first { throw Complaint(typed: "pluck clipboard reads what you copied, so \(odd) is one too many. Try pluck help") }
+        case .lastArea: if let odd = names.first { throw Complaint(typed: "pluck capture --last takes no \(odd)") }
         case .watch: guard names.count == 1 else { throw Complaint(typed: "pluck watch needs one folder, such as pluck watch ~/Desktop") }
         }
         pages = try typed["pages"].map(Pages.init)
@@ -80,6 +81,7 @@ struct ReadJob {
         case .clipboard: for input in try Self.copied() { await read(input) }
         case .files: for name in names { try await readAll(name) }
         case .watch: try await watch(names[0])
+        case .lastArea: await read(Input(image: try await LastArea.picture(), name: "the last area", place: "Last area"))
         }
         return try keep.finish() && !hasFailed ? 0 : 1
     }
@@ -124,10 +126,10 @@ struct ReadJob {
     private mutating func fail(_ text: String) { Command.complain(text); hasFailed = true }
 
     private mutating func read(_ input: Input) async {
-        guard let data = input.data ?? input.url.flatMap({ try? Data(contentsOf: $0) }) else { return fail("\(input.name) can’t be opened") }
-        guard !data.isEmpty else { return fail("\(input.name) is empty") }
+        guard let data = input.image != nil ? Data() : input.data ?? input.url.flatMap({ try? Data(contentsOf: $0) }) else { return fail("\(input.name) can’t be opened") }
+        guard input.image != nil || !data.isEmpty else { return fail("\(input.name) is empty") }
         do {
-            let sheets = try self.sheets(in: data, input.name)
+            let sheets = if let image = input.image { (all: [Sheet(number: 1, page: nil) { image }], isDocument: false) } else { try self.sheets(in: data, input.name) }
             guard try keep.begin(input, isDocument: sheets.isDocument) else { return }
             var image: CGImage?
             for (i, sheet) in sheets.all.enumerated() {
@@ -135,7 +137,7 @@ struct ReadJob {
                 image = sheet.draw()
                 guard let image else { fail("\(input.name), page \(sheet.number) can’t be drawn"); continue }
                 let result = try await read(image)
-                keep.take(Piece(number: sheet.number, result: result, text: text(of: result), options: options, size: CGSize(width: image.width, height: image.height), image: image, sheet: sheet.page, data: data))
+                keep.take(Piece(number: sheet.number, result: result, text: text(of: result), options: options, size: CGSize(width: image.width, height: image.height), image: image, sheet: sheet.page, data: data, judged: keep.saves ? judged(result) : []))
             }
             try keep.end()
         } catch {
@@ -156,6 +158,12 @@ struct ReadJob {
 
     private func text(of result: Result) -> String {
         Command.harmless(result.formula ?? (readsOnlyCodes ? result.codes.map(\.text).joined(separator: "\n") : result.text(options)))
+    }
+
+    private func judged(_ result: Result) -> [String] {
+        var untouched = options
+        (untouched.tables, untouched.polish, untouched.fencesCode) = (.text, Polish(), false)
+        return [text(of: result), result.text(untouched)] + result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
     }
 
     private struct Sheet { var number: Int, page: CGPDFPage?, draw: () -> CGImage? }
@@ -199,8 +207,24 @@ struct ReadJob {
 
 /// One thing to read. `place` is where it lies below the folder that was asked for, and its text lies there too in a folder of texts.
 struct Input {
-    var url: URL?, data: Data?, name: String, place: String
-    init(url: URL? = nil, data: Data? = nil, name: String, place: String) { self.url = url; self.data = data; self.name = name; self.place = place }
+    var url: URL?, data: Data?, image: CGImage?, name: String, place: String
+    init(url: URL? = nil, data: Data? = nil, image: CGImage? = nil, name: String, place: String) { self.url = url; self.data = data; self.image = image; self.name = name; self.place = place }
+}
+
+/// The area that was captured last, as it is now. Nobody has to select it, so this is done with the permission of the program that asks:
+/// Terminal needs Screen Recording for it, and Pluck's own is never lent to another program.
+@MainActor
+enum LastArea {
+    static func picture() async throws -> CGImage {
+        _ = CGMainDisplayID()
+        guard let last = Preferences.shared.lastArea else { throw Complaint("nothing was captured yet. Begin with pluck capture") }
+        guard CGPreflightScreenCaptureAccess() else {
+            CGRequestScreenCaptureAccess()
+            throw Complaint("\(Kin.app(of: getppid()) ?? "the program you type this in") needs Screen Recording for this, in System Settings, Privacy & Security. pluck capture works without it")
+        }
+        guard let mode = CGDisplayCopyDisplayMode(last.display), CGRect(origin: .zero, size: CGDisplayBounds(last.display).size).contains(last.rect) else { throw Complaint("its display isn’t connected") }
+        return try await ScreenGrabber.image(of: last.display, rect: last.rect, scale: CGFloat(mode.pixelWidth) / CGFloat(max(1, mode.width)), hiding: [], in: ScreenGrabber.content())
+    }
 }
 
 /// "3", "2-5,9", "4-", "last"

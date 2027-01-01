@@ -29,6 +29,9 @@ final class CaptureController: NSObject, OverlayDelegate {
     private var early: (rect: CGRect, display: CGDirectDisplayID, taken: Date, work: Task<Result, Error>)?
     private var session = 0
     private var isStarting = false
+    /// Whoever wants to be told what came of this capture: its text, empty when there was none, and nil when it was cancelled.
+    private var asker: ((Swift.Result<String?, Error>) -> Void)?
+    private func tell(_ outcome: Swift.Result<String?, Error>) { let a = asker; asker = nil; a?(outcome) }
     var isSelecting: Bool { !panels.isEmpty || isStarting }
 
     override private init() {
@@ -41,10 +44,22 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     // MARK: Selecting
 
-    func begin(_ intent: Intent = Intent()) {
+    func begin(_ intent: Intent = Intent(), then asker: ((Swift.Result<String?, Error>) -> Void)? = nil) {
         // The shortcut again means "never mind".
-        if isSelecting { return cancel() }
-        guard ScreenGrabber.isAllowed else { return needsPermission() }
+        if isSelecting { cancel(); asker?(.success(nil)); return }
+        #if DEBUG
+        // For the tests of the command: a picture in place of the screen, selected whole.
+        if asker != nil, let path = ProcessInfo.processInfo.environment["PLUCK_SCREEN"], let image = ImageFile.load(URL(fileURLWithPath: path)) {
+            self.asker = asker
+            let all = CGRect(x: 0, y: 0, width: image.width, height: image.height), id = CGMainDisplayID()
+            frozen = [id: image]
+            let work = read(all, display: id, scale: 1, isFormula: intent.isFormula)
+            frozen = [:]
+            return finish(work, rect: all, on: id, near: .zero, intent: intent)
+        }
+        #endif
+        guard ScreenGrabber.isAllowed else { needsPermission(); asker?(.success(nil)); return }
+        self.asker = asker
         self.intent = intent
         session += 1
         early = nil
@@ -77,6 +92,7 @@ final class CaptureController: NSObject, OverlayDelegate {
             } catch {
                 guard current == session else { return }
                 isStarting = false
+                tell(.failure(error))
                 fail(error, near: nil)
             }
         }
@@ -125,6 +141,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         early = nil
         dismissPanels()
         NSCursor.arrow.set()
+        tell(.success(nil))
     }
 
     private func dismissPanels() {
@@ -271,6 +288,8 @@ final class CaptureController: NSObject, OverlayDelegate {
     #endif
 
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
+        let asker = asker
+        self.asker = nil
         let slow = Task {
             try await Task.sleep(for: .milliseconds(450))
             if !Task.isCancelled, Preferences.shared.showsResult { ResultCard.shared.show(.working, near: area) }
@@ -281,9 +300,11 @@ final class CaptureController: NSObject, OverlayDelegate {
                 let result = try await work.value
                 Trace.mark("text read")
                 slow.cancel()
-                _ = Delivery.deliver(result, intent: intent, near: area, owners: result.owners)
+                let text = Delivery.deliver(result, intent: intent, near: area, owners: result.owners)
+                asker?(.success(text ?? ""))
             } catch {
                 slow.cancel()
+                asker?(.failure(error))
                 fail(error, near: area)
             }
         }
@@ -397,7 +418,8 @@ extension Notification.Name { static let textDelivered = Notification.Name("Pluc
 /// Puts the text where it is wanted and says so.
 @MainActor
 enum Delivery {
-    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?) -> Bool {
+    /// Gives back the text, or nil when there was none.
+    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?) -> String? {
         let preferences = Preferences.shared
         var options = preferences.textOptions
         if intent.joinsLines { options.keepLineBreaks.toggle() }
@@ -406,7 +428,7 @@ enum Delivery {
         Trace.mark("laid out")
         guard !text.isEmpty else {
             ResultCard.shared.show(.nothing, near: area)
-            return false
+            return nil
         }
         let board = Place.clipboard
         var full = text, added = false
@@ -454,6 +476,6 @@ enum Delivery {
             .announcement: (added ? "Added to clipboard: " : outcome == .pasted ? "Pasted: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
         Trace.mark("shown")
-        return true
+        return text
     }
 }

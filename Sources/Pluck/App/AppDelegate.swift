@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         ResultCard.shared.openUpdates = { Windows.shared.showSettings(.updates) }
-        if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
+        if !Desk.opensQuietly && (!preferences.hasWelcomed || !ScreenGrabber.isAllowed) || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
             if ProcessInfo.processInfo.environment["PLUCK_QUIET"] == nil { Windows.shared.showWelcome() }
             #else
@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Once per version of macOS, and out of the way of starting up.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { EmojiTable.makeIfMissing() }
         Updater.shared.start()
+        Desk.shared.open()
         #if DEBUG
         Rehearsal.runIfAsked()
         #endif
@@ -49,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Opening the app a second time is how people look for it when the icon is hidden or lost behind the notch.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if Desk.shared.isOpening { return true }
+        Desk.shared.wasUsed()
         if !hasVisibleWindows { Windows.shared.showSettings() }
         return true
     }
@@ -60,10 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { Windows.shared.isQuitting = true; return .terminateNow }
-    func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop() }
+    func applicationWillTerminate(_ notification: Notification) { Desk.shared.close(); History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop() }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func perform(_ action: Action) {
+        Desk.shared.wasUsed()
         switch action {
         case .capture: CaptureController.shared.begin()
         case .capturePasting: CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
@@ -123,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === phones { return PhoneMenu.add(to: menu) }
         guard menu === statusMenu else { return }
+        Desk.shared.wasUsed()
         menu.removeAllItems()
         func row(_ icon: Icon, _ ink: NSColor?) -> NSImage { icon.image(.regular, ink, canvas: NSSize(width: 26, height: 18)) }
         /// The one everyday action is twice as tall, and the only one between crop marks.

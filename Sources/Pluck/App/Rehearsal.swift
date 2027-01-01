@@ -832,6 +832,7 @@ enum Rehearsal {
             if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
+        case "knobs": print("wrong: \(Knobs.wrongStandards.joined(separator: ", "))")
         case "terminal": print("setup: \(InTerminal.setup)\nodd: \(InTerminal.setup(for: words.count > 1 ? words[1...].joined(separator: " ") : "/It's here/Pluck.app"))\nexample: \(InTerminal.example)")
         case "copy": Clipboard.copy(step.dropFirst(5).description)
         case "seed":

@@ -9,6 +9,8 @@ struct Piece {
     var number: Int, result: Result, text: String, options: TextOptions, size: CGSize, image: CGImage
     /// The page of the document it came from, and the file, for writing it out again.
     var sheet: CGPDFPage?, data: Data
+    /// Its text, and then as it was each time before something was changed on it, for the rules of History.
+    var judged: [String]
 }
 
 /// Where the text goes: to the window, into a file, a file for each picture, or the clipboard.
@@ -20,6 +22,9 @@ final class Keep {
     }
     private enum Goal { case window, file(URL), folder(URL) }
     let kind: Kind
+    /// Into History as well.
+    let saves: Bool
+    private var toSave: [[String]] = []
     private let goal: Goal, copies: Bool, adds: Bool, replaces: Bool, isQuiet: Bool, isWatching: Bool
     private var paper: Paper, current: Paper?, currentFile: URL?, input: Input?
     private var written: Set<String> = [], copied: [String] = [], hasPrinted = false, count = 0, leftAlone = 0, hasFailed = false
@@ -27,6 +32,7 @@ final class Keep {
     init(_ typed: Typed, isWatching: Bool) throws {
         (copies, adds, replaces, isQuiet) = (typed.has("copy"), typed.has("add"), typed.has("replace"), typed.has("quiet"))
         self.isWatching = isWatching
+        saves = typed.has("save")
         let named = try typed["as"].map { word -> Kind in
             guard let k = Kind(rawValue: word.lowercased()) ?? Kind.allCases.first(where: { $0.ending == word.lowercased() }) else { throw Complaint(typed: "--as can be text, markdown, csv, tsv, json or pdf") }
             return k
@@ -98,6 +104,7 @@ final class Keep {
     }
 
     func take(_ piece: Piece) {
+        if saves { toSave.append(piece.judged) }
         (current ?? paper).add(piece)
         guard streams, case .window = goal, !piece.text.isEmpty else { return }
         let isNext = paper.piecesHere > 1
@@ -107,6 +114,7 @@ final class Keep {
 
     func end() throws {
         count += 1
+        if saves { try saveInHistory() }
         if let current, let file = currentFile {
             guard let data = current.finish() else { Command.complain("\(input?.name ?? "") has \(current.lack)"); hasFailed = true; return }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -123,7 +131,17 @@ final class Keep {
     }
 
     /// What was begun is left out of a folder. In one file the others stay.
-    func giveUp() { (current, currentFile) = (nil, nil) }
+    func giveUp() { (current, currentFile, toSave) = (nil, nil, []) }
+
+    /// One picture, or one document, is one capture. The app decides whether it may be saved, by the same rules as for any other.
+    private func saveInHistory() throws {
+        let pages = toSave, most = pages.map(\.count).max() ?? 0
+        toSave = []
+        // Each page in all the ways it was read, and a page that has fewer of them by its last.
+        let ways = (0..<most).map { k in pages.map { $0.indices.contains(k) ? $0[k] : $0.last ?? "" }.filter { !$0.isEmpty }.joined(separator: "\n") }
+        guard let text = ways.first, !text.isEmpty else { return }
+        if try Errand.run(["save"], save: ["text": text, "judged": Array(ways.dropFirst()), "quiet": isQuiet]) != 0 { hasFailed = true }
+    }
 
     private var goalFolder: URL { if case .folder(let u) = goal { return u }; return URL(fileURLWithPath: ".") }
 
@@ -165,22 +183,37 @@ final class Keep {
     }
 
     private func write(_ data: Data, to url: URL) throws {
-        let file = url.resolvingSymlinksInPath(), isThere = FileManager.default.fileExists(atPath: file.path)
-        if isThere, !Self.isOrdinary(url) || adds {
-            let handle = try FileHandle(forUpdating: url)
-            defer { try? handle.close() }
-            if Self.isOrdinary(url) {
-                let size = try handle.seekToEnd()
-                if size > 0 {
-                    try handle.seek(toOffset: size - 1)
-                    let isEnded = try handle.read(upToCount: 1) == Data("\n".utf8)
-                    try handle.write(contentsOf: Data(((isEnded ? "" : "\n") + (kind == .csv || kind == .tsv ? "" : "\n")).utf8))
-                }
-            }
-            try handle.write(contentsOf: data)
-        } else { try data.write(to: file, options: replaces ? .atomic : .withoutOverwriting) }
-        written.insert(file.path)
+        try Self.write(data, to: url, adds: adds, replaces: replaces, apart: kind != .csv && kind != .tsv)
+        written.insert(url.resolvingSymlinksInPath().path)
     }
+
+    /// `apart` puts an empty line before what is added.
+    private static func write(_ data: Data, to url: URL, adds: Bool, replaces: Bool, apart: Bool) throws {
+        let file = url.resolvingSymlinksInPath(), isThere = FileManager.default.fileExists(atPath: file.path)
+        guard isThere, !isOrdinary(url) || adds else { return try data.write(to: file, options: replaces ? .atomic : .withoutOverwriting) }
+        let handle = try isOrdinary(url) ? FileHandle(forUpdating: url) : FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        if isOrdinary(url) {
+            let size = try handle.seekToEnd()
+            if size > 0 {
+                try handle.seek(toOffset: size - 1)
+                let isEnded = try handle.read(upToCount: 1) == Data("\n".utf8)
+                try handle.write(contentsOf: Data(((isEnded ? "" : "\n") + (apart ? "\n" : "")).utf8))
+            }
+        }
+        try handle.write(contentsOf: data)
+    }
+
+    /// For text that comes from the app. Looked at before anything is asked of it.
+    static func check(_ path: String, adds: Bool, replaces: Bool) throws {
+        var isFolder: ObjCBool = false
+        let url = URL(fileURLWithPath: path), isThere = FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder)
+        if adds, replaces { throw Complaint(typed: "--add and --replace don’t go together") }
+        if isFolder.boolValue || path.hasSuffix("/") { throw Complaint("\(path) is a folder, and this goes into one file") }
+        if isThere, !adds, !replaces, isOrdinary(url) { throw Complaint("\(path) is there already. --replace writes over it, --add goes on at its end") }
+        guard FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else { throw Complaint("there is no folder \(url.deletingLastPathComponent().relativePath)") }
+    }
+    static func store(_ data: Data, _ path: String, adds: Bool, replaces: Bool) throws { try write(data, to: URL(fileURLWithPath: path), adds: adds, replaces: replaces, apart: true) }
 }
 
 private extension URL {

@@ -54,6 +54,22 @@ enum Command {
         case "changelog": return try changelog(rest)
         case "clipboard": return try await read(rest, .clipboard)
         case "watch": return try await read(rest, .watch)
+        case "capture" where rest.contains("--last"): return try await read(rest.filter { $0 != "--last" }, .lastArea)
+        case "capture", "history", "update", "models", "open":
+            if rest.contains("--help") || rest.contains("-h") { return try Help.show(arguments[0]) }
+            let (words, output) = try Errand.split(rest)
+            return try Errand.run([arguments[0]] + (arguments[0] == "history" ? kind(words, output) : words), output: output)
+        case "settings": return try settings(rest)
+        case "status":
+            guard Line.reach() != nil else { say("Pluck \(Updater.number), not open. Open it: pluck open"); return 0 }
+            return try Errand.run(["status"])
+        case "quit":
+            guard Line.reach() != nil else { note("Pluck isn’t open."); return 0 }
+            _ = try Errand.run(["quit"])
+            for _ in 0..<100 where Line.reach() != nil { usleep(50_000) }
+            guard Line.reach() == nil else { throw Complaint("Pluck didn’t close") }
+            note("Pluck is closed.")
+            return 0
         default:
             if arguments.contains(where: { ["--help", "-h"].contains($0) }) || arguments.isEmpty && isatty(STDIN_FILENO) == 1 { return try Help.show(nil) }
             return try await read(arguments, .files)
@@ -64,6 +80,30 @@ enum Command {
         if arguments.contains("--help") { return try Help.show("read") }
         var job = try await ReadJob(arguments, from: origin)
         return try await job.run()
+    }
+
+    /// A file says by its name what kind of text it wants.
+    private static func kind(_ words: [String], _ output: Typed?) -> [String] {
+        guard let path = output?["output"], !words.contains(where: { $0.hasPrefix("--as") }) else { return words }
+        return words + ["--as", ["md": "markdown", "markdown": "markdown", "json": "json"][URL(fileURLWithPath: path).pathExtension.lowercased()] ?? "text"]
+    }
+
+    private static func settings(_ rest: [String]) throws -> Int32 {
+        if rest.contains("--help") || rest.contains("-h") { return try Help.show("settings") }
+        let typed = try? Typed(rest, switches: ["yes", "add", "replace"])
+        switch rest.first {
+        case "export":
+            guard let typed, typed.names.count <= 2 else { throw Complaint(typed: "it is pluck settings export, and then a file") }
+            let file = typed.names.dropFirst().first, output = try file.map { try Typed(["--output", $0] + (typed.has("replace") ? ["--replace"] : []), values: ["output"], switches: ["replace"]) }
+            if let file { try Keep.check(file, adds: false, replaces: typed.has("replace")) }
+            return try Errand.run(["settings", "export"], output: output)
+        case "import":
+            guard let typed, typed.names.count == 2 else { throw Complaint(typed: "it is pluck settings import, and then a file") }
+            guard let data = try? Data(contentsOf: URL(fileURLWithPath: typed.names[1])) else { throw Complaint("\(typed.names[1]) can’t be opened") }
+            guard data.count < 2_000_000 else { throw Complaint("\(typed.names[1]) isn’t a settings file") }
+            return try Errand.run(["settings", "import"] + ["yes", "add", "replace"].filter(typed.has).map { "--\($0)" }, file: data)
+        default: return try Errand.run(["settings"] + rest)
+        }
     }
 
     // MARK: Words that only tell something

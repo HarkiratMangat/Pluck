@@ -156,6 +156,14 @@ final class ReaderDownload: ObservableObject {
         state = .stopped(parcel.soFar, "Pluck is off the grid.")
     }
 
+    /// The command for Terminal was stopped.
+    func pause() {
+        guard case .loading = state else { return }
+        work?.cancel()
+        work = nil
+        state = .stopped(parcel.soFar, "")
+    }
+
     /// Stops it, or takes everything away again.
     func remove() {
         work?.cancel()

@@ -20,12 +20,22 @@ enum Help {
 
           -o text.md                     saves the text in a file
           --copy                         copies it
+          --save                         saves it in History
+
+          pluck capture                  select an area of the screen
+          pluck history                  what you captured
+          pluck settings                 every setting, to see and to change
+          pluck update                   gets the newest version
+          pluck models                   the extra readers, to get and to remove
+          pluck open                     opens Settings or History
+          pluck status                   how things are
+          pluck quit
 
           pluck languages                the languages it reads
           pluck changelog                what is new in this version
           pluck --version
 
-        More about one of them: pluck help read, pluck help save, pluck help watch
+        More: pluck help, and then read, save, watch, capture, history, settings, update, models or open
         """
 
     private static let pages = ["read": """
@@ -70,6 +80,9 @@ enum Help {
           --copy                         instead of what you copied last
           --copy --add                   after what you copied last
 
+        Into History
+          --save                         by the same rules as what you capture
+
           --quiet                        doesn’t say what was saved
         """, "watch": """
         Reads each new picture in a folder, such as your screenshots, until you press ⌃C.
@@ -79,5 +92,70 @@ enum Help {
           pluck watch ~/Desktop --copy
           pluck watch ~/Desktop -o notes.txt --add
           pluck watch Scans -o Texts/ --subfolders
+        """, "capture": """
+        Select an area of the screen. Its text is copied, and comes back here as well.
+          pluck capture
+          --last                         the area you captured last, as it is now.
+                                         Terminal needs Screen Recording for it
+          --no-line-breaks               joins the lines of a paragraph
+          --formula                      a formula, as LaTeX
+          --add                          after what you copied last
+          --no-save                      leaves it out of History
+          -o notes.txt                   into a file as well. --add goes on at its end
+        """, "history": """
+        What you captured. Touch ID or your password opens it for ten minutes, in this window only.
+          pluck history                  the list, newest first
+          pluck history invoice          only what has this word
+          pluck history show 3           all of its text. Also 1-4,7
+          pluck history copy 3
+          pluck history pin 3            keeps it. unpin lets it go
+          pluck history delete 3
+          pluck history clear            everything that isn’t pinned
+          --pinned-too                   what is pinned as well
+          -o captures.md                 into a file: text, Markdown or JSON, by its name
+          --as json                      the same, without a file
+          --yes                          doesn’t ask first
+        """, "settings": """
+        Every setting, by name
+          pluck settings                 all of them, and how they are
+          pluck settings tables          one, and what it can be
+          pluck settings tables csv      changes it
+          pluck settings reset tables    as in a new Pluck. reset all does it for each of them
+
+        Shortcuts
+          pluck settings shortcut capture cmd+shift+2
+          pluck settings shortcut history none
+
+        Lists: add and remove
+          pluck settings replacements add "teh" "the"
+          pluck settings skip-apps add Safari
+          pluck settings skip-phrases add "Top secret"
+          Also only-apps and only-phrases
+
+        For another Mac
+          pluck settings export mac.plucksettings
+          pluck settings import mac.plucksettings
+          --add, --replace               to the lists you have, or instead of them
+          --yes                          doesn’t ask first
+        """, "update": """
+        Goes online only when you ask.
+          pluck update                   gets the newest version, and opens it
+          --check                        only looks whether there is one
+          --back                         goes back to the version before
+          --skip                         leaves the newest one out
+        """, "models": """
+        Extra readers, which Pluck can do without
+          pluck models                   which are here, and how large they are
+          pluck models get handwriting
+          pluck models get formulas
+          pluck models remove formulas
+          --yes                          doesn’t ask first
+
+        A download that was stopped goes on where it was.
+        """, "open": """
+          pluck open                     Settings
+          pluck open settings updates    one of its tabs
+          pluck open history
+          pluck open welcome             the first steps, such as allowing Screen Recording
         """]
 }

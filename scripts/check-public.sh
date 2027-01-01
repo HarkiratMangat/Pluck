@@ -23,6 +23,11 @@ $hits"
 # Pluck promises to go online only for the update check and the extra reader, so only those two files may use the network.
 net=$(text | xargs -0 grep -lE 'URLSession|NWConnection|NSURLConnection|CFSocket|getaddrinfo|import Network\b' 2>/dev/null | grep '^Sources/' | grep -vE '^Sources/Pluck/Updates/(Updater|ReaderDownload)\.swift$')
 [ -n "$net" ] && say "networking outside Updates: $net"
+# The command for Terminal talks to the open app over a socket that is a file. The other kinds go onto a network.
+net=$(text | xargs -0 grep -nE 'AF_INET|PF_INET|sockaddr_in|inet_(addr|pton)|gethostby' 2>/dev/null | grep '^Sources/' | cut -c1-160)
+[ -n "$net" ] && say "a socket that goes onto a network: $net"
+net=$(text | xargs -0 grep -nE '\b(Darwin\.)?socket\([^)]*SOCK_' 2>/dev/null | grep '^Sources/' | grep -v 'AF_UNIX' | cut -c1-160)
+[ -n "$net" ] && say "a socket that isn't a file: $net"
 # Off the grid has to mean that: whoever makes a connection asks the setting first.
 for f in Sources/Pluck/Updates/Updater.swift Sources/Pluck/Updates/ReaderDownload.swift; do
   [ "$(grep -c 'URLSession(configuration' "$f")" -le "$(grep -cE 'blocksInternet else \{ throw' "$f")" ] || say "a connection that ignores Off the grid: $f"

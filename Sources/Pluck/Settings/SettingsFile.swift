@@ -150,6 +150,12 @@ enum SettingsFile {
         }
     }
 
+    /// Whether this Mac has lists of its own, which a file could add to or replace.
+    static var hasLists: Bool {
+        let e = Exclusions.shared
+        return !Preferences.shared.replacements.isEmpty || Exclusions.Rule.allCases.contains { !(e.apps[$0] ?? []).isEmpty || !(e.phrases[$0] ?? []).isEmpty }
+    }
+
     static func importFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [kind, .json]
@@ -162,10 +168,10 @@ enum SettingsFile {
         do { contents = try read(Data(contentsOf: url)) } catch { return tell("“\(url.lastPathComponent)” can’t be imported", error.localizedDescription) }
         let lines = (contents.changes + contents.lists).map(\.line)
         guard !lines.isEmpty else { return tell("Nothing to change", "This Mac already has the same settings.") }
-        let alert = NSAlert(), shown = 14, e = Exclusions.shared
+        let alert = NSAlert(), shown = 14
         alert.messageText = lines.count == 1 ? "Change 1 setting?" : "Change \(lines.count) settings?"
         alert.informativeText = lines.prefix(shown).joined(separator: "\n") + (lines.count > shown ? "\nand \(lines.count - shown) more" : "")
-        let hasLists = !contents.lists.isEmpty && (!Preferences.shared.replacements.isEmpty || Exclusions.Rule.allCases.contains { !(e.apps[$0] ?? []).isEmpty || !(e.phrases[$0] ?? []).isEmpty })
+        let hasLists = !contents.lists.isEmpty && hasLists
         if !contents.rules.isEmpty { alert.accessoryView = ruleList(contents.rules) }
         if hasLists { alert.addButton(withTitle: "Change and Add to Lists"); alert.addButton(withTitle: "Change and Replace Lists") } else { alert.addButton(withTitle: "Change") }
         alert.addButton(withTitle: "Cancel")

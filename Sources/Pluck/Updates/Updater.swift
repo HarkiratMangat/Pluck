@@ -48,7 +48,8 @@ final class Updater: ObservableObject {
     /// Having gone back once, the only way is forward.
     static var wentBackFrom: String? { Place.defaults.string(forKey: "wentBackFrom").flatMap { isNewer($0, than: version) ? $0 : nil } }
 
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+    static var version: String { number }
+    nonisolated static var number: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
     private static var feed: URL {
         #if DEBUG

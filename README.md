@@ -76,7 +76,7 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 ### In Terminal
 
-Pluck can print the text of a picture, for scripts and the Shortcuts app. To set it up, press **Copy Setup** in Settings, Shortcuts, and paste it in Terminal once. Or copy it here:
+All of Pluck works from Terminal too, for scripts and the Shortcuts app. To set it up, press **Copy Setup** in Settings, Shortcuts, and paste it in Terminal once. Or copy it here:
 
 ```bash
 sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Resources/pluck /usr/local/bin/pluck
@@ -85,11 +85,17 @@ sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Res
 | Type | To get |
 |---|---|
 | `pluck picture.png` | the text of a picture, or of a PDF with all its pages |
-| `pluck ~/Desktop/*.png` | every PNG picture on your desktop, one after the other |
-| `pluck *.png > text.txt` | the same for this folder, kept in a file |
+| `pluck book.pdf --pages 2-5` | only some of its pages |
+| `pluck Scans -o Texts/` | every picture in a folder, and a text file for each |
+| `pluck scan.pdf -o new.pdf` | a PDF with text you can search and select. Also `.md`, `.csv` and `.json` |
+| `pluck watch ~/Desktop` | each new screenshot, as it comes |
 | `curl -s https://… \| pluck` | the text of a picture from another command |
+| `pluck capture` | an area you select on the screen |
+| `pluck history` | what you captured, after Touch ID or your password |
+| `pluck settings` | every setting, to see and to change |
+| `pluck update`, `pluck models` | the newest version, and the extra readers |
 
-It uses the settings of the app, and leaves the clipboard and the history alone.
+`pluck help` shows the rest. Reading a file uses the settings of the app, and leaves your clipboard and history alone unless you add `--copy` or `--save`.
 
 ## What it reads
 
