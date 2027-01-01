@@ -6,19 +6,23 @@ enum GuideArt: Equatable {
     case screen, again, history, found, pin, bin, sliders, slider, keys, app, mac, back, news, reader, ticks, languages, window, quit, terminal
 }
 
-/// One or two of them, with an arrow between.
+/// One or two of them, with an arrow between and their names below.
 struct GuidePicture: View {
-    var parts: [GuideArt]
+    var parts: [(art: GuideArt, name: String)]
     private static let side = CGSize(width: 64, height: 69)
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { i, art in
-                if i > 0 { ControlIcon(.becomes).foregroundStyle(Ink.detail) }
-                Canvas { c, size in
-                    c.scaleBy(x: size.width / 74, y: size.height / 80)
-                    Pen(c: c).draw(art)
+        HStack(alignment: .top, spacing: 2) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+                if i > 0 { ControlIcon(.becomes).foregroundStyle(Ink.detail).frame(height: Self.side.height) }
+                VStack(spacing: 5) {
+                    Canvas { c, size in
+                        c.scaleBy(x: size.width / 74, y: size.height / 80)
+                        Pen(c: c).draw(part.art)
+                    }
+                    .frame(width: Self.side.width, height: Self.side.height)
+                    if !part.name.isEmpty { Text(part.name).font(.system(size: 11)).foregroundStyle(Ink.detail).lineLimit(1).truncationMode(.middle) }
                 }
-                .frame(width: Self.side.width, height: Self.side.height)
+                .frame(width: 84)
             }
         }
         .accessibilityHidden(true)
@@ -77,12 +81,15 @@ private struct Pen {
 
     func draw(_ art: GuideArt) {
         switch art {
-        case .note: sheet(10, 12, 54, 56); for (i, w) in ["Milk,", "eggs,", "bread"].enumerated() { c.draw(Text(w).font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundColor(ink), at: CGPoint(x: 18, y: 28 + 12 * CGFloat(i)), anchor: .leading) }
+        // The same words as in the answer, so that nobody wonders where those come from.
+        case .note: sheet(1, 10, 72, 60); for (i, w) in ["Milk, eggs,", "bread", "Call Anna", "at 5"].enumerated() { c.draw(Text(w).font(.system(size: 10, weight: .medium)).foregroundColor(ink), at: CGPoint(x: 10, y: 21.5 + 12.5 * CGFloat(i)), anchor: .leading) }
         case .text: for (i, w) in [42, 34, 46, 24].enumerated() { line(14, 25 + 10 * CGFloat(i), CGFloat(w), isLit: true) }
         case .pages(let chosen):
+            // Six of them, and those that are read have to be among them.
+            let least = chosen.min() ?? 1, start = least <= 6 ? 1 : least - 1
             for i in 0..<6 {
-                let isOn = chosen.contains(i + 1), x = 5 + CGFloat(i % 3) * 22, y = 8 + CGFloat(i / 3) * 33
-                sheet(x, y, 18, 27, isLit: isOn); type("\(i + 1)", x + 9, y + 13.5, 9, .semibold, .monospaced, isOn ? words : nil)
+                let isOn = chosen.contains(i + start), x = 5 + CGFloat(i % 3) * 22, y = 8 + CGFloat(i / 3) * 33
+                sheet(x, y, 18, 27, isLit: isOn); type("\(i + start)", x + 9, y + 13.5, i + start > 99 ? 7 : 9, .semibold, .monospaced, isOn ? words : nil)
             }
         case .folder: sheet(20, 14, 34, 30); line(26, 22, 20); folder()
         case .watch: folder(); sheet(27, 4, 20, 17, isLit: true); arrow(37, 42, 14)

@@ -337,7 +337,7 @@ private struct PlacesPicture: View {
             VStack(alignment: .leading, spacing: 0) {
                 row(Icon.text.image(.condensed, Ink.cyan, marks: .small), "Capture Text", isBig: true)
                 Divider().padding(.horizontal, 10)
-                row(Icon.picture.image(.regular, Ink.yellow, canvas: NSSize(width: 26, height: 18)), "OCR an Image")
+                row(Icon.picture.image(.regular, Ink.yellow, canvas: NSSize(width: 26, height: 18)), "Capture from File")
                 row(Icon.history.image(.regular, Ink.violet, canvas: NSSize(width: 26, height: 18)), "History")
             }
             .padding(.vertical, 5).frame(width: 196)

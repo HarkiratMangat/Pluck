@@ -9,12 +9,26 @@ struct Complaint: Error {
     init(typed text: String) { self.text = text; code = 64 }
 }
 
+/// The options of each command, for the command itself and for the guide that writes it.
+struct Known {
+    /// `values` are followed by something. `either` can be turned round.
+    var values: Set<String> = [], switches: Set<String> = [], either: Set<String> = []
+    static let read = Known(values: ["pages", "language", "tables", "output", "as"], switches: ["save", "subfolders", "formula", "codes", "accurate", "fast", "copy", "add", "replace", "quiet"],
+                            either: Set(ReadJob.either.map(\.name) + ["read-codes", "handwriting"]))
+    static let capture = Known(switches: ["formula", "add"], either: ["line-breaks", "save"])
+    static let history = Known(values: ["as"], switches: ["yes", "pinned-too"])
+    static let update = Known(switches: ["check", "back", "skip", "yes"]), models = Known(switches: ["yes"]), settings = Known(switches: ["yes", "add", "replace"])
+    /// What `-o` brings along where the app answers.
+    var intoFile: Known { Known(values: values.union(["output"]), switches: switches.union(["add", "replace", "quiet"]), either: either) }
+}
+
 /// What was typed, taken apart: names, and the options among them in any order.
 struct Typed {
     private(set) var names: [String] = []
     private(set) var given: [String: String] = [:]
     private static let short = ["-o": "--output", "-h": "--help", "-q": "--quiet"]
 
+    init(_ arguments: [String], _ known: Known) throws { try self.init(arguments, values: known.values, switches: known.switches, either: known.either) }
     /// `values` are followed by something, as in `--pages 3` or `--pages=3`. `either` can be turned round, as in `--no-emoji`.
     init(_ arguments: [String], values: Set<String> = [], switches: Set<String> = [], either: Set<String> = []) throws {
         var rest = arguments[...], isOver = false

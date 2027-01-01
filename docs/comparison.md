@@ -85,13 +85,13 @@ Pluck's own model is the better reader for a screen, and macOS's for handwriting
 | Code, symbols and the other languages | | the same |
 
 - None of the 245 pictures of screen text got worse, and none of the English, code or European ones made Pluck ask while capturing. An ordinary capture is as fast as before.
-- Where macOS is asked, a capture takes 0.2 to 0.3 s longer. OCR an Image always asks, at the same time as it reads, and takes 0.2 to 0.3 s longer too.
+- Where macOS is asked, a capture takes 0.2 to 0.3 s longer. Capture from File always asks, at the same time as it reads, and takes 0.2 to 0.3 s longer too.
 - macOS prepares its Vision reader for each app anew, which took one to two minutes here. Until that is done, Pluck uses Live Text, which is the same reader without the places of the lines. It was ready in half a second.
 - The limits were chosen on half of these pictures and checked on the other half, with a first version of the rules.
 
 ### With the extra reader
 
-PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with OCR an Image:
+PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with Capture from File:
 
 | | Together with macOS | With the extra reader too | It was asked for |
 |---|--:|--:|--:|

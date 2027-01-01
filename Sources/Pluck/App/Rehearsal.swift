@@ -167,14 +167,14 @@ enum Rehearsal {
             if let data = try? Data(contentsOf: url) { board.setData(data, forType: board.types![0]) }
             print("phone taken \((NSApp.delegate as? AppDelegate)?.readSelection(from: board) ?? false)")
             board.releaseGlobally()
-        case "phonemenu": // what OCR an Image offers when it opens, how long that takes, and what it leaves in memory
+        case "phonemenu": // what Capture from File offers when it opens, how long that takes, and what it leaves in memory
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             func size() -> Int { var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint / 1_048_576) }
             for turn in 1...3 {
                 var t = CFAbsoluteTimeGetCurrent(); let before = size()
                 menu.delegate?.menuNeedsUpdate?(menu)
                 let first = (CFAbsoluteTimeGetCurrent() - t) * 1000
-                guard let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu else { return print("no submenu") }
+                guard let read = menu.items.first(where: { $0.title == "Capture from File" })?.submenu else { return print("no submenu") }
                 t = CFAbsoluteTimeGetCurrent()
                 read.delegate?.menuNeedsUpdate?(read); read.delegate?.menuNeedsUpdate?(read)
                 print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0), inside \(read.items.last?.submenu?.items.map(\.title) ?? [])")
@@ -248,7 +248,7 @@ enum Rehearsal {
                     let mine = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).filter { $0[kCGWindowOwnerPID as String] as? Int32 == getpid() && ($0[kCGWindowLayer as String] as? Int ?? 0) > 100 }
                     print("menus \(mine.compactMap { ($0[kCGWindowNumber as String] as? Int).map(String.init) }.joined(separator: ","))"); fflush(stdout)
                 }
-                if ticks == end, let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu {
+                if ticks == end, let read = menu.items.first(where: { $0.title == "Capture from File" })?.submenu {
                     func tree(_ m: NSMenu, _ depth: Int) { for i in m.items { print("tree \(String(repeating: "  ", count: depth))\(i.isSeparatorItem ? "---" : i.title)\(i.isEnabled ? "" : " (off)")\(i.image == nil ? "" : " (icon)")"); i.submenu.map { tree($0, depth + 1) } } }
                     tree(read, 0); print("tree window \(NSApp.windows.filter { $0.isVisible }.map(\.windowNumber))"); fflush(stdout)
                 }
@@ -309,7 +309,7 @@ enum Rehearsal {
             result.join(seen)
             print("macOS: \(MacReader.shared.last?.rawValue ?? "none") \(seen.count) lines \(String(format: "%.2f", took)) s")
             print("together: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))")
-        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as OCR an Image. The middle one of fifteen
+        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as Capture from File. The middle one of fifteen
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
             let model = Preferences.shared.model, whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
             for _ in 0..<2 { _ = await MacReader.shared.look(at: image) }
@@ -339,7 +339,7 @@ enum Rehearsal {
             (MacReader.shared.last, ExtraReader.last) = (nil, nil)
             let start = CFAbsoluteTimeGetCurrent(), text = await CaptureController.shared.rehearse(image, CGRect(x: 0, y: 0, width: image.width, height: image.height), scale: 1)?.text(TextOptions()) ?? "failed"
             print("capture: \(text.replacingOccurrences(of: "\n", with: " / "))  macOS \(MacReader.shared.last?.rawValue ?? "not asked"), \(ExtraReader.last == nil ? "extra not asked" : "extra asked"), \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - start)) s")
-        case "all": // all folder out.json [captures]: reads folder/set/* the way OCR an Image or a capture does, for scoring
+        case "all": // all folder out.json [captures]: reads folder/set/* the way Capture from File or a capture does, for scoring
             let folder = URL(fileURLWithPath: words[1]), files = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("files.json")))) as? [[String: Any]] ?? []).compactMap { $0["file"] as? String }
             var results: [[String: Any]] = []
             for name in files {
@@ -718,8 +718,11 @@ enum Rehearsal {
         case "showguide": Windows.shared.showGuide()
         case "guide": // guide file dark|light topic [what [to [more,more]]] [width height]: the guide as a picture, without a window on screen
             let place = GuidePlace(), t = Int(words[3])!
-            place.topic = t
-            if words.count > 4 { place.picks[t] = .init(what: words[4], to: words.count > 5 && words[5] != "-" ? words[5] : "", more: words.count > 6 && words[6] != "-" ? Set(words[6].split(separator: ",").map(String.init)) : []) }
+            place.choose(t)
+            if words.count > 4 { place.pick(words[4]) }
+            if words.count > 5, words[5] != "-" { place.pick(words[5]) }
+            if words.count > 6, words[6] != "-" { words[6].split(separator: ",").forEach { place.pick(String($0)) } }
+            if let typed = ProcessInfo.processInfo.environment["PLUCK_TYPED"] { place.type(typed) }
             let size = words.count > 8 ? NSSize(width: Double(words[7])!, height: Double(words[8])!) : GuideView.usual, host = NSHostingController(rootView: GuideView(place: place))
             host.sizingOptions = []
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -727,17 +730,28 @@ enum Rehearsal {
             try? await Task.sleep(for: .milliseconds(250))
             host.view.layoutSubtreeIfNeeded()
             if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "typed": // typed file: each line as if typed in the guide, and what is chosen then. One that begins with + is a click, and one with < is a file dropped there
+            let place = GuidePlace()
+            for line in (try? String(contentsOfFile: words[1], encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [] {
+                if line.hasPrefix("+") { let w = line.dropFirst().split(separator: " ").map(String.init); if let n = Int(w[0]) { place.choose(n) } else { place.pick(w[0], w.count > 1 ? Array(w.dropFirst()) : nil) } } else if line.hasPrefix("<") { print("taken \(place.take(line.dropFirst().split(separator: " ").map { URL(fileURLWithPath: String($0)) }))") } else { place.type(line) }
+                let p = place.picks[place.topic], text = place.text[place.topic] as NSString
+                print("\(line) => \(text) | \(place.topic) \(p.what) \(p.to) \(p.more.sorted().joined(separator: ",")) | \(p.others.joined(separator: " ")) | \(place.values.map { text.substring(with: $0) }.joined(separator: " ~ ")) | \(place.problem[place.topic] ?? "ok")\(place.wish.map { " | selects " + text.substring(with: NSIntersectionRange($0.range, NSRange(location: 0, length: text.length))) } ?? "")")
+            }
         case "guides": // everything the guide can write, with its answer on one line, and how much of the room below the command the longest answer takes
             var longest = (0, 0)
             for topic in Guide.topics { for p in topic.all {
                 let lines = topic.answer(p).components(separatedBy: "\n")
                 longest = (max(longest.0, lines.count), max(longest.1, lines.map(\.count).max()!))
-                print("command: \(topic.command(p).filter { $0 != "[" && $0 != "]" })\t\(lines.joined(separator: "¶"))")
+                let command = topic.command(p)
+                print("command: \(command)\t\(lines.joined(separator: "¶"))")
+                // And back again: what was written is understood as what was chosen.
+                let n = Guide.topics.firstIndex { $0.id == topic.id }!
+                do { let r = try Guide.read(command, now: (n, p)); if (r.topic, r.picks.what, r.picks.to, r.picks.more) != (n, p.what, topic.to.isEmpty ? "" : p.to, p.more) { print("misread: \(command) as \(r.picks.what) \(r.picks.to) \(r.picks.more)") } } catch { print("refused: \(command): \((error as? Complaint)?.text ?? "")") }
             } }
             var widest: (CGFloat, String) = (0, "")
             func wide(_ s: String, _ font: NSFont) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
             for topic in Guide.topics { for way in topic.what + topic.to + topic.had + topic.more {
-                let w = wide(way.says, .systemFont(ofSize: 12)) + wide(way.typed.filter { $0 != "[" && $0 != "]" }, .monospacedSystemFont(ofSize: 11, weight: .regular))
+                let w = wide(way.says, .systemFont(ofSize: 12)) + wide(way.typed.filter { $0 != "[" && $0 != "]" }, .monospacedSystemFont(ofSize: 11, weight: .regular)) + (way.menu == nil ? 0 : WayRow.chevron)
                 if w > widest.0 { widest = (w, way.says) }
             } }
             print("widest: \(widest.0 <= GuideView.room ? "fits" : "too wide"), \(Int(widest.0)) of \(Int(GuideView.room)), \(widest.1)")

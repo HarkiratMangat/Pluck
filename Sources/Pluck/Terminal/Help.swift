@@ -9,7 +9,7 @@ enum Help {
         return 0
     }
 
-    private static let order = ["read", "save", "watch", "capture", "history", "settings", "update", "models", "open"]
+    static let order = ["read", "save", "watch", "capture", "history", "settings", "update", "models", "open"]
 
     /// In a Terminal window the headings are bold and what is typed is green, in the window's own green. Anywhere else it is plain text.
     private static func say(_ page: String) {

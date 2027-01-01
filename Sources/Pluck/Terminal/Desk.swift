@@ -138,7 +138,7 @@ final class Desk {
     // MARK: Capturing
 
     private func capture(_ rest: [String], _ c: Caller) async throws -> Int32 {
-        let typed = try Typed(rest, switches: ["formula", "add"], either: ["line-breaks", "save"]), p = Preferences.shared, controller = CaptureController.shared
+        let typed = try Typed(rest, .capture), p = Preferences.shared, controller = CaptureController.shared
         if let odd = typed.names.first { throw Complaint(typed: "pluck capture takes no \(odd). Try pluck help capture") }
         if controller.isSelecting { throw Complaint("an area is being selected already") }
         let notAllowed = Complaint("Pluck may not record the screen yet. Its window shows how to allow it")
@@ -182,7 +182,7 @@ final class Desk {
     // MARK: History
 
     private func history(_ rest: [String], _ c: Caller) async throws -> Int32 {
-        let typed = try Typed(rest, values: ["as"], switches: ["yes", "pinned-too"]), h = History.shared, word = typed.names.first ?? ""
+        let typed = try Typed(rest, .history), h = History.shared, word = typed.names.first ?? ""
         let kind = typed["as"] ?? "text"
         guard ["text", "markdown", "json"].contains(kind) else { throw Complaint(typed: "--as can be text, markdown or json here") }
         try await Approval.ask(c, "show your history")
@@ -244,7 +244,7 @@ final class Desk {
     }
 
     private func update(_ rest: [String], _ c: Caller) async throws -> Int32 {
-        let typed = try Typed(rest, switches: ["check", "back", "skip", "yes"]), u = Updater.shared
+        let typed = try Typed(rest, .update), u = Updater.shared
         try Self.online()
         if u.isBusy { throw Complaint("an update is running already") }
         c.progress("Asking GitHub")
@@ -285,7 +285,7 @@ final class Desk {
         let all: [(name: String, says: String, from: String, download: ReaderDownload)] = [
             ("handwriting", "reads messy writing and Persian better", "Hugging Face", .shared), ("formulas", "reads equations as LaTeX", "GitHub", .formulas),
         ]
-        let typed = try Typed(rest, switches: ["yes"])
+        let typed = try Typed(rest, .models)
         guard let word = typed.names.first else {
             for m in all { c.say("\(m.name.padding(toLength: 13, withPad: " ", startingAt: 0))\((m.download.state == .ready ? "here" : "not here").padding(toLength: 10, withPad: " ", startingAt: 0))\(Parcel.said(m.download.parcel.size).padding(toLength: 8, withPad: " ", startingAt: 0))\(m.says)") }
             return 0

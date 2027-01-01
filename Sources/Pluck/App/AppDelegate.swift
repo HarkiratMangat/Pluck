@@ -171,9 +171,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
             menu.addItem(.separator())
         }
-        let read = submenu("OCR an Image", row(.picture, Ink.yellow))
+        let read = submenu("Capture from File", row(.picture, Ink.yellow))
+        add("Browse…", #selector(chooseFile), to: read)
         add("From Clipboard", #selector(readClipboard), to: read)
-        add("From File…", #selector(chooseFile), to: read)
         // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
         read.delegate = self
         phones = read

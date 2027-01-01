@@ -55,8 +55,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Capture and paste where your cursor is | set a shortcut under Settings, Shortcuts, **Capture and Paste** |
 | Copy a formula as LaTeX | Settings, Text, download **Formulas** (59 MB), and give **Capture Formula** a shortcut |
 | Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
-| Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
-| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
+| Read a picture | menu bar, **Capture from File**, or open it with Pluck |
+| Read paper with your iPhone or iPad | menu bar, **Capture from File**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
 
 <img src="docs/images/clean-up.png" alt="The Clean Up pane in Settings, with an example before and after" width="430" align="right">
 

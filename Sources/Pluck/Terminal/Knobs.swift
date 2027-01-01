@@ -162,18 +162,58 @@ enum Knobs {
             for a in actions { c.say("\(a.name.padding(toLength: 20, withPad: " ", startingAt: 0))\(shown(a.action).padding(toLength: 8, withPad: " ", startingAt: 0))\(a.action.title)") }
             return 0
         }
-        guard let action = actions.first(where: { $0.name == name.lowercased() })?.action else { throw Complaint(typed: "the shortcuts are \(actions.map(\.name).joined(separator: ", "))") }
+        let action = try self.action(name)
         guard rest.count > 1 else { c.say("\(action.title): \(shown(action))"); return 0 }
         let typed = rest[1...].joined(separator: "+"), before = p.shortcuts[action]
         if typed.lowercased() == "none" { p.shortcuts[action] = nil; c.note("\(action.title): no shortcut"); return 0 }
-        guard let new = shortcut(typed) else { throw Complaint(typed: "a shortcut looks like cmd+shift+2, and not like \(typed)") }
-        guard new.isUsable else { throw Complaint("a shortcut needs cmd, opt or ctrl, or it would get in the way of typing") }
+        let new = try usable(typed)
         if let other = Action.allCases.first(where: { $0 != action && p.shortcuts[$0] == new }) { throw Complaint("\(new.symbols.joined()) is for \(other.title) already") }
         if new.isTakenBySystem { throw Complaint("macOS uses \(new.symbols.joined()) itself") }
         p.shortcuts[action] = new
         if HotKeys.shared.failed.contains(action) { p.shortcuts[action] = before; throw Complaint("\(new.symbols.joined()) is taken by another app") }
         c.note("\(action.title): \(new.symbols.joined())")
         return 0
+    }
+
+    private static func named(_ word: String) throws -> Knob {
+        if let knob = all.first(where: { $0.name == word }) { return knob }
+        let near = (all.map(\.name) + rolls.map(\.name) + ["shortcut"]).filter { $0.contains(word) || word.contains($0) || Self.isSlip(word, $0) }
+            throw Complaint(typed: "there is no setting called \(word). " + (near.isEmpty ? "pluck settings shows them all" : "Do you mean \(near.joined(separator: " or "))?"))
+    }
+    private static func wanted(_ more: [String], of knob: Knob) throws -> String {
+        let typed = more.joined(separator: knob.choices.isEmpty ? " " : "-").lowercased(), alike = ["yes": "on", "true": "on", "no": "off", "false": "off"], wanted = knob.choices == ["on", "off"] ? alike[typed] ?? typed : typed
+        guard knob.choices.isEmpty || knob.choices.contains(wanted) else { throw Complaint(typed: "\(knob.name) can be \(knob.choices.joined(separator: ", "))") }
+        return wanted
+    }
+    private static func action(_ name: String) throws -> Action {
+        guard let action = actions.first(where: { $0.name == name.lowercased() })?.action else { throw Complaint(typed: "the shortcuts are \(actions.map(\.name).joined(separator: ", "))") }
+        return action
+    }
+    private static func usable(_ typed: String) throws -> Shortcut {
+        guard let new = shortcut(typed) else { throw Complaint(typed: "a shortcut looks like cmd+shift+2, and not like \(typed)") }
+        guard new.isUsable else { throw Complaint("a shortcut needs cmd, opt or ctrl, or it would get in the way of typing") }
+        return new
+    }
+
+    /// What the guide needs: the names there are, and what `answer` would say to words it doesn't understand.
+    static var shortcutNames: [(name: String, title: String)] { actions.map { ($0.name, $0.action.title) } }
+    static func symbols(_ typed: String) -> String { shortcut(typed)?.symbols.joined() ?? typed }
+    static func title(ofShortcut name: String) -> String { (try? action(name))?.title ?? name }
+    static func check(_ words: [String]) throws {
+        guard let word = words.first?.lowercased() else { return }
+        let more = Array(words.dropFirst())
+        switch word {
+        case "shortcut", "shortcuts": if let name = more.first { _ = try action(name); let keys = more.dropFirst().joined(separator: "+"); if !keys.isEmpty, keys.lowercased() != "none" { _ = try usable(keys) } }
+        case "export": if more.count > 1 { throw Complaint(typed: "it is pluck settings export, and then a file") }
+        case "import": if more.count != 1 { throw Complaint(typed: "it is pluck settings import, and then a file") }
+        case "reset":
+            guard let name = more.first?.lowercased() else { throw Complaint(typed: "which one? Such as pluck settings reset tables, or reset all") }
+            guard name == "all" || all.contains(where: { $0.name == name }) else { throw Complaint(typed: "there is no setting called \(name). pluck settings shows them all") }
+        default:
+            if rolls.contains(where: { $0.name == word }) { if let first = more.first, !["add", "remove"].contains(first.lowercased()) { throw Complaint(typed: "it is pluck settings \(word), and then add or remove") }; return }
+            let knob = try named(word)
+            if !more.isEmpty { _ = try wanted(more, of: knob); if knob.name == "language", more[0].lowercased() != "automatic" { _ = try ReadJob.tongue(more.joined(separator: " ")) } }
+        }
     }
 
     // MARK: Answering
@@ -189,17 +229,13 @@ enum Knobs {
         default: break
         }
         if let roll = rolls.first(where: { $0.name == word }) { return try await change(roll, more, c) }
-        guard let knob = all.first(where: { $0.name == word }) else {
-            let near = (all.map(\.name) + rolls.map(\.name) + ["shortcut"]).filter { $0.contains(word) || word.contains($0) || Self.isSlip(word, $0) }
-            throw Complaint(typed: "there is no setting called \(word). " + (near.isEmpty ? "pluck settings shows them all" : "Do you mean \(near.joined(separator: " or "))?"))
-        }
+        let knob = try named(word)
         guard !more.isEmpty else {
             c.say("\(knob.name)  \(knob.value())")
             c.say(knob.says + (knob.choices.isEmpty ? "" : ". Can be: \(knob.choices.joined(separator: ", "))"))
             return 0
         }
-        let typed = more.joined(separator: knob.choices.isEmpty ? " " : "-").lowercased(), alike = ["yes": "on", "true": "on", "no": "off", "false": "off"], wanted = knob.choices == ["on", "off"] ? alike[typed] ?? typed : typed
-        guard knob.choices.isEmpty || knob.choices.contains(wanted) else { throw Complaint(typed: "\(knob.name) can be \(knob.choices.joined(separator: ", "))") }
+        let wanted = try wanted(more, of: knob)
         let before = knob.value(), left = try knob.set(wanted), after = knob.value()
         c.note(before == after ? "\(knob.name) is \(after) already" : "\(knob.name): \(before) → \(after)")
         if let left { c.note(left) }

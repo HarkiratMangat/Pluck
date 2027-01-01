@@ -133,7 +133,7 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | Text | three lines, the last one short *(own)* | Capture Text, "Text copied", "Text pasted", Text in Settings |
 | The last area | a round arrow whose way back is broken up into three dashes *(own)* | Capture Last Area, "Last area copied" |
 | Not saved | the History clock with an x on a badge *(own)* | Capture Without Saving, "Copied, not saved" |
-| A picture | a framed landscape *(own, after `photo`)* | OCR an Image, "Image text copied" |
+| A picture | a framed landscape *(own, after `photo`)* | Capture from File, "Image text copied" |
 | Added to the clipboard | a plus *(own)* | "Added to clipboard" |
 | Formula | `x.squareroot` | Capture Formula, "Formula copied" |
 | Table, QR code | *(own, after `tablecells` and `qrcode`)* | what was found |
@@ -412,7 +412,7 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Capture Last Area | cyan | |
 | Capture Without Saving | magenta | not there while history is off |
 | Capture Formula | cyan | only once the formula reader is downloaded |
-| OCR an Image | yellow | From Clipboard, From File…, From iPhone or iPad |
+| Capture from File | yellow | Browse…, From Clipboard, From iPhone or iPad. Until 2026-12-31 "OCR an Image", with From File…: a word nobody has to know, and it reads PDFs too |
 | History | violet | the last eight captures, a click copies one; then Show History |
 | About Pluck, Check for Updates…, Settings… | grey | teal while a new version waits: "Update to 1.6.0…" |
 
@@ -616,7 +616,12 @@ While screen recording is missing, or not in force yet, General says so too, in 
 
 - **You choose, and the command writes itself.** At the left what Pluck can do, as in the sidebar of Settings. At the right the command, its picture, what Terminal answers, and below them everything there is to choose. Every option is in sight, and whoever reads it sees what goes together.
 - **The picture, the command and the answer have a height of 140 together, whatever they say**, so nothing below them moves, and nothing lies over it. An answer has 4 lines of 64 letters, and `private/scripts/quiet-tests.sh guide` measures that. In the drawing a long answer ran over the choices: "make sure thats not an issue on the real build".
-- **Rows are 25 high**, words at 12, what they type at 11 fixed-width on the right. A round mark where one is chosen, a square one where any number is. Chosen: `lime` at 13%. Under the pointer 3% black, or 4% white in dark mode; pressed 8% or 10%. What doesn't go with the rest is at 40% and can't be pressed, and its hint says what it is for: "Only for a PDF.". It is never hidden, or the list would jump. Of two that exclude each other, such as Add to it and Replace it, the new one takes the place of the other.
+- **Rows are 25 high**, words at 12, what they type at 11 fixed-width on the right. A round mark where one is chosen, a square one where any number is. Chosen: `lime` at 13%. Under the pointer 3% black, or 4% white in dark mode; pressed 8% or 10%. What can only be for one thing brings that along: Only some pages chooses a PDF too, and its hint says so. What could be for several is at 40% and can't be pressed, and its hint says why. Nothing is ever hidden, or the list would jump. Of two that exclude each other, such as Add to it and Replace it, the new one takes the place of the other.
+- **The command can be typed in**, and the choices follow (his: "it always pre-types "2-5,9" but what if the user wants a different set of pages? ... it's "build the command" for a reason"). What is an example is in `limeWords` with a dotted line below. A click on a row selects its example, so that typing goes over it, and Tab goes to the next. What somebody typed stays for as long as Pluck is open, also when another row is chosen in between. An option without a row, such as --no-emoji, is kept. In use the field has an edge of 1.5 in `lime`. It has one to three lines, and breaks only between options.
+- **A file goes in by dropping it anywhere in the window, or with "Choose File…"**. Its kind chooses the row. Paths are short where they can be (`~/`), in quotation marks where they have to be.
+- **Where there is a list to choose from**, the row ends in the chevron of every list: languages, settings and their values, readers, windows.
+- **What isn't a command says why**, in the command's own words and by the command's own checks: "This isn't a command yet" in `yellow`, and "Pages look like 3, 2-5,9 or last, and not like abc." below. The choices stay as they were until it is one again.
+- **"Example of what Terminal answers"** stands over the answer, and the note in the picture has the same words as the answer (his: "where did that info come from? like its not clear that the terminal answer is just an example"). The names below the pictures are those in the command.
 - **The lists are called after what they are for**: "What to read", "Where the text goes", "If something is there already", "Options". Not "If you like": "i dont like the label wording".
 - **The pictures** are drawn on a canvas of 74 by 80, shown at 64 by 69 on ruled `paper`, lines of 1.6, what matters in `lime`. What goes in, an arrow, what comes out. "The visuals drawing are fine, tho maybe a bit smaller/more compact."
 - **What it says Terminal answers is what the command answers.** The test runs the commands and compares. Examples are only what a test can't have: captures, formulas, QR codes, downloads and new versions.
@@ -921,7 +926,7 @@ So that nobody has to try them again without a reason.
 | An open tip on Last area, and a sharp one on History | Three kinds of tip in one set of icons |
 | An icon drawn again for every place, or in another weight | Text had three lines here and four there, and the same arrow was much bolder in one place than in another |
 | Capture Without Saving in place of Capture Text while ⌥ is held | Nobody finds it, not even those who know the app well |
-| History between Capture Last Area and OCR an Image | It is not a capture, and split them |
+| History between Capture Last Area and Capture from File | It is not a capture, and split them |
 | A tick after copying from History | The tick means an update is done. The clock says where the text came from |
 | Copy Recent, as the name of the menu's History | Two names and two colours for one thing |
 | Icons filled, in two tones, or on tiles | Line icons go with crop marks |
@@ -960,7 +965,7 @@ So that nobody has to try them again without a reason.
 | Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
 | The Terminal tab | `Sources/Pluck/Settings/TerminalPane.swift` |
-| The guide to the command | what it knows: `Sources/Pluck/Settings/Guide.swift`; its pictures: `GuideArt.swift`; its window: `GuideWindow.swift` |
+| The guide to the command | what it knows: `Sources/Pluck/Settings/Guide.swift`; how it reads what is typed: `GuideWriting.swift`; the field: `GuideField.swift`; its pictures: `GuideArt.swift`; its window: `GuideWindow.swift` |
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
 | The Updates tab, the kinds of change | `Sources/Pluck/Updates/UpdatesPane.swift`, `Changelog.swift` |
 | The small bubble with a name | `Sources/Pluck/App/Hint.swift` |

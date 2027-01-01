@@ -24,9 +24,7 @@ struct ReadJob {
     ]
 
     init(_ arguments: [String], from origin: Origin) async throws {
-        let typed = try Typed(arguments, values: ["pages", "language", "tables", "output", "as"],
-                              switches: ["save", "subfolders", "formula", "codes", "accurate", "fast", "copy", "add", "replace", "quiet"],
-                              either: Set(Self.either.map(\.name) + ["read-codes", "handwriting"]))
+        let typed = try Typed(arguments, .read)
         self.origin = origin
         let asked = await MainActor.run { let p = Preferences.shared; return (p.model, p.language, p.readsCodes, p.textOptions, p.usesExtraReader) }
         (model, language, readsCodes, options) = (asked.0, asked.1, asked.2, asked.3)
