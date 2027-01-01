@@ -18,9 +18,11 @@ struct Pane<Content: View>: View {
 /// Rows in a box, with a line between each two.
 struct Card<Rows: View, Foot: View>: View {
     var title: String?, detail: String?
+    /// Its rows reach the edges, and bring their own room.
+    var isBare: Bool
     var rows: Rows, foot: Foot
-    init(_ title: String? = nil, _ detail: String? = nil, @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Foot = { EmptyView() }) {
-        (self.title, self.detail, self.rows, foot) = (title, detail, rows(), footer())
+    init(_ title: String? = nil, _ detail: String? = nil, isBare: Bool = false, @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Foot = { EmptyView() }) {
+        (self.title, self.detail, self.isBare, self.rows, foot) = (title, detail, isBare, rows(), footer())
     }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -35,7 +37,8 @@ struct Card<Rows: View, Foot: View>: View {
                 }
                 .padding(.horizontal, 12)
             }
-            VStack(spacing: 0) { Lined(line: isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more)) { rows } }
+            VStack(spacing: 0) { Lined(line: isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more), isBare: isBare) { rows } }
+                .clipShape(isBare ? AnyShape(shape) : AnyShape(Rectangle().inset(by: -20)))
                 .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5)))
                 .overlay(shape.strokeBorder(isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
             foot
@@ -103,7 +106,7 @@ struct Preview<Before: View, After: View, Side: View>: View {
 }
 
 private struct Lined<Rows: View>: View {
-    var line: Color
+    var line: Color, isBare = false
     @ViewBuilder var rows: Rows
 
     var body: some View {
@@ -111,11 +114,11 @@ private struct Lined<Rows: View>: View {
             Group(subviews: rows) { all in
                 ForEach(all) { row in
                     if row.id != all.first?.id { line.frame(height: 1) }
-                    Self.fit(row)
+                    if isBare { row } else { Self.fit(row) }
                 }
             }
         } else {
-            _VariadicView.Tree(Old(line: line)) { rows }
+            _VariadicView.Tree(Old(line: line, isBare: isBare)) { rows }
         }
     }
     static func fit(_ row: some View) -> some View {
@@ -123,11 +126,11 @@ private struct Lined<Rows: View>: View {
     }
     /// The same for macOS 14, which has no other way to go through the rows.
     private struct Old: _VariadicView_MultiViewRoot {
-        var line: Color
+        var line: Color, isBare: Bool
         func body(children: _VariadicView.Children) -> some View {
             ForEach(children) { row in
                 if row.id != children.first?.id { line.frame(height: 1) }
-                Lined.fit(row)
+                if isBare { row } else { Lined.fit(row) }
             }
         }
     }

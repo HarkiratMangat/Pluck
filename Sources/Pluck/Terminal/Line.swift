@@ -90,8 +90,19 @@ final class Line: @unchecked Sendable {  // Written to on `queue` only, and read
 
     /// The same person, or nobody. macOS says who it is, so it can't be made up.
     var isOwn: Bool { var user = uid_t.max, group = gid_t.max; return getpeereid(socket, &user, &group) == 0 && user == getuid() }
-    var program: pid_t {
-        var pid: pid_t = 0, size = socklen_t(MemoryLayout<pid_t>.size)
-        return getsockopt(socket, SOL_LOCAL, LOCAL_PEERPID, &pid, &size) == 0 ? pid : 0
+    /// With the number macOS gives every program only once. Its process number alone is given out again after it has ended.
+    var program: Program? {
+        var token = audit_token_t(), size = socklen_t(MemoryLayout<audit_token_t>.size)
+        return getsockopt(socket, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &size) == 0 ? Program(token: token) : nil
+    }
+}
+
+struct Program: @unchecked Sendable {
+    let token: audit_token_t
+    var pid: pid_t { pid_t(bitPattern: token.val.5) }
+    /// Still the very same one, and not another that was given its number.
+    var isStillThere: Bool {
+        var token = token, path = [CChar](repeating: 0, count: 4096)
+        return proc_pidpath_audittoken(&token, &path, UInt32(path.count)) > 0
     }
 }

@@ -679,7 +679,7 @@ enum Rehearsal {
             }
             for round in ["first", "again"] {
                 var times: [String] = []
-                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .updates, .about, .general] {
+                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .terminal, .updates, .about, .general] {
                     try? await Task.sleep(for: .milliseconds(250))
                     let t = CFAbsoluteTimeGetCurrent()
                     place.pane = pane
@@ -767,6 +767,7 @@ enum Rehearsal {
                     let host = NSHostingView(rootView: Group { switch pane {
                         case .general: GeneralPane()
                         case .shortcuts: ShortcutsPane()
+                        case .terminal: TerminalPane()
                         case .text: TextPane()
                         case .cleanUp: CleanUpPane()
                         default: HistoryPane()
@@ -833,7 +834,11 @@ enum Rehearsal {
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
         case "knobs": print("wrong: \(Knobs.wrongStandards.joined(separator: ", "))")
-        case "terminal": print("setup: \(InTerminal.setup)\nodd: \(InTerminal.setup(for: words.count > 1 ? words[1...].joined(separator: " ") : "/It's here/Pluck.app"))\nexample: \(InTerminal.example)")
+        case "terminal": // terminal [app]: what the tab says, copies and runs
+            let app = words.count > 1 ? words[1...].joined(separator: " ") : Bundle.main.bundlePath
+            print("state: \(InTerminal.state(of: app).rawValue)\nsetup: \(InTerminal.setup(for: app))")
+            InTerminal.groups.flatMap { $0.examples.flatMap { [$0] + $0.more } }.forEach { print("command: \($0.typed)") }
+            try? Data(InTerminal.script(for: app).utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "setup.command"))
         case "copy": Clipboard.copy(step.dropFirst(5).description)
         case "seed":
             for text in ["npm run build -- --watch", "Meeting moved to 3:45 PM on Thursday; bring the Q3 report.", "https://example.com/help?id=42", "func render(_ size: CGSize) -> CGImage? {\n    guard let ctx = makeContext(size) else { return nil }\n    return ctx.makeImage()\n}", "The ferry leaves at nine, so be at the pier by half past eight."] { History.shared.add(text) }

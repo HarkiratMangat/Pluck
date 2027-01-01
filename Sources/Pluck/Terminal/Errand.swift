@@ -56,9 +56,18 @@ enum Errand {
             open.waitUntilExit()
             // For a moment after Pluck has closed, macOS won't open it again. It says so, or only seems to do it.
             guard open.terminationStatus == 0 else { usleep(200_000); continue }
-            for _ in 0..<80 { if let line = Line.reach() { return line }; usleep(30_000) }
+            for i in 0..<80 {
+                if let line = Line.reach() { return line }
+                if i > 15, i % 5 == 0, !isComing { break }
+                usleep(30_000)
+            }
         }
         return nil
+    }
+
+    /// It was opened, and is on its way or there.
+    private static var isComing: Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains { !$0.isTerminated && $0.processIdentifier != getpid() && $0.bundleURL?.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL }
     }
 
     /// What `-o` and its friends mean for a text that comes from the app.

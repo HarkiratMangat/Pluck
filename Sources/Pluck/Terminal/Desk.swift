@@ -6,7 +6,9 @@ import ScreenCaptureKit
 
 /// Someone in Terminal, as the open app sees them.
 final class Caller: @unchecked Sendable {  // `waiting` and `isGone` are touched only under `lock`.
-    let words: [String], file: Data?, save: [String: Any]?, width: Int, program: pid_t
+    let words: [String], file: Data?, save: [String: Any]?, width: Int
+    /// The Terminal window and the app it was typed in, looked up as it came in. Nil if that can't be told for sure.
+    let window: String?, app: String?
     private let line: Line, canAsk: Bool, lock = NSLock()
     private var waiting: CheckedContinuation<String?, Never>?, isGone = false
 
@@ -17,7 +19,11 @@ final class Caller: @unchecked Sendable {  // `waiting` and `isGone` are touched
             line.hangUp()
             return nil
         }
-        (self.line, self.words, program) = (line, words, line.program)
+        (self.line, self.words) = (line, words)
+        let program = line.program, window = program.flatMap { Kin.window(of: $0.pid) }, app = program.flatMap { Kin.app(of: $0.pid) }
+        // Looked up by its number, which could belong to somebody else by now.
+        let isSure = program?.isStillThere == true
+        (self.window, self.app) = (isSure ? window : nil, isSure ? app : nil)
         file = (first["file"] as? String).flatMap { Data(base64Encoded: $0) }
         save = first["save"] as? [String: Any]
         (canAsk, width) = (first["asks"] as? Bool ?? false, first["width"] as? Int ?? 0)
@@ -160,16 +166,9 @@ final class Desk {
         guard let text = c.save?["text"] as? String, !text.isEmpty else { return 1 }
         guard Preferences.shared.historyLimit > 0 else { c.note("Not saved in History, which is off."); return 1 }
         let all = [text] + (c.save?["judged"] as? [String] ?? [])
-        if let why = all.lazy.compactMap({ Exclusions.shared.reason(for: $0, owners: nil) }).first {
-            let said: String = switch why {
-            case .secret: "it looks like a password or a key"
-            case .card: "it has a card number"
-            case .code: "it has a one-time code"
-            case .phrase: "of your list of phrases"
-            case .app: "only captures from your listed apps are saved"
-            case .notReady, .asked: "its list of phrases can’t be read yet"
-            }
-            c.note("Not saved in History, because \(said).")
+        if all.contains(where: { Exclusions.shared.reason(for: $0, owners: nil) != nil }) {
+            // Not which one, or any program could find out what is on the list of phrases.
+            c.note("Not saved in History. Your rules there leave it out.")
             return 1
         }
         History.shared.add(text)
@@ -361,7 +360,7 @@ private enum Approval {
     #endif
 
     static func ask(_ c: Caller, _ what: String) async throws {
-        let window = Self.window(of: c.program)
+        let window = c.window
         until = until.filter { $0.value > .now }
         if let window, until[window] != nil { return }
         #if DEBUG
@@ -375,7 +374,7 @@ private enum Approval {
         #endif
         let context = LAContext()
         context.localizedCancelTitle = "Don’t Allow"
-        let reason = "\(what) in \(Kin.app(of: c.program) ?? "another program")"
+        let reason = "\(what) in \(c.app ?? "another program")"
         do {
             try await withTaskCancellationHandler { _ = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) } onCancel: { context.invalidate() }
         } catch {
@@ -384,18 +383,17 @@ private enum Approval {
         }
         if let window { until[window] = .now + 600 }
     }
-
-    /// The Terminal window a program runs in, as macOS knows it: the device, who began there, and when. Nil without one.
-    private static func window(of pid: pid_t) -> String? {
-        let first = getsid(pid)
-        guard let me = Kin.facts(pid), me.kp_eproc.e_tdev != -1, first > 0, let leader = Kin.facts(first) else { return nil }
-        let start = leader.kp_proc.p_un.__p_starttime
-        return "\(me.kp_eproc.e_tdev) \(first) \(start.tv_sec).\(start.tv_usec)"
-    }
 }
 
 /// What macOS knows of a program.
 enum Kin {
+    /// The Terminal window it runs in, as macOS knows it: the device, who began there, and when. Nil without one.
+    static func window(of pid: pid_t) -> String? {
+        let first = getsid(pid)
+        guard let me = facts(pid), me.kp_eproc.e_tdev != -1, first > 0, let leader = facts(first) else { return nil }
+        let start = leader.kp_proc.p_un.__p_starttime
+        return "\(me.kp_eproc.e_tdev) \(first) \(start.tv_sec).\(start.tv_usec)"
+    }
     /// The app it was started in, such as Terminal.
     static func app(of pid: pid_t) -> String? {
         var pid = pid
@@ -406,7 +404,7 @@ enum Kin {
         }
         return nil
     }
-    fileprivate static func facts(_ pid: pid_t) -> kinfo_proc? {
+    private static func facts(_ pid: pid_t) -> kinfo_proc? {
         var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
         return sysctl(&name, 4, &info, &size, nil, 0) == 0 && size > 0 ? info : nil
     }

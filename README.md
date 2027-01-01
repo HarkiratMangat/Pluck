@@ -76,7 +76,7 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 ### In Terminal
 
-All of Pluck works from Terminal too, for scripts and the Shortcuts app. To set it up, press **Copy Setup** in Settings, Shortcuts, and paste it in Terminal once. Or copy it here:
+All of Pluck works from Terminal too, for scripts and the Shortcuts app. To set it up, press **Set Up** in Settings, Terminal, where all the commands are too. Or paste this in Terminal once:
 
 ```bash
 sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Resources/pluck /usr/local/bin/pluck

@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum SettingsPane: Int, CaseIterable, Identifiable {
-    case general, text, cleanUp, history, shortcuts, updates, about
+    case general, text, cleanUp, history, shortcuts, terminal, updates, about
     var id: Int { rawValue }
-    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "Updates", "About"][rawValue] }
-    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .update, .info][rawValue] }
-    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.teal, Ink.grey][rawValue]) }
+    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "Terminal", "Updates", "About"][rawValue] }
+    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .terminal, .update, .info][rawValue] }
+    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.lime, Ink.teal, Ink.grey][rawValue]) }
 }
 
 @MainActor
@@ -80,6 +80,7 @@ struct SettingsView: View {
         case .cleanUp: CleanUpPane()
         case .history: HistoryPane()
         case .shortcuts: ShortcutsPane()
+        case .terminal: TerminalPane()
         case .updates: UpdatesPane()
         case .about: AboutPane()
         }

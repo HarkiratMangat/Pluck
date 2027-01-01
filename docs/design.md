@@ -144,11 +144,12 @@ One meaning, one icon, in every place it appears. Names are Apple's symbols, unl
 | An update | two round arrows *(own, after `arrow.triangle.2.circlepath`)*; once done, `checkmark` | Check for Updates, Updates in Settings, the notification |
 | Settings, General | `gearshape` | the menu, the sidebar |
 | Clean Up, Shortcuts, About | `wand.and.stars`, `command`, `info.circle` | the sidebar, the menu |
+| Terminal | a window with the sign that waits for words *(own, after `apple.terminal`)* | the sidebar |
 | Tidy, in History | the Clean Up wand | History |
 | Remove | `minus.circle` | a shortcut, a rule, an app, a phrase. Until 2026-12-29 a shortcut had a cross. The cross is only for emptying a search field |
 | Pinned | `pin`, `pin.fill` | History |
 | Collapse the sidebar | a window with its sidebar *(own, after `sidebar.squares.left`)* | Settings |
-| Opens a list or a menu | `chevron.down`, everywhere | Settings, History |
+| Opens a list, a menu or more rows | `chevron.down`, everywhere. It turns over while its rows are open | Settings, History |
 | Allowed, missing | `checkmark.shield`, `xmark.shield`, the shield pale and the sign strong | About |
 
 #### Kinds of change
@@ -198,6 +199,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `green` | `#329950` | `#70DB8C` | a finished update, Clean Up |
 | `violet` | `#8972F6` | `#BAA3FF` | History, in the menu and in Settings; Security in the changelog |
 | `teal` | `#00958D` | `#40D0C6` | Updates: the tab, a version that waits, its row in the menu |
+| `lime` | `#748C00` | `#C8E23C` | the Terminal tab. Used for nothing else |
 | `orange` | `#F27A1F` | `#FFA057` | Improved, in the changelog. Used for nothing else |
 | `red` | `#E75643` | `#FF8C80` | something went wrong |
 | `grey` | `#66666E` | `#B8B8BF` | the app itself, and nothing found |
@@ -211,6 +213,7 @@ All in `Ink` (`Sources/Pluck/App/Ink.swift`). No colour of Pluck's own is writte
 | `tealWords` | `#006660` | `#40D0C6` | the number of a newer version |
 | `orangeWords` | `#8A3D00` | `#FFA057` | "Improved", the name of a kind of change |
 | `violetWords` | `#5A41BD` | `#BAA3FF` | "Security", the name of a kind of change |
+| `limeWords` | `#566800` | `#C8E23C` | in a command, the names to put your own in place of |
 | `heading` | `#333338` | `#CCCCD1` | headings of a group in Settings |
 | `detail` | text colour at 72% | the same | small words that explain, on glass, where macOS's own grey is too faint |
 | `bubble` | `#F4F5F6` | `#2B2B2F` | the ground of a hint, and of History's sidebar when it floats: solid, or the words below would show |
@@ -291,7 +294,7 @@ The system font, at these sizes. Weight and colour do more than size.
 | Row | 13; semibold as the title of a notification | rows in Settings, captures in the list, buttons, lists to choose from |
 | Heading of a group | 12 semibold, `heading` | above a box in Settings |
 | Name on a pill | 12 medium | Quit, Select, the permissions, the connection. In a note, semibold |
-| Example | 12, or 11 fixed-width for code | in a preview, a command in Shortcuts |
+| Example | 12, or 11 fixed-width for code | in a preview, a command in Terminal |
 | Key | 12 semibold for a sign, 11 for a word | see Keys |
 | **Every small line** | 11, `detail` | a description, a hint, what is said under or beside something, the foot of History, the version (medium) |
 | Heading in a list | 11 semibold, `detail` | the days in History, the languages |
@@ -471,7 +474,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 - How long it stays is one of four moments between Shorter and Longer. Never a number.
 
 ### Settings
-A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, Updates, About.
+A sidebar and a pane, with a line between them. The window opens at 684 by 661, on the pane, at the size and in the place it was left. The tabs are General, Text, Clean Up, History, Shortcuts, Terminal, Updates, About.
 
 **The top of the sidebar.** The window's three buttons have the first line to themselves, with the button that collapses the sidebar at its right end. Icon and name stand below them.
 
@@ -500,7 +503,7 @@ A sidebar and a pane, with a line between them. The window opens at 684 by 661, 
 - With Reduce Motion on, the marks don't move, they only fade.
 - **Turned down** (2026-12-27, "it still doesnt feel good/refined"): one highlight that slides to the next tab. The marks of the pointer were there already, so for a moment there were two sets; the slip lay across the names of the tabs on its way; it crept into place for half of its time; and the name, fading between two weights, looked doubled.
 
-The arrow keys go up and down, and ⌘1 to ⌘7 go straight to a pane.
+The arrow keys go up and down, and ⌘1 to ⌘8 go straight to a pane.
 
 **Collapsed**, the sidebar is 92 wide and shows icons only, on square slips of 44, one every 60, or a little closer where a low window has no room. Icons are 1.45 times as large, and Pluck's own 1.28 times. Names, version and the word "Pluck" are gone; an icon says its name when the pointer rests on it, and to VoiceOver. The button moves to the left of the pane's title. It says Collapse Sidebar or Expand Sidebar and answers to ⌃⌘S, as in other Mac apps. The window keeps its width, unless the pane would get narrower than 516. The width never depends on the window's: the sidebar changes only when someone asks. Pluck remembers it, after quitting too.
 
@@ -588,18 +591,22 @@ While screen recording is missing, or not in force yet, General says so too, in 
 | Language | Automatic: "Recommended. Works just as well as picking one." Any other: "Automatic works just as well." |
 | Text recognition | Accurate: "About 0.1 seconds. Best in every language." Fastest: "About 0.05 seconds. Nearly as accurate in English, less so in others. Can't read Japanese or Vietnamese.", each sentence on its own line |
 | Capture and Paste, in Shortcuts | below its name "Types the text where your cursor is.". With a shortcut but without the permission: "Needs Accessibility to paste." and the link "Allow…" |
-| Terminal *(heading, in Shortcuts)* | "Use Pluck in Terminal", "Paste the setup there once. It asks for your password.", with the button Copy Setup. "Then try it", "Reads every PNG picture on your desktop.", with `pluck ~/Desktop/*.png` |
+| Use Pluck in Terminal | Not set up: "Adds a link to this app, so Terminal knows pluck. Nothing else.", with Set Up, and below the command "Set Up opens Terminal and runs this. Your Mac asks for your password." Set up: the pill Ready, "The commands below work now." The app has moved: "Pluck has moved since it was set up. Set it up again." Another copy: "It opens another copy of Pluck. Set it up again for this one." Another command of that name: "Another command is called pluck already. Setting this up replaces it." Never moved out of Downloads: "Move Pluck to your Applications folder first, and open it again." |
 | Formulas | The same row and the same states, with Download 59 MB and "Copies an equation as LaTeX, for papers and notes." There: "Capture Formula", "Select one equation, and its LaTeX is copied.", with its shortcut right there |
 | Better handwriting | Not there: "Reads messy writing and Persian better.", with the button Download 1.8 GB. On its way: "Downloading. You can close this window.", with how much has come, a bar of 120 by 5 in `cyan`, and Stop. There: a switch, "Steps in when writing is hard to read. Takes a few seconds.", and under it a row "Extra reader", "1.8 GB on this Mac.", with Remove…. While it is checked: "Checking what was downloaded.", with a full bar. Broken off: "Stopped at 612 MB. Check your connection.", with Remove and Continue. Not begun: "The download didn't start.", the reason, and Try Again. |
 | Use exact text from apps | Fixes reading mistakes with the app's own text, in apps that share it. On for new people, and the welcome asks for its permission. Off for whoever had Pluck before. |
 
-**The command for Terminal is a box at the end of Shortcuts** (2026-12-31, his pick of three: "A is good but improve the "pluck picture.png" command example and design and give a copy icon button beside it"). Two rows, in the order they are done: the setup, then something to try.
+**Terminal has a tab of its own**, between Shortcuts and Updates (2026-12-31): "i'd also move it to its own tab". Until then it was a box at the end of Shortcuts. In `lime`, with the window icon, his pick.
 
-- **An example runs as it is pasted.** `pluck picture.png` needed a picture of that name. Screenshots land on the desktop, so `pluck ~/Desktop/*.png` works at once on most Macs.
-- **A command lies in a recess**, the colours of the preview's: black at 22% in dark mode and 6% in light, a soft shadow along the inner edge, an edge of 0.5 at 12%. 24 high, corners 6, 8 of room at the sides, 11 fixed-width.
-- **The icon that copies stands beside it**, 6 away, 24 by 24, `ToolStyle`: `detail` at rest, the text colour under the pointer, and a green tick for 1.6 s after a click.
-- Copy Setup says "Copied" for the same 1.6 s and keeps its width. The setup itself isn't shown, since it is one long line; it links to the app where it is, wherever that is.
-- Turned down 2026-12-31: the same box at the end of General, which is long already, and only the README, since everything should be found in the app.
+- **The setup stands on top, its command in plain sight** (his: "i'd show the raw command as a copy paste block alongside the "set up" option which opens terminal and runs the command, so they can enter their password"). Set Up is beside the name, where every row has its control. The command lies below in full, 11 fixed-width with 3 between its lines, in a recess with corners 7, with the icon that copies in its corner. Once it is done the block goes: a row of 52 with the pill Ready, which opens to show how to undo it.
+- **Set Up opens Terminal and runs the command there.** Pluck never sees the password. Terminal shows the command first, then whether it worked, and stays open to try it.
+- **Below it the commands, in three boxes**: Read, Keep the text, Use Pluck. Each row, 36 high, has the plainest command of its kind. **Its chevron opens more of them** (his: "like a dropdown icon for each of the rows which expands the row and reveals the additional flags/options/etc."). The whole row opens it, and everything starts closed.
+- **Opened**, the rows below are 31 high, 12 further in, words at 12 in `heading`, on black at 3%, or 15% in dark mode. They come out from under the row in 0.22 s, without a bounce, while the chevron turns over. With Reduce Motion on they are there at once. Under the pointer a row has black at 3%, or white at 4% in dark mode.
+- **A command lies in a recess**, the colours of the preview's: black at 22% in dark mode and 6% in light, a soft shadow along the inner edge, an edge of 0.5 at 12%. 24 high, corners 6, 8 of room at the sides, 11 fixed-width. In an opened row it has none, and the words that the row above has already are at 50%, so that what is new stands out.
+- **What is in color is a name to put your own in place of**, in `limeWords`. The line at the end says so, and that a file can be dragged into Terminal.
+- **The icon that copies stands beside it**, 4 away, 24 by 24, `ToolStyle`: `detail` at rest, the text colour under the pointer, and a green tick for 1.6 s after a click. Those of the opened rows stand below it in one line.
+- **No command is cut off**, at the smallest width either. A new one is tried there with every row open.
+- The setup links to the app where it is, wherever that is.
 
 **Better handwriting is a row in Reading, right under Text recognition**, chosen over a box of its own (2026-12-27). It stands beside the setting it improves, and reads as an addition. It is never a third choice next to Accurate and Fastest: it is slow, and worse at small text. The button says the size, so nobody starts 1.8 GB by accident. Nothing is downloaded until it is pressed. The drawing said "An extra reader for what Pluck isn't sure of", which wrapped in the smallest window. It also said "1 to 7 seconds"; that was one Mac, and others are slower. Stop throws away what has come, since whoever presses it doesn't want it; a download that breaks off by itself keeps it.
 
@@ -873,6 +880,12 @@ So that nobody has to try them again without a reason.
 | Crop marks round the name | Two frames in one sidebar compete |
 | The name beside the window buttons | Too small, and too close to them |
 | A sidebar as a floating panel | The look of macOS 26. Since macOS 27 a sidebar reaches the edge of the window |
+| The commands for Terminal as a box in Shortcuts, with "Then try it" | It sounded like part of the setup, and there is far more to show than one example |
+| Copy Setup as the only way | Opening Terminal and finding the place to paste is the hard part. Set Up does both |
+| Set Up as a small arrow inside the command, or below it | The arrow doesn't say what it does, and a button below the command stands where no other row has one |
+| Indigo, copper or orange for Terminal | Indigo is too close to History. Copper and orange are too close to Text and to Improved |
+| A prompt alone, or one between crop marks, for Terminal | The prompt is thin beside the others. Crop marks are what chooses a tab |
+| Every command in one long list, or History's always open | Too much at once. The plainest one of each kind is enough to start |
 | Two chevrons, triangles, or a chevron in a ring for a list | One chevron is the simplest, stays clear when tiny, and points to where the list opens |
 | A strip of its own for the hidden sidebar | Two portions with a gap between them. The writing area should fill the window |
 | A pin on every row under the pointer | It gets in the way. Swipe, right-click and the header do it |
@@ -932,6 +945,7 @@ So that nobody has to try them again without a reason.
 | What the menu bar icon says after a capture | `Sources/Pluck/App/MenuMark.swift` |
 | Settings window, sidebar, Quit pill | `Sources/Pluck/Settings/SettingsWindow.swift` |
 | Boxes and rows | `Sources/Pluck/Settings/Cards.swift` |
+| The Terminal tab | `Sources/Pluck/Settings/TerminalPane.swift` |
 | Panes, the language list | `Sources/Pluck/Settings/SettingsPanes.swift`, `Languages.swift` |
 | The Updates tab, the kinds of change | `Sources/Pluck/Updates/UpdatesPane.swift`, `Changelog.swift` |
 | The small bubble with a name | `Sources/Pluck/App/Hint.swift` |

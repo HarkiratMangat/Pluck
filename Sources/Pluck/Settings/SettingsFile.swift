@@ -11,6 +11,8 @@ enum SettingsFile {
     /// One difference between the file and this Mac, said in words, and how to make it.
     struct Change { var line: String, apply: () -> Void }
     struct Contents {
+        /// It would show or change what is on the list of phrases.
+        var hasPhrases = false
         var changes: [Change] = [], lists: [Change] = [], added: [Change] = [], startsAtLogin: Bool?, area: CGRect?
         /// Every find and replace rule in the file, to be read before saying yes.
         var rules: [String] = []
@@ -108,6 +110,7 @@ enum SettingsFile {
                 c.lists.append(Change(line: "\(count(v.count, "app")) \(which)") { e.apps[r] = v })
                 c.added.append(Change(line: "") { e.apps[r] = old + v.filter { !old.contains($0) } })
             }
+            if let v = list("phrases.\(r.rawValue)"), !v.isEmpty || !(e.phrases[r] ?? []).isEmpty { c.hasPhrases = true }
             if e.canEditPhrases, let v = list("phrases.\(r.rawValue)"), Set(v) != Set(e.phrases[r] ?? []), !v.isEmpty || !(e.phrases[r] ?? []).isEmpty {
                 let old = e.phrases[r] ?? []
                 c.lists.append(Change(line: "\(count(v.count, "phrase")) \(which)") { e.setPhrases(v, for: r) })

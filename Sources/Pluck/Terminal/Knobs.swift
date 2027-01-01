@@ -278,6 +278,7 @@ enum Knobs {
         guard let data = c.file else { throw Complaint(typed: "it is pluck settings import, and then a file") }
         let contents: SettingsFile.Contents
         do { contents = try SettingsFile.read(data) } catch { throw Complaint("the file can’t be imported. \(error.localizedDescription)") }
+        if contents.hasPhrases { try await approve(c, "change your list of phrases") }
         let lines = (contents.changes + contents.lists).map(\.line)
         guard !lines.isEmpty else { c.note("This Mac has the same settings already."); return 0 }
         lines.forEach(c.say)
