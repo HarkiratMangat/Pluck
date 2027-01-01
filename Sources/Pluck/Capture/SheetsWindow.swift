@@ -214,6 +214,8 @@ private struct Stage: View {
     @State private var isWrong = false
     @FocusState private var hasKeys: Bool
     private static let room = CGSize(width: 40, height: 32)
+    /// As many pixels as the page has on the screen, in steps, so that it isn't drawn anew all the time while the window grows.
+    private static func sharp(_ size: CGSize) -> CGFloat { min(2800, (max(size.width, size.height) * (NSScreen.main?.backingScaleFactor ?? 2) / 400).rounded(.up) * 400) }
 
     var body: some View {
         GeometryReader { g in
@@ -221,7 +223,7 @@ private struct Stage: View {
                 let sheet = desk.sheets[desk.now], most = CGSize(width: max(40, g.size.width - Self.room.width), height: max(40, g.size.height - Self.room.height))
                 let size = most.width / most.height > sheet.shape ? CGSize(width: most.height * sheet.shape, height: most.height) : CGSize(width: most.width, height: most.width / sheet.shape)
                 Group { if sheet.isLocked { lock(desk.files[sheet.file].name) } else { page(sheet, size) } }.frame(width: g.size.width, height: g.size.height)
-                    .task(id: sheet.key) { image = nil; let s = sheet; if let p = await Task.detached(priority: .userInitiated, operation: { s.draw(1700) }).value, !Task.isCancelled { image = (s.key, p) } }
+                    .task(id: "\(sheet.key) \(Self.sharp(size))") { if image?.key != sheet.key { image = nil }; let s = sheet, most = Self.sharp(size); if let p = await Task.detached(priority: .userInitiated, operation: { s.draw(most) }).value, !Task.isCancelled { image = (s.key, p) } }
             }
         }
     }

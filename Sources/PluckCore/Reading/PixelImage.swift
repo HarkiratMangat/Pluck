@@ -30,6 +30,7 @@ public struct PixelImage {
     public init?(_ image: CGImage) {
         guard image.width > 0, image.height > 0 else { return nil }
         self.init(width: image.width, height: image.height)
+        if take(from: image) { return }
         let (w, h, stride) = (width, height, rowBytes)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -45,6 +46,24 @@ public struct PixelImage {
             return true
         }
         guard drawn else { return nil }
+    }
+
+    /// A page that Pluck drew itself lies in memory as it is needed here. macOS would keep a second copy of it to draw it once more, for as
+    /// long as it pleases: 22 MB for every page of a document.
+    private mutating func take(from image: CGImage) -> Bool {
+        let layout = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard image.bitsPerComponent == 8, image.bitsPerPixel == 32, image.bitmapInfo.rawValue == layout, image.decode == nil, image.colorSpace?.name == CGColorSpace.sRGB else { return false }
+        let (h, stride, from) = (height, rowBytes, image.bytesPerRow)
+        return autoreleasepool {
+            guard let data = image.dataProvider?.data, CFDataGetLength(data) >= from * (h - 1) + stride, let source = CFDataGetBytePtr(data) else { return false }
+            pixels.withUnsafeMutableBytes { to in
+                for y in 0..<h { memcpy(to.baseAddress! + y * stride, source + y * from, stride) }
+                // What is skipped there says here that nothing shows through.
+                let words = to.bindMemory(to: UInt32.self)
+                for i in words.indices { words[i] |= 0xFF00_0000 }
+            }
+            return true
+        }
     }
 
     /// The same image on a larger sheet, coloured like its most common edge pixel.

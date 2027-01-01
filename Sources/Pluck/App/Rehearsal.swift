@@ -921,6 +921,7 @@ enum Rehearsal {
             print("state: \(InTerminal.state(of: app).rawValue)\nsetup: \(InTerminal.setup(for: app))")
             InTerminal.groups.flatMap { $0.examples.flatMap { [$0] + $0.more } }.forEach { print("command: \($0.typed)") }
             try? Data(InTerminal.script(for: app).utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "setup.command"))
+            try? Data(InTerminal.undoScript.utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "unlink.command"))
         case "copy": Clipboard.copy(step.dropFirst(5).description)
         case "seed":
             for text in ["npm run build -- --watch", "Meeting moved to 3:45 PM on Thursday; bring the Q3 report.", "https://example.com/help?id=42", "func render(_ size: CGSize) -> CGImage? {\n    guard let ctx = makeContext(size) else { return nil }\n    return ctx.makeImage()\n}", "The ferry leaves at nine, so be at the pier by half past eight."] { History.shared.add(text) }

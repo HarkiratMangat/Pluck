@@ -43,15 +43,18 @@ public final class Engine {
 
     /// `isCancelled` is asked before every line.
     public func read(_ image: CGImage, language: Language = .automatic, isCancelled: @escaping () -> Bool = { false }) throws -> Page {
-        guard let pixels = PixelImage(image) else { return Page([]) }
-        return try read(Settled(image: pixels), language, isCancelled)
+        func settled() -> Settled? { PixelImage(image).map { Settled(image: $0) } }
+        guard let page = settled() else { return Page([]) }
+        return try read(consume page, language, isCancelled, again: settled)
     }
 
     /// Reads one area of a picture that shows a little more than that, so that a letter cut by the edge can be seen whole.
     /// `shift` is how far the page's own corner lies outside the area.
     public func read(_ image: CGImage, area: CGRect, language: Language = .automatic, isCancelled: @escaping () -> Bool = { false }) throws -> (page: Page, shift: CGPoint) {
-        guard let pixels = PixelImage(image), let settled = pixels.settled(in: area) else { return (Page([]), .zero) }
-        return (try read(settled, language, isCancelled), settled.shift)
+        func settled() -> Settled? { PixelImage(image)?.settled(in: area) }
+        guard let page = settled() else { return (Page([]), .zero) }
+        let shift = page.shift
+        return (try read(consume page, language, isCancelled, again: settled), shift)
     }
 
     /// What is left to read of an area once its edges are settled. For measurement only.
@@ -63,10 +66,14 @@ public final class Engine {
         return context.map { ($0, s.cut.map { "\($0.isLeft ? "left" : "right") \(Int($0.share * 100))% beyond \(Int($0.beyond))" }.joined(separator: ", ")) }
     }
 
-    private func read(_ settled: Settled, _ language: Language, _ isCancelled: @escaping () -> Bool, isTurned: Bool = false) throws -> Page {
+    /// A page is 22 MB, and each copy of it stands beside what the models need. So the picture is let go as soon as it has its margin, and
+    /// `again` makes it anew for a page that turns out to be upside down. It is nil for one that was turned already.
+    private func read(_ page: consuming Settled, _ language: Language, _ isCancelled: @escaping () -> Bool, again: (() -> Settled?)?) throws -> Page {
         // Text that touches the edge of a tight selection is easily missed, so give it a margin to stand on.
-        let image = settled.image
-        var pixels = image.padded(by: Self.margin)
+        let size = CGSize(width: page.image.width, height: page.image.height)
+        var pixels = page.image.padded(by: Self.margin)
+        page.image = PixelImage(width: 0, height: 0)
+        let settled = page
         recognizer.isCancelled = isCancelled
         readers.values.forEach { $0.isCancelled = isCancelled }
         defer {
@@ -81,10 +88,10 @@ public final class Engine {
         let emoji = readsEmoji ? EmojiReader.shared.find(in: pixels, near: boxes) : []
         for e in emoji { pixels.erase(e.rect) }
         var readings = try read(boxes, in: pixels, language)
-        if !isTurned, try isUpsideDown(pixels, boxes, readings, language) {
-            var page = try read(Settled(image: image.turnedRound), language, isCancelled, isTurned: true)
-            page.turnedIn = CGSize(width: image.width, height: image.height)
-            return page
+        if let again, try isUpsideDown(pixels, boxes, readings, language), let round = again()?.image.turnedRound {
+            var turned = try read(Settled(image: round), language, isCancelled, again: nil)
+            turned.turnedIn = size
+            return turned
         }
         for (i, box) in boxes.enumerated() where box.angle == 0 { settled.dropCutMarks(from: &readings[i], at: box.bounds.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin))) }
         var loose: [TextLine] = []
@@ -122,7 +129,7 @@ let place = e.rect.offsetBy(dx: -CGFloat(Self.margin), dy: -CGFloat(Self.margin)
             let drawn = art.rows.enumerated().map { TextLine(text: $1, confidence: 1, bounds: CGRect(x: place.minX, y: place.minY + height * CGFloat($0), width: place.width, height: height * 0.9)) }
             return Page(drawing: drawn, around: (lines + loose).filter { !$0.bounds.intersects(place.insetBy(dx: height / 2, dy: height / 2)) })
         }
-        return Page(Self.withoutIcons(Self.withoutSlivers(lines + loose, height: CGFloat(image.height))))
+        return Page(Self.withoutIcons(Self.withoutSlivers(lines + loose, height: size.height)))
     }
 
     /// Upside-down text comes out as unsure nonsense. Then the longest lines are read the other way round too, and win only by far.

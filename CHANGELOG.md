@@ -14,6 +14,7 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.
 - Improved: Hindi, Marathi, Nepali, Tamil and Telugu come out with far fewer mistakes.
 - Optimized: Pluck takes up 6 MB less.
+- Optimized: Pluck needs less memory while it reads a large picture.
 - Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
 - Fixed: The weekly update check no longer shows a redundant hint over the version above it.
 - Fixed: An emoji in an Arabic or Persian line stays where it belongs. It used to end up at the wrong end.

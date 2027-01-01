@@ -160,7 +160,8 @@ enum ImageFile {
         guard size.width > 0, size.height > 0 else { return nil }
         // About 250 dots per inch for a sheet of paper.
         let scale = most / max(size.width, size.height), width = Int(size.width * scale), height = Int(size.height * scale)
-        guard width > 0, height > 0, let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        // In the order in which the reader takes them, or macOS would keep a second copy of the page to turn them round.
+        guard width > 0, height > 0, let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         c.setFillColor(.white)
         c.fill(CGRect(x: 0, y: 0, width: width, height: height))
         c.scaleBy(x: scale, y: scale)

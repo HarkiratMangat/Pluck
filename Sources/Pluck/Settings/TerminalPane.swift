@@ -37,27 +37,30 @@ enum InTerminal {
 
     /// What Terminal runs: the command, shown first, and then it stays open to try it.
     static func script(for app: String) -> String {
-        let setup = setup(for: app)
-        return """
+        script(setup(for: app), "Ready. Type pluck and a space, then drag a picture here. pluck help shows the rest.", "Not set up yet. Press Set Up in Pluck to try again.")
+    }
+    static let undoScript = script(undo, "Unlinked. Set Up in Pluck links it again.", "Still linked. Press Unlink in Pluck to try again.")
+    private static func script(_ command: String, _ done: String, _ failed: String) -> String {
+        """
         #!/bin/zsh
         rm -f -- "$0"
         clear
-        print -r -- \(quoted("% " + setup))
-        if \(setup); then
-          print '\\nReady. Type pluck and a space, then drag a picture here. pluck help shows the rest.'
+        print -r -- \(quoted("% " + command))
+        if \(command); then
+          print '\\n\(done)'
         else
-          print '\\nNot set up yet. Press Set Up in Pluck to try again.'
+          print '\\n\(failed)'
         fi
         exec "${SHELL:-/bin/zsh}" -l
 
         """
     }
     /// Opens it in Terminal, or in whatever opens such files on this Mac. No permission is needed for that.
-    static func open() -> Bool {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Set Up Pluck.command")
+    static func open(unlinks: Bool = false) -> Bool {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(unlinks ? "Unlink Pluck.command" : "Set Up Pluck.command")
         do {
             try? FileManager.default.removeItem(at: file)
-            try Data(script(for: Bundle.main.bundlePath).utf8).write(to: file, options: .withoutOverwriting)
+            try Data((unlinks ? undoScript : script(for: Bundle.main.bundlePath)).utf8).write(to: file, options: .withoutOverwriting)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
         } catch { return false }
         return NSWorkspace.shared.open(file)
@@ -110,6 +113,7 @@ enum InTerminal {
 
 struct TerminalPane: View {
     @State private var state = InTerminal.state
+    @State private var hasFailed = false
     #if DEBUG
     /// For the tests: every row open.
     @State private var open = ProcessInfo.processInfo.environment["PLUCK_OPEN"] == nil ? Set<String>() : Set(InTerminal.groups.flatMap { $0.examples.map(\.id) } + ["setup"])
@@ -122,12 +126,12 @@ struct TerminalPane: View {
         Pane {
             if state == .ready {
                 Card(isBare: true) {
-                    Fold("the setup command", height: 52, isOpen: isOpen("setup"), options: [.init("Undo the setup", InTerminal.undo)], base: "") {
+                    Fold("the setup command", height: 52, isOpen: isOpen("setup"), options: [.init("What Unlink runs", InTerminal.undo)], base: "") {
                         VStack(alignment: .leading, spacing: 2) {
                             SetupName(state: state)
-                            Text("The commands below work now.").font(.system(size: 11)).foregroundStyle(Ink.detail)
+                            Text(hasFailed ? "Terminal didn’t open. Copy the command and paste it there." : "The commands below work now.").font(.system(size: 11)).foregroundStyle(Ink.detail)
                         }
-                    } thing: { EmptyView() }
+                    } thing: { Button("Unlink") { hasFailed = !InTerminal.open(unlinks: true); if hasFailed { open.insert("setup") } }.hint("Opens Terminal and takes the link away. Pluck itself stays.") }
                 }
             } else { Card { Setup(state: state) } }
             Card { LabeledContent { Button("Open Guide") { Windows.shared.showGuide() } } label: { Labelled("Guide", "Say what you want, and get the command for it.") } }
