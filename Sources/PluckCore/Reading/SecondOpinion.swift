@@ -60,6 +60,14 @@ extension Page {
     }
 
     public func joined(with seen: [Sighting]) -> Page {
+        guard let size = turnedIn else { return joined(upright: seen) }
+        // macOS tells where a line lies on the picture as it is, and this page lies as if it had been turned.
+        var page = joined(upright: seen.map { s in Sighting(s.text, confidence: s.confidence, bounds: s.bounds.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }) })
+        page.turnedIn = size
+        return page
+    }
+
+    private func joined(upright seen: [Sighting]) -> Page {
         let seen = seen.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         guard !isDrawing, !seen.isEmpty else { return self }
         let theirs = seen.map(\.text).joined(separator: "\n")

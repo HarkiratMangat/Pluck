@@ -96,9 +96,14 @@ struct Table {
         return clashes * 8 <= lines.count && filled * 2 >= lines.count * columns.count ? grid : nil
     }
 
-    func written(as style: TableStyle, isLeftwards: Bool, tidy: (String) -> String) -> String {
-        let rows = cells.map { row in (isLeftwards ? row.reversed() : row).map(tidy) }
-        switch style {
+    func written(as style: TableStyle, isLeftwards: Bool, tidy: (String) -> String) -> String { style.written(rows(isLeftwards: isLeftwards, tidy: tidy)) }
+
+    func rows(isLeftwards: Bool, tidy: (String) -> String) -> [[String]] { cells.map { row in (isLeftwards ? row.reversed() : row).map(tidy) } }
+}
+
+extension TableStyle {
+    public func written(_ rows: [[String]]) -> String {
+        switch self {
         case .text, .tabs: return rows.map { $0.joined(separator: "\t") }.joined(separator: "\n")
         case .csv:
             return rows.map { $0.map { cell in

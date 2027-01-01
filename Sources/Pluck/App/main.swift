@@ -13,7 +13,7 @@ if let i = arguments.firstIndex(of: "--formula"), arguments.count > i + 1 {
     MainActor.assumeIsolated { FormulaReader.run(arguments[i + 1]) }
 }
 if arguments.dropFirst().first == "--read" {
-    Task.detached { exit(await CommandLineReader.run(Array(arguments.dropFirst(2)))) }
+    Task.detached { exit(await Command.run(Array(arguments.dropFirst(2)))) }
     dispatchMain()
 }
 

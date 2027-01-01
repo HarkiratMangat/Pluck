@@ -7,6 +7,8 @@ public struct TextOptions: Equatable {
     public var keepIndentation = true
     public var tables = TableStyle.text
     public var polish = Polish()
+    /// For a Markdown file: code goes between two lines of ```.
+    public var fencesCode = false
     public init() {}
 }
 
@@ -103,7 +105,7 @@ public struct Page {
     // MARK: Text
 
     public func text(_ options: TextOptions = TextOptions()) -> String {
-        ([drawn] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+        ([drawn.map { options.fencesCode ? Self.fenced($0) : $0 }] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
     }
 
     /// Whether `text` writes any of this down as a table.
@@ -111,10 +113,26 @@ public struct Page {
         options.tables != .text && blocks.contains { !($0.count > 1 && Self.monospacedAdvance($0) != nil) && Table(in: $0) != nil }
     }
 
+    /// Only the tables: each one row by row, cell by cell.
+    public func tables(_ polish: Polish) -> [[[String]]] {
+        func all(_ rows: [[TextLine]]) -> [[[String]]] {
+            guard !(rows.count > 1 && Self.monospacedAdvance(rows) != nil), let table = Table(in: rows) else { return [] }
+            return [table.rows(isLeftwards: Self.readsLeftwards(rows)) { polish.apply(toCell: $0) }] + all(Array(rows[table.range.upperBound...]))
+        }
+        return blocks.flatMap(all)
+    }
+
+    private static func fenced(_ code: String) -> String {
+        // As many as it takes to be more than in the code itself.
+        var fence = "```"
+        while code.contains(fence) { fence += "`" }
+        return "\(fence)\n\(code)\n\(fence)"
+    }
+
     private static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
         let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
         func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
-        guard options.tables != .text, !isCode, let table = Table(in: rows) else { return plain(rows) }
+        guard options.tables != .text, !isCode, let table = Table(in: rows) else { return isCode && options.fencesCode ? fenced(plain(rows)) : plain(rows) }
         // There may be a heading above the table, and more below it.
         let above = Array(rows[..<table.range.lowerBound]), below = Array(rows[table.range.upperBound...])
         func gap(at i: Int) -> String {
