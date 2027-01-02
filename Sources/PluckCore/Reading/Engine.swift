@@ -9,7 +9,7 @@ public struct TextLine {
     /// Distance between characters when they sit on a fixed grid, as in code. Nil for ordinary text.
     public var pitch: CGFloat?
     /// The line cut at its wide gaps, when it has any: cells of a table that were found as one.
-    var parts: [(text: String, from: CGFloat, to: CGFloat)] = []
+    public var parts: [(text: String, from: CGFloat, to: CGFloat)] = []
     public init(text: String, confidence: Float, bounds: CGRect, pitch: CGFloat? = nil) {
         self.text = text; self.confidence = confidence; self.bounds = bounds; self.pitch = pitch
     }

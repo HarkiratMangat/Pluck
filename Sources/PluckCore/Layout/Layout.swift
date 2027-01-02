@@ -83,7 +83,15 @@ public struct Page {
     }
 
     private static func isProse(_ lines: [TextLine]) -> Bool {
-        lines.count >= 3 && median(lines.map { CGFloat($0.text.count) }) >= 20
+        lines.count >= 3 && median(lines.map { CGFloat($0.text.count) }) >= 20 && runsOn(lines.sorted { $0.bounds.minY < $1.bounds.minY }.map(\.text)) != false
+    }
+
+    /// Whether lines go on from one to the next, as in a paragraph: then some begin with a small letter. In a column of a table hardly any do.
+    /// Nil when nobody can tell, because there are too few, or the writing has no capitals.
+    static func runsOn(_ texts: [String]) -> Bool? {
+        let starts = texts.dropFirst().compactMap { t in t.first { $0.isLetter || $0.isNumber } }.filter { $0.isNumber || $0.isUppercase || $0.isLowercase }
+        guard starts.count >= 2, starts.count * 2 >= texts.count - 1, texts.contains(where: { $0.contains(where: \.isUppercase) }) else { return nil }
+        return starts.filter(\.isLowercase).count * 4 >= starts.count
     }
 
     private static func rows(_ lines: [TextLine]) -> [[TextLine]] {

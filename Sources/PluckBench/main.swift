@@ -359,6 +359,31 @@ func run() throws {
         for p in [[all[1]], all] { for f in Form.allCases { if let w = p.written(as: f), !w.text.isEmpty { print("== \(f.rawValue)\n\(w.text)\(w.html.map { "\n-- html: \($0)" } ?? "")") } } }
         return
     }
+    if let i = args.firstIndex(of: "--kinds") {
+        // PluckBench Models/balanced --kinds folder: what each picture in it is taken for, and the size of its first table.
+        let engine = try Engine(directory: URL(fileURLWithPath: args[1])), folder = URL(fileURLWithPath: args[i + 1])
+        for f in try FileManager.default.contentsOfDirectory(atPath: folder.path).filter({ $0.hasSuffix(".png") }).sorted() {
+            try autoreleasepool {
+                guard let source = CGImageSourceCreateWithURL(folder.appendingPathComponent(f) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+                // Reading is kept beside the picture, so that another rule for tables is tried in a second.
+                let kept = folder.appendingPathComponent(f + ".json"), lines: [TextLine]
+                if let d = try? Data(contentsOf: kept), let all = try JSONSerialization.jsonObject(with: d) as? [[Any]] {
+                    func n(_ x: Any) -> CGFloat { CGFloat((x as! NSNumber).doubleValue) }
+                    lines = all.map { l in
+                        var t = TextLine(text: l[0] as! String, confidence: Float(n(l[1])), bounds: CGRect(x: n(l[2]), y: n(l[3]), width: n(l[4]), height: n(l[5])), pitch: n(l[6]) > 0 ? n(l[6]) : nil)
+                        t.parts = (l[7] as! [[Any]]).map { ($0[0] as! String, n($0[1]), n($0[2])) }
+                        return t
+                    }
+                } else {
+                    lines = try engine.read(image).lines
+                    try JSONSerialization.data(withJSONObject: lines.map { l in [l.text, l.confidence, l.bounds.minX, l.bounds.minY, l.bounds.width, l.bounds.height, l.pitch ?? 0, l.parts.map { [$0.text, $0.from, $0.to] as [Any] }] as [Any] }).write(to: kept)
+                }
+                let page = Page(lines), parts = page.parts(TextOptions()), t = parts.tables.first
+                print(f, parts.kind.rawValue, t.map { "\($0.count)x\($0[0].count)" } ?? "-", parts.language ?? "-", separator: "\t")
+            }
+        }
+        return
+    }
     if let i = args.firstIndex(of: "--pictures") {
         for (n, line) in try String(contentsOfFile: args[i + 1], encoding: .utf8).split(separator: "\n").enumerated() { try Equation(String(line))?.png(scale: 2)?.write(to: URL(fileURLWithPath: args[i + 2]).appendingPathComponent("\(n + 1).png")) }
         return

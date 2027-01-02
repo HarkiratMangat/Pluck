@@ -21,11 +21,20 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
         return !rows.isEmpty && Set(rows.map(\.count)).count == 1 ? [.table(rows)] : Setting.isCode(text) ? [.code(text, language: CodeLanguage.guess(text))] : [.text(text)]
     }
 
+    /// main.rs, setup.py and ASP.NET are addresses too, as far as macOS is concerned. Nobody who captured one wants to go there. Endings that many
+    /// sites use, such as .ai and .so, stay links.
+    static func isFileName(_ s: String) -> Bool {
+        let parts = s.lowercased().split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[0].contains("/") else { return false }
+        if parts[1] == "net" { return ["asp", "vb", "ado", "ml"].contains(parts[0]) }
+        return ["py", "md", "ts", "cs", "cc", "mm", "pm", "rs", "sh", "mk"].contains(parts[1]) && !["docs.rs", "crates.rs", "bun.sh", "esm.sh", "astral.sh", "charm.sh"].contains(s.lowercased())
+    }
+
     /// The links and addresses in it, each once, for whoever wants to open one.
     var links: [URL] {
         guard text.contains(where: { $0 == "." }), let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
         var seen = Set<URL>()
-        return detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap(\.url).filter { ["http", "https", "mailto"].contains($0.scheme) && seen.insert($0).inserted }
+        return detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).filter { m in Range(m.range, in: text).map { !Self.isFileName(String(text[$0])) } ?? true }.compactMap(\.url).filter { ["http", "https", "mailto"].contains($0.scheme) && seen.insert($0).inserted }
     }
 
     /// One tidy run of text for menus and cards.
@@ -39,7 +48,7 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
         guard t.count < 2000, !t.contains(where: \.isWhitespace),
               let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue),
               let match = detector.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)), match.range.length == (t as NSString).length,
-              let url = match.url, ["http", "https", "mailto"].contains(url.scheme) else { return nil }
+              let url = match.url, ["http", "https", "mailto"].contains(url.scheme), !Self.isFileName(t) else { return nil }
         return url
     }
 }
