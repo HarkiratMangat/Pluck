@@ -27,7 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         ResultCard.shared.openUpdates = { Windows.shared.showSettings(.updates) }
-        if !Desk.opensQuietly && (!preferences.hasWelcomed || !ScreenGrabber.isAllowed) || CommandLine.arguments.contains("--welcome") {
+        // Reading a file needs no permission, and the welcome would lie over it. It comes with the next start, or the first capture.
+        if !Desk.opensQuietly && !hasFiles && (!preferences.hasWelcomed || !ScreenGrabber.isAllowed) || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
             if ProcessInfo.processInfo.environment["PLUCK_QUIET"] == nil { Windows.shared.showWelcome() }
             #else
@@ -56,8 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return true
     }
 
+    /// Started for a file that somebody chose to open. macOS hands it over before the start is finished.
+    private var hasFiles = false
     func application(_ application: NSApplication, open urls: [URL]) {
         let files = urls.filter(\.isFileURL)
+        hasFiles = true
         // As a picture it would give its first page alone.
         if files.contains(where: ImageFile.holdsPages), Windows.shared.showFiles(SheetDesk(files)) { return }
         guard files.count > 1 else { return files.first.map(readFile) ?? () }
