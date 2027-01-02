@@ -43,7 +43,7 @@ Up to 245 pictures with known text. An error is a letter that is wrong, missing 
 | Granite-Docling | 30.4 · 0.3 | 21.8 · 0.4 | - | - | 73.2 · 0.4 | 93.2 · 1.0 |
 | Florence-2 | 4.0 · 0.4 | 6.5 · 0.4 | - | - | - | - |
 
-A dash means it wasn't tried, or that the model isn't made for it. European languages are French, German, Spanish, Polish, Czech, Turkish, Vietnamese and Romanian. Other scripts are Chinese, Japanese, Korean, Russian, Ukrainian, Bulgarian, Greek, Arabic, Persian, Hindi and Thai. Hebrew and Punjabi were in the test too. Pluck can't read either and says so, so they are left out here.
+A dash means it wasn't tried, or that the model isn't made for it. European languages are French, German, Spanish, Polish, Czech, Turkish, Vietnamese and Romanian. Other scripts are Chinese, Japanese, Korean, Russian, Ukrainian, Bulgarian, Greek, Arabic, Persian, Hindi and Thai. Hebrew and Punjabi were in the test too. Pluck couldn't read either until 1.7.0, so they are left out here.
 
 ## Handwriting, scans and photos
 
@@ -85,18 +85,18 @@ Pluck's own model is the better reader for a screen, and macOS's for handwriting
 | Code, symbols and the other languages | | the same |
 
 - None of the 245 pictures of screen text got worse, and none of the English, code or European ones made Pluck ask while capturing. An ordinary capture is as fast as before.
-- Where macOS is asked, a capture takes 0.2 to 0.3 s longer. OCR an Image always asks, at the same time as it reads, and takes 0.2 to 0.3 s longer too.
+- Where macOS is asked, a capture takes 0.2 to 0.3 s longer. Capture from File always asks, at the same time as it reads, and takes 0.2 to 0.3 s longer too.
 - macOS prepares its Vision reader for each app anew, which took one to two minutes here. Until that is done, Pluck uses Live Text, which is the same reader without the places of the lines. It was ready in half a second.
 - The limits were chosen on half of these pictures and checked on the other half, with a first version of the rules.
 
 ### With the extra reader
 
-PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with OCR an Image:
+PaddleOCR-VL can be added under Settings, Text. It reads only handwriting (text that Pluck is unsure of, with several words to a line), Persian, and scripts Pluck's own model doesn't know. All 470 pictures went through the finished app, opened with Capture from File:
 
 | | Together with macOS | With the extra reader too | It was asked for |
 |---|--:|--:|--:|
 | Handwriting, wrong letters in 100 | 11 | **3.3** | 47 of 75 |
-| Hebrew and Punjabi, wrong characters in 100 | can't | **7** | 11 of 14 |
+| Hebrew and Punjabi, wrong characters in 100 | couldn't until 1.7.0 | **7** | 11 of 14 |
 | Arabic and Persian, wrong characters in 100 | 7.2 | **2.0** | 5 of 14 |
 | Signs and streets, words missed in 100 | 36 | 35 | 3 of 60 |
 | English, code, symbols and European languages on screens | | the same | 0 of 155 |

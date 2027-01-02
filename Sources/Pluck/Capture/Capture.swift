@@ -11,7 +11,7 @@ struct Intent: Equatable {
     /// The app that gets the text typed in as well.
     var pastesInto: pid_t?
     var source = Source.screen
-    enum Source { case screen, lastArea, image }
+    enum Source { case screen, lastArea, image, document }
 }
 
 @MainActor
@@ -29,6 +29,9 @@ final class CaptureController: NSObject, OverlayDelegate {
     private var early: (rect: CGRect, display: CGDirectDisplayID, taken: Date, work: Task<Result, Error>)?
     private var session = 0
     private var isStarting = false
+    /// Whoever wants to be told what came of this capture: its text, empty when there was none, and nil when it was cancelled.
+    private var asker: ((Swift.Result<String?, Error>) -> Void)?
+    private func tell(_ outcome: Swift.Result<String?, Error>) { let a = asker; asker = nil; a?(outcome) }
     var isSelecting: Bool { !panels.isEmpty || isStarting }
 
     override private init() {
@@ -41,10 +44,22 @@ final class CaptureController: NSObject, OverlayDelegate {
 
     // MARK: Selecting
 
-    func begin(_ intent: Intent = Intent()) {
+    func begin(_ intent: Intent = Intent(), then asker: ((Swift.Result<String?, Error>) -> Void)? = nil) {
         // The shortcut again means "never mind".
-        if isSelecting { return cancel() }
-        guard ScreenGrabber.isAllowed else { return needsPermission() }
+        if isSelecting { cancel(); asker?(.success(nil)); return }
+        #if DEBUG
+        // For the tests of the command: a picture in place of the screen, selected whole.
+        if asker != nil, let path = ProcessInfo.processInfo.environment["PLUCK_SCREEN"], let image = ImageFile.load(URL(fileURLWithPath: path)) {
+            self.asker = asker
+            let all = CGRect(x: 0, y: 0, width: image.width, height: image.height), id = CGMainDisplayID()
+            frozen = [id: image]
+            let work = read(all, display: id, scale: 1, isFormula: intent.isFormula)
+            frozen = [:]
+            return finish(work, rect: all, on: id, near: .zero, intent: intent)
+        }
+        #endif
+        guard ScreenGrabber.isAllowed else { needsPermission(); asker?(.success(nil)); return }
+        self.asker = asker
         self.intent = intent
         session += 1
         early = nil
@@ -77,6 +92,7 @@ final class CaptureController: NSObject, OverlayDelegate {
             } catch {
                 guard current == session else { return }
                 isStarting = false
+                tell(.failure(error))
                 fail(error, near: nil)
             }
         }
@@ -125,6 +141,7 @@ final class CaptureController: NSObject, OverlayDelegate {
         early = nil
         dismissPanels()
         NSCursor.arrow.set()
+        tell(.success(nil))
     }
 
     private func dismissPanels() {
@@ -271,6 +288,8 @@ final class CaptureController: NSObject, OverlayDelegate {
     #endif
 
     private func finish(_ work: Task<Result, Error>, rect: CGRect, on display: CGDirectDisplayID, near area: CGRect, intent: Intent) {
+        let asker = asker
+        self.asker = nil
         let slow = Task {
             try await Task.sleep(for: .milliseconds(450))
             if !Task.isCancelled, Preferences.shared.showsResult { ResultCard.shared.show(.working, near: area) }
@@ -281,9 +300,11 @@ final class CaptureController: NSObject, OverlayDelegate {
                 let result = try await work.value
                 Trace.mark("text read")
                 slow.cancel()
-                _ = Delivery.deliver(result, intent: intent, near: area, owners: result.owners)
+                let text = Delivery.deliver(result, intent: intent, near: area, owners: result.owners)
+                asker?(.success(text ?? ""))
             } catch {
                 slow.cancel()
+                asker?(.failure(error))
                 fail(error, near: area)
             }
         }
@@ -357,22 +378,23 @@ final class CaptureController: NSObject, OverlayDelegate {
     }
 
     /// Several pages as one, and one after the other as they stood before.
-    private static func joined(_ pages: [Result]) -> Result {
+    static func joined(_ pages: [Result]) -> Result {
         let steps = pages.map(\.earlier.count).max() ?? 0
         return Result(page: Page(joining: pages.map(\.page)), earlier: (0..<steps).map { k in Page(joining: pages.map { $0.earlier.indices.contains(k) ? $0.earlier[k] : $0.page }) })
     }
 
-    func readClipboardImage() {
+    /// The picture or PDF that was copied, or the files.
+    static func clipboardDesk() -> SheetDesk? {
         let board = Place.clipboard
-        if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let image = ImageFile.load(url) { return read(image) }
-        for type in [NSPasteboard.PasteboardType.png, .tiff] { if let data = board.data(forType: type), let image = ImageFile.load(data) { return read(image) } }
-        ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil)
+        if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { let desk = SheetDesk(urls); if !desk.sheets.isEmpty { return desk } }
+        for type in [NSPasteboard.PasteboardType.pdf, .png, .tiff] { if let data = board.data(forType: type) { let desk = SheetDesk(data, "From the clipboard"); if !desk.sheets.isEmpty { return desk } } }
+        return nil
     }
 
     static var clipboardHasImage: Bool {
         let board = Place.clipboard
-        return board.availableType(from: [.png, .tiff]) != nil
-            || board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: ["public.image"]])
+        return board.availableType(from: [.png, .tiff, .pdf]) != nil
+            || board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: ["public.image", "com.adobe.pdf"]])
     }
 }
 
@@ -397,20 +419,17 @@ extension Notification.Name { static let textDelivered = Notification.Name("Pluc
 /// Puts the text where it is wanted and says so.
 @MainActor
 enum Delivery {
-    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?) -> Bool {
+    /// Gives back the text, or nil when there was none. `as` is for text that is laid out already, and as it stood before.
+    static func deliver(_ result: Result, intent: Intent, near area: CGRect?, owners: Set<String>?, as said: (text: String, judged: [String])? = nil) -> String? {
         let preferences = Preferences.shared
         var options = preferences.textOptions
         if intent.joinsLines { options.keepLineBreaks.toggle() }
         // LaTeX is left as it is. Clean Up would take its signs apart.
-        let text = result.formula ?? result.text(options)
+        let text = said?.text ?? result.formula ?? result.text(options)
         Trace.mark("laid out")
-        if let script = result.page.unreadable, result.codes.isEmpty, result.formula == nil {
-            ResultCard.shared.show(.failure("\(script.capitalized) can’t be read yet", script == "hebrew" && !Parcel.handwriting.isHere ? "Better handwriting in Settings, Text, reads it" : "Settings lists the languages Pluck reads"), near: area)
-            return false
-        }
         guard !text.isEmpty else {
             ResultCard.shared.show(.nothing, near: area)
-            return false
+            return nil
         }
         let board = Place.clipboard
         var full = text, added = false
@@ -425,7 +444,7 @@ enum Delivery {
         var untouched = options
         (untouched.tables, untouched.polish) = (.text, Polish())
         // And as it stood each time before an app, macOS or the extra reader had its say.
-        let before = result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
+        let before = said?.judged ?? result.earlier.map { page in var r = result; r.page = page; return r.text(untouched) }
         let isPrivate = intent.isUnsaved || ([text, options == untouched && result.formula == nil ? text : result.text(untouched)] + before).contains { Exclusions.shared.reason(for: $0, owners: owners) != nil }
         let isKept = preferences.historyLimit > 0 && !isPrivate
         var types: [NSPasteboard.PasteboardType] = added ? marks : []
@@ -448,7 +467,7 @@ enum Delivery {
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
-            else { [.screen: .text, .lastArea: .lastArea, .image: .image][intent.source]! }
+            else { [.screen: .text, .lastArea: .lastArea, .image: .image, .document: .document][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
         let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)
             : ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
@@ -458,6 +477,6 @@ enum Delivery {
             .announcement: (added ? "Added to clipboard: " : outcome == .pasted ? "Pasted: " : "Copied: ") + text.prefix(200), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
         Trace.mark("shown")
-        return true
+        return text
     }
 }

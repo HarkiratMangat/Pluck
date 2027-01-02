@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What a capture brought. The notification says this much and never shows the text itself, which others may see.
 enum Copied: Equatable {
-    case text, pasted, formula, lastArea, image, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
+    case text, pasted, formula, lastArea, image, document, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum Copied: Equatable {
         case .formula: "Formula copied"
         case .lastArea: "Last area copied"
         case .image: "Image text copied"
+        case .document: "PDF text copied"
         case .added: "Added to clipboard"
         case .code: "QR code copied"
         case .table: "Table copied"
@@ -25,7 +26,7 @@ enum Copied: Equatable {
         case .text, .pasted: .text
         case .formula: .formula
         case .lastArea: .again
-        case .image: .picture
+        case .image, .document: .picture
         case .added: .added
         case .code: .code
         case .table: .table
@@ -34,7 +35,7 @@ enum Copied: Equatable {
         }
     }
     /// The colour of the row in the menu it came from.
-    var color: NSColor { self == .image ? Ink.yellow : Ink.cyan }
+    var color: NSColor { self == .image || self == .document ? Ink.yellow : Ink.cyan }
 
     /// Where a link leads is said, so that nobody opens it blindly.
     func detail(_ text: String) -> String {
@@ -231,8 +232,6 @@ struct CardView: View {
     var follow: (URL) -> Void
     var update: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isOver = false
-    @State private var isOverLink = false
 
     var body: some View {
         content
@@ -266,9 +265,7 @@ struct CardView: View {
         if case .copied(let entry, _, let isKept, _) = state.message {
             HStack(spacing: 0) {
                 Button { open(entry) } label: { words.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .background(.primary.opacity(isOver ? 0.06 : 0))
-                    .onHover { isOver = $0 && isKept }
+                    .buttonStyle(Part(isOn: isKept))
                     .hint(isKept ? "Open in history" : "")
                     .allowsHitTesting(isKept)
                 if let link = entry.link {
@@ -277,18 +274,23 @@ struct CardView: View {
                         Text(link.scheme == "mailto" ? "Write" : "Open").font(.system(size: 13, weight: .semibold))
                             .padding(.horizontal, 17).frame(maxHeight: .infinity).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .foregroundStyle(Color(nsColor: Ink.link))
-                    .background(ink.opacity(isOverLink ? 0.18 : 0))
-                    .onHover { isOverLink = $0 }
+                    .buttonStyle(Part(ink: ink, over: 0.18, pressed: 0.30))
                     .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").hint(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: [isOver, isOverLink])
         } else if case .update = state.message {
-            Button(action: update) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
-                .background(.primary.opacity(isOver ? 0.06 : 0)).onHover { isOver = $0 }.animation(.easeOut(duration: 0.12), value: isOver)
+            Button(action: update) { words.contentShape(Rectangle()) }.buttonStyle(Part())
         } else { words }
+    }
+
+    /// A part of the notification that can be clicked. Fainter than a tool, since it is so large.
+    private struct Part: ButtonStyle {
+        var ink = Color.primary, over = 0.06, pressed = 0.12, isOn = true
+        @State private var isOver = false
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.background(ink.opacity(!isOn ? 0 : configuration.isPressed ? pressed : isOver ? over : 0)).onHover { isOver = $0 }.hoverFade(isOver)
+        }
     }
 
     /// The crop marks hold the icon, as they do in the menu bar.

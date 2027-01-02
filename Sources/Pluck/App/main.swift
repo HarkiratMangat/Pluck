@@ -12,8 +12,14 @@ if let i = arguments.firstIndex(of: "--look"), arguments.count > i + 1, let door
 if let i = arguments.firstIndex(of: "--formula"), arguments.count > i + 1 {
     MainActor.assumeIsolated { FormulaReader.run(arguments[i + 1]) }
 }
-if let i = arguments.firstIndex(of: "--read"), arguments.count > i + 1 {
-    exit(CommandLineReader.run(path: arguments[i + 1]))
+if arguments.dropFirst().first == "--read" {
+    Task.detached {
+        let end = await Command.run(Array(arguments.dropFirst(2)))
+        // Not `exit`, which would clear away what a page needs that is still being read.
+        fflush(nil)
+        _exit(end)
+    }
+    dispatchMain()
 }
 
 if let i = arguments.firstIndex(of: "--draw-emoji"), arguments.count > i + 1 {

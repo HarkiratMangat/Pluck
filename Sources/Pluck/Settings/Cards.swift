@@ -18,9 +18,11 @@ struct Pane<Content: View>: View {
 /// Rows in a box, with a line between each two.
 struct Card<Rows: View, Foot: View>: View {
     var title: String?, detail: String?
+    /// Its rows reach the edges, and bring their own room.
+    var isBare: Bool
     var rows: Rows, foot: Foot
-    init(_ title: String? = nil, _ detail: String? = nil, @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Foot = { EmptyView() }) {
-        (self.title, self.detail, self.rows, foot) = (title, detail, rows(), footer())
+    init(_ title: String? = nil, _ detail: String? = nil, isBare: Bool = false, @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Foot = { EmptyView() }) {
+        (self.title, self.detail, self.isBare, self.rows, foot) = (title, detail, isBare, rows(), footer())
     }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -35,7 +37,8 @@ struct Card<Rows: View, Foot: View>: View {
                 }
                 .padding(.horizontal, 12)
             }
-            VStack(spacing: 0) { Lined(line: isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more)) { rows } }
+            VStack(spacing: 0) { Lined(line: isDark ? .white.opacity(0.10 * more) : .black.opacity(0.10 * more), isBare: isBare) { rows } }
+                .clipShape(isBare ? AnyShape(shape) : AnyShape(Rectangle().inset(by: -20)))
                 .background(shape.fill(.white.opacity(isDark ? 0.05 : 0.5)))
                 .overlay(shape.strokeBorder(isDark ? .white.opacity(0.12 * more) : .black.opacity(0.12 * more), lineWidth: 0.5).allowsHitTesting(false))
             foot
@@ -103,7 +106,7 @@ struct Preview<Before: View, After: View, Side: View>: View {
 }
 
 private struct Lined<Rows: View>: View {
-    var line: Color
+    var line: Color, isBare = false
     @ViewBuilder var rows: Rows
 
     var body: some View {
@@ -111,11 +114,11 @@ private struct Lined<Rows: View>: View {
             Group(subviews: rows) { all in
                 ForEach(all) { row in
                     if row.id != all.first?.id { line.frame(height: 1) }
-                    Self.fit(row)
+                    if isBare { row } else { Self.fit(row) }
                 }
             }
         } else {
-            _VariadicView.Tree(Old(line: line)) { rows }
+            _VariadicView.Tree(Old(line: line, isBare: isBare)) { rows }
         }
     }
     static func fit(_ row: some View) -> some View {
@@ -123,11 +126,11 @@ private struct Lined<Rows: View>: View {
     }
     /// The same for macOS 14, which has no other way to go through the rows.
     private struct Old: _VariadicView_MultiViewRoot {
-        var line: Color
+        var line: Color, isBare: Bool
         func body(children: _VariadicView.Children) -> some View {
             ForEach(children) { row in
                 if row.id != children.first?.id { line.frame(height: 1) }
-                Lined.fit(row)
+                if isBare { row } else { Lined.fit(row) }
             }
         }
     }
@@ -165,14 +168,18 @@ struct Choice<Value: Hashable, Options: View, Words: View>: View {
     var now: String
     @ViewBuilder var options: Options
     @ViewBuilder var label: Words
+    @State private var isOver = false
+    @State private var isOpen = false
     var body: some View {
         Row { label } thing: {
             Menu {
                 // macOS makes the rows of a menu from switches, and ours are not for menus.
                 Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
             } label: { ListWords(now) }
-            // A button style of its own would reach the rows of the menu too.
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            // A button style of its own would reach the rows of the menu too. The menu comes up as soon as it is pressed, so open is pressed.
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().modifier(ListGround(isPressed: isOpen, isOver: $isOver))
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in isOpen = isOver }
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in isOpen = false }
         }
     }
 }
@@ -189,22 +196,36 @@ struct ListWords: View {
     }
 }
 
+/// The ground of words that open a list. It reaches 8 out at the sides and 2 above and below, and takes no room.
+private struct ListGround: ViewModifier {
+    var isPressed: Bool
+    @Binding var isOver: Bool
+    func body(content: Content) -> some View {
+        content.background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(HeaderLook.ground(isPressed: isPressed, isOver: isOver)).padding(.horizontal, -8).padding(.vertical, -2) }
+            .onHover { isOver = $0 }.hoverFade(isOver)
+    }
+}
+struct ListStyle: ButtonStyle {
+    var isOpen: Bool
+    @State private var isOver = false
+    func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(ListGround(isPressed: configuration.isPressed || isOpen, isOver: $isOver)) }
+}
+
 /// Takes something out of a list.
 struct RemoveButton: View {
     var name = "Remove", hint = "Remove"
     /// Beside a field of glass it is a small one of the same kind, or it would look like a loose icon there.
     var isTwin = false
-    private static let red = Color(nsColor: .systemRed)
     var act: () -> Void
     @State private var isOver = false
     var body: some View {
         Group {
-            if isTwin {
+            if isTwin, GlassParts.isHere { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Twin(isOver: isOver)) } else if isTwin {
                 // As high as a line of text makes the field, and as wide as that.
                 Button(action: act) {
                     Text(" ").frame(width: 0).overlay {
                         ControlIcon(.remove).foregroundStyle(isOver ? Color(nsColor: Ink.remove) : Ink.detail).fixedSize()
-                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeGround).opacity(isOver ? 1 : 0)).frame(width: 24, height: 24) }
+                            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeOnGlass[isOver ? 1 : 0])).frame(width: 24, height: 24) }
                     }
                 }
             } else { Button(action: act) { ControlIcon(.remove) }.buttonStyle(Look(isOver: isOver)) }
@@ -214,24 +235,29 @@ struct RemoveButton: View {
                 let isIn = if case .active = phase { true } else { false }
                 if isIn != isOver { isOver = isIn }
             }
-            .accessibilityLabel(name).hint(hint, isSpoken: false)
+            .hoverFade(isOver).accessibilityLabel(name).hint(hint, isSpoken: false)
     }
 
-    /// Grey at rest, for a list of red ones would shout. Under the pointer the red of Quit. The ground takes no room, so the row stays as it is.
+    /// macOS's own glass button lights up while it is pressed, which turned the red pale. This one goes deeper, as Quit does.
+    private struct Twin: ButtonStyle {
+        var isOver: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            let step = configuration.isPressed ? 2 : isOver ? 1 : 0, shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            configuration.label.foregroundStyle(step > 0 ? Color(nsColor: Ink.remove) : Ink.detail).frame(width: 24, height: 24)
+                .background(shape.fill(Color(nsColor: Ink.removeOnGlass[step])))
+                .glassGround(shape, isEnabled: false, before: Color.clear).contentShape(shape)
+        }
+    }
+
+    /// Grey at rest, for a list of red ones would shout. Under the pointer the red of `Ink.remove`. The ground takes no room, so the row stays as it is.
     private struct Look: ButtonStyle {
         var isOver: Bool
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.colorScheme) private var scheme
         func makeBody(configuration: Configuration) -> some View {
             let isLit = isEnabled && (isOver || configuration.isPressed)
             configuration.label.foregroundStyle(isLit ? Color(nsColor: Ink.remove) : Ink.detail)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    ZStack {
-                        if isLit { shape.fill(RemoveButton.red.opacity(scheme == .dark ? 0.20 : 0.30)) }
-                        if configuration.isPressed { shape.fill(RemoveButton.red.opacity(0.14)) }
-                    }
-                    .frame(width: 22, height: 22)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: Ink.removeGround[configuration.isPressed ? 2 : isLit ? 1 : 0])).frame(width: 22, height: 22)
                 }
                 .contentShape(Rectangle().inset(by: -3))
         }

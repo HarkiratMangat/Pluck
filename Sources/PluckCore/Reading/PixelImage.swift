@@ -15,9 +15,22 @@ public struct PixelImage {
         pixels = [UInt8](repeating: 0, count: width * height * 4)
     }
 
+    /// Turned by half a circle.
+    var turnedRound: PixelImage {
+        var result = PixelImage(width: width, height: height)
+        pixels.withUnsafeBytes { from in
+            result.pixels.withUnsafeMutableBytes { to in
+                let (a, b) = (from.bindMemory(to: UInt32.self), to.bindMemory(to: UInt32.self)), last = width * height - 1
+                for i in 0...last { b[last - i] = a[i] }
+            }
+        }
+        return result
+    }
+
     public init?(_ image: CGImage) {
         guard image.width > 0, image.height > 0 else { return nil }
         self.init(width: image.width, height: image.height)
+        if take(from: image) { return }
         let (w, h, stride) = (width, height, rowBytes)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -33,6 +46,24 @@ public struct PixelImage {
             return true
         }
         guard drawn else { return nil }
+    }
+
+    /// A page that Pluck drew itself lies in memory as it is needed here. macOS would keep a second copy of it to draw it once more, for as
+    /// long as it pleases: 22 MB for every page of a document.
+    private mutating func take(from image: CGImage) -> Bool {
+        let layout = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard image.bitsPerComponent == 8, image.bitsPerPixel == 32, image.bitmapInfo.rawValue == layout, image.decode == nil, image.colorSpace?.name == CGColorSpace.sRGB else { return false }
+        let (h, stride, from) = (height, rowBytes, image.bytesPerRow)
+        return autoreleasepool {
+            guard let data = image.dataProvider?.data, CFDataGetLength(data) >= from * (h - 1) + stride, let source = CFDataGetBytePtr(data) else { return false }
+            pixels.withUnsafeMutableBytes { to in
+                for y in 0..<h { memcpy(to.baseAddress! + y * stride, source + y * from, stride) }
+                // What is skipped there says here that nothing shows through.
+                let words = to.bindMemory(to: UInt32.self)
+                for i in words.indices { words[i] |= 0xFF00_0000 }
+            }
+            return true
+        }
     }
 
     /// The same image on a larger sheet, coloured like its most common edge pixel.
@@ -51,6 +82,21 @@ public struct PixelImage {
             }
             return out
         }
+    }
+
+    /// A region that may reach beyond the image, whose edge then goes on.
+    func cut(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> PixelImage {
+        var out = PixelImage(width: w, height: h)
+        pixels.withUnsafeBytes { from in
+            out.pixels.withUnsafeMutableBytes { to in
+                let (a, b) = (from.bindMemory(to: UInt32.self), to.bindMemory(to: UInt32.self))
+                for j in 0..<h {
+                    let row = min(max(y + j, 0), height - 1) * width
+                    for i in 0..<w { b[j * w + i] = a[row + min(max(x + i, 0), width - 1)] }
+                }
+            }
+        }
+        return out
     }
 
     /// Crops an axis-aligned region and resamples it in one pass.
@@ -128,6 +174,28 @@ public struct PixelImage {
                 }
             }
         }
+    }
+
+    /// Writes how much ink each pixel has, from 0 for the paper to 1, whichever of the two is darker.
+    func writeInk(into out: UnsafeMutablePointer<Float>, planeWidth: Int) {
+        var grey = [UInt8](repeating: 0, count: width * height), counts = [Int](repeating: 0, count: 256)
+        pixels.withUnsafeBufferPointer { src in
+            for i in grey.indices {
+                let p = src.baseAddress! + i * 4
+                grey[i] = UInt8((Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77) >> 8)
+                counts[Int(grey[i])] += 1
+            }
+        }
+        func level(_ share: Double) -> Int {
+            var seen = 0
+            return counts.indices.first { seen += counts[$0]; return Double(seen) > share * Double(grey.count) } ?? 255
+        }
+        let isDark = level(0.5) < 100
+        let paper = Float(isDark ? level(0.10) : level(0.90)), ink = Float(isDark ? level(0.97) : level(0.03))
+        // What little there is on a faint line counts in full, but the grain of an empty one doesn't.
+        let range = isDark ? max(ink - paper, 40) : min(ink - paper, -40)
+        let table = (0..<256).map { max(0, min(1, (Float($0) - paper) / range)) }
+        for y in 0..<height { for x in 0..<width { out[y * planeWidth + x] = table[Int(grey[y * width + x])] } }
     }
 
     /// Which pixel columns hold nothing but background.

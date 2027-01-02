@@ -56,7 +56,7 @@ private struct HeaderButton: View {
     @State private var isOver = false
     var body: some View {
         Button(action: act) { IconView(icon).frame(width: 32, height: 26) }
-            .buttonStyle(HeaderStyle(isOn: isOn, isOver: isOver)).onHover { isOver = $0 }
+            .buttonStyle(HeaderStyle(isOn: isOn, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver)
             .hint(name, .bottom, isSpoken: false).accessibilityLabel(name.components(separatedBy: " ⇧")[0].components(separatedBy: " ⌘")[0].components(separatedBy: " ⌫")[0]).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -94,7 +94,7 @@ private struct MenuTool: View {
             }
             .frame(width: icon == nil ? 18 : 40, height: 26)
         }
-        .buttonStyle(HeaderStyle(isOn: isOpen, isOver: isOver)).onHover { isOver = $0 }
+        .buttonStyle(HeaderStyle(isOn: isOpen, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver)
         .background(Anchor { spot.view = $0; anchor($0) })
         .hint(name, .bottom, isSpoken: false).accessibilityLabel(name)
     }
@@ -145,7 +145,7 @@ struct HistoryNote: View {
             if let note = desk.note {
                 HStack(spacing: 10) {
                     Text(note.says)
-                    if note.canUndo { Button("Undo") { desk.undoDelete() }.buttonStyle(UndoStyle()).hint("Bring back what you deleted.") }
+                    if note.canUndo { Button { desk.undoDelete() } label: { Text("Undo").fontWeight(.semibold).padding(.horizontal, 8).frame(height: 24) }.buttonStyle(ToolStyle(isAtRest: true)).hint("Bring back what you deleted.") }
                 }
                 .font(.system(size: 13)).padding(.leading, 13).padding(.trailing, note.canUndo ? 7 : 13).frame(height: 34)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: Ink.bubble)).shadow(color: .black.opacity(0.22), radius: 8, y: 4))
@@ -155,11 +155,5 @@ struct HistoryNote: View {
             }
         }
         .animation(.easeOut(duration: 0.14), value: desk.note)
-    }
-    private struct UndoStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label.fontWeight(.semibold).padding(.horizontal, 8).frame(height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(configuration.isPressed ? HeaderLook.pressed : HeaderLook.over)).contentShape(Rectangle())
-        }
     }
 }

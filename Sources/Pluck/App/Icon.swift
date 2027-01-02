@@ -3,7 +3,7 @@ import SwiftUI
 /// Every icon in Pluck, in two versions. A place chooses one of them and never its own shape or weight: see Icons in docs/design.md.
 /// The two are one drawing. Condensed leaves out what nobody would see at its size, and nothing else.
 enum Icon: String, CaseIterable {
-    case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts
+    case text, picture, again, unsaved, history, added, table, code, sidebar, update, stay, cleanUp, delete, copy, failure, done, shortcuts, terminal, capture
     case formula, link, email, nothing, tip, gear, info, writingTools, open, allowed, missing, remove, becomes, elsewhere, opensList, select, online, offline
     // What kind of change a line of the changelog is.
     case fresh, better, faster, fixed, safe, upkeep
@@ -113,6 +113,8 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .failure: problem(s)
     case .done: tick(s)
     case .shortcuts: command(s)
+    case .terminal: terminal(s)
+    case .capture: capture(s)
     case .formula: apple("x.squareroot", 16, 13.5, s, s.isCondensed ? .heavy : .semibold)
     case .link: apple("link", 14.5, 14.5, s, .heavy)
     case .email: apple("at", 14.5, 14.5, s, s.isCondensed ? .heavy : .bold)
@@ -286,6 +288,15 @@ private func command(_ s: Icon.Version) { if s.isCondensed { let c: CGFloat = 1.
     for k in [-c, c] { p.move(to: .init(x: k, y: -l)); p.line(to: .init(x: k, y: l)); p.move(to: .init(x: -l, y: k)); p.line(to: .init(x: l, y: k)) }
     for (x, y, a) in [(1.0, 1.0, 180.0), (-1, 1, 270), (-1, -1, 0), (1, -1, 90)] { let q = NSBezierPath(); q.appendArc(withCenter: .init(x: x * l, y: y * l), radius: r, startAngle: a, endAngle: a - 270, clockwise: true); p.append(q) }
     stroke(p, 1.15, .butt) } else { apple("command", 13.5, 13.5, s, .medium) } }
+/// A window with the sign that waits for words, and a line for them.
+private func terminal(_ s: Icon.Version) { let z: CGFloat = s.isCondensed ? 0.62 : 1
+    s.isCondensed ? frame(-5, -4.25, 5, 4.25, 2, s.line) : frame(-8, -6.5, 8, 6.5, 2.75, s.line)
+    stroke(path([(-4.4 * z, 2.6 * z), (-1.7 * z, 0), (-4.4 * z, -2.6 * z)]), s.line); stroke(path([(0.2 * z, -2.7 * z), (3.8 * z, -2.7 * z)]), s.line) }
+/// The corners of a selection round two lines of text. Crop marks would need more room than the icons beside it have.
+private func capture(_ s: Icon.Version) { let z = s.z, x: CGFloat = 7.25, y: CGFloat = 6.75, l: CGFloat = 3.4, r: CGFloat = 2
+    for (a, b) in [(1.0, 1.0), (1, -1), (-1, -1), (-1, 1)] as [(CGFloat, CGFloat)] { let p = NSBezierPath(); p.move(to: .init(x: a * x * z, y: b * (y - l) * z)); p.line(to: .init(x: a * x * z, y: b * (y - r) * z))
+        p.curve(to: .init(x: a * (x - r) * z, y: b * y * z), controlPoint1: .init(x: a * x * z, y: b * (y - r * 0.45) * z), controlPoint2: .init(x: a * (x - r * 0.45) * z, y: b * y * z)); p.line(to: .init(x: a * (x - l) * z, y: b * y * z)); stroke(p, s.line) }
+    stroke(path([(-3.4 * z, 1.7 * z), (3.4 * z, 1.7 * z)]), s.line); stroke(path([(-3.4 * z, -1.9 * z), (1.2 * z, -1.9 * z)]), s.line) }
 /// A tick. Its arms have the same angles in both versions, 57.3 and 50.8 degrees: those of Apple's heavier one, which feel natural.
 private func tick(_ s: Icon.Version) { let l: CGFloat = s.isCondensed ? 7.9 : 13, k: CGFloat = s.isCondensed ? 4 : 6.7, a = 57.3 * CGFloat.pi / 180, b = 50.8 * CGFloat.pi / 180, w = l * cos(a) + k * cos(b), h = l * sin(a), x = -w / 2 + k * cos(b), y = -h / 2
     stroke(path([(x - k * cos(b), y + k * sin(b)), (x, y), (x + l * cos(a), y + h)]), s.isCondensed ? 1.35 : 1.6) }

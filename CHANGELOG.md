@@ -2,6 +2,27 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## 1.7.0 (2027-01-02)
+
+- New: Pluck reads Hebrew, Georgian, Bengali, Assamese, Gujarati, Punjabi, Kannada, Malayalam and Odia.
+- New: Pluck reads upside-down text.
+- New: A command for Terminal reads pictures, PDFs and whole folders, and saves them as text, Markdown, tables or searchable PDFs.
+- New: The command does all that the app does too: capture, History, every setting, updates and models. Settings has a tab for it, with Set Up, every command to copy, and a guide that writes the command for you.
+- Improved: "OCR an Image" in the menu is now Capture from File. It reads PDFs too, several files at once, and only the pages or parts you choose.
+- Improved: Right-click a picture or a PDF in the Finder, and Pluck is there under Open With.
+- Improved: Quit has a clearer red, the same as the minus buttons.
+- Improved: Every button changes softly under the pointer, and again when you press it.
+- Improved: Pluck recognizes more emoji, gray ones and whole rows of them included, and mistakes far fewer buttons and icons for one.
+- Improved: Hindi, Marathi, Nepali, Tamil and Telugu come out with far fewer mistakes.
+- Optimized: Pluck takes up 5 MB less.
+- Optimized: Pluck needs less memory while it reads a large picture.
+- Fixed: Dates and numbers full of ones, like 11/11/2011, no longer come out with spaces in them.
+- Fixed: A PDF opened with Pluck in the Finder, or a scan of several pages in one TIFF, is read to the end. Only the first page was.
+- Fixed: Quitting Pluck while it reads no longer ends in a crash.
+- Fixed: Dragging the welcome window by Skip Welcome no longer closes it.
+- Fixed: The weekly update check no longer shows a redundant hint over the version above it.
+- Fixed: An emoji in an Arabic or Persian line stays where it belongs. It used to end up at the wrong end.
+
 ## 1.6.1 (2026-12-31)
 
 - Improved: The minus buttons in Settings turn red under the pointer. The one beside a shortcut looks like a button now.

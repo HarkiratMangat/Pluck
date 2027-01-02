@@ -59,6 +59,8 @@ func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
     expect("tilted text", tilted == "Slide text at a slight tilt", tilted)
     let sideways = try text(scene(120, 300, [("Vertical axis label", 70, 280, 16, 90)]))
     expect("sideways text", sideways == "Vertical axis label", sideways)
+    let turned = try engine.read(scene(420, 120, [("Handle with care", 390, 40, 18, 180), ("This side up, please", 390, 80, 18, 180)]))
+    expect("upside-down text, from its own top", text(turned) == "This side up, please\nHandle with care" && turned.turnedIn != nil, text(turned))
     let chinese = try text(scene(420, 60, [("你好，世界", 20, 40, 18, 0)]))
     expect("a short line of Chinese is kept", chinese.contains("你好") && chinese.contains("世界"), chinese)
     let one = try text(scene(420, 60, [("7", 20, 40, 14, 0)]))
@@ -69,9 +71,16 @@ func checkReading(_ engine: Engine, doubt: Float, _ tally: Tally) throws {
     expect("a tiny area does no harm", true)
     for (name, line) in [("keyboard symbols", "Force Quit ⌥⌘⎋"), ("a caret is not Control", "x^2 + y^2"), ("Vietnamese", "Hôm nay trời đẹp quá"), ("Korean, found by itself", "오늘 회의는 오후 세 시"),
                          ("Russian, found by itself", "Встреча перенесена на четверг"), ("Greek, found by itself", "Παρακαλώ κλείστε την πόρτα"), ("Arabic, in spoken order", "يرجى إغلاق الباب"),
-                         ("Hindi, found by itself", "कृपया दरवाज़ा बंद करें"), ("Thai, found by itself", "กรุณาปิดประตู"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
+                         ("Hindi, found by itself", "कृपया दरवाज़ा बंद करें"), ("Thai, found by itself", "กรุณาปิดประตู"),
+                         ("Bengali, found by itself", "দয়া করে দরজা বন্ধ করুন"), ("Gujarati, found by itself", "કૃપા કરીને દરવાજો બંધ કરો"), ("Punjabi, found by itself", "ਕਿਰਪਾ ਕਰਕੇ ਦਰਵਾਜ਼ਾ ਬੰਦ ਕਰੋ"),
+                         ("Tamil, found by itself", "தயவுசெய்து கதவை மூடவும்"), ("Telugu, found by itself", "దయచేసి తలుపు మూసివేయండి"), ("Kannada, found by itself", "ದಯವಿಟ್ಟು ಬಾಗಿಲು ಮುಚ್ಚಿ"),
+                         ("Malayalam, found by itself", "ദയവായി വാതിൽ അടയ്ക്കുക"), ("Odia, found by itself", "ଦୟାକରି କବାଟ ବନ୍ଦ କରନ୍ତୁ"), ("Georgian, found by itself", "გთხოვთ დახუროთ კარი"), ("Hebrew, in spoken order", "נא לסגור את הדלת"), ("emoji in a sentence", "Great job 🎉 see you at 5")] {
         let got = try text(scene(520, 60, [(line, 20, 40, 17, 0)]))
         expect(name, distance(got.replacingOccurrences(of: " ", with: ""), line.replacingOccurrences(of: " ", with: "")) <= line.count / 10, got)  // One slip in a sentence is not a broken language.
+    }
+    for (name, lines) in [("grey emoji", ["Meet at the 🐼 house", "Pack the 🎩 and go"]), ("rows of nothing but emoji", ["😀 😃 😄 😁 😆", "🙂 🙃 😉 😊 😇", "😭 😢 😡 🤔 🤯"]), ("an emoji in an Arabic line", ["🚀 تم نشر التحديث"])] {
+        let got = try text(scene(520, 20 + 40 * CGFloat(lines.count), lines.enumerated().map { ($1, 20, 40 + 32 * CGFloat($0), 17, 0) })), truth = lines.joined(separator: "\n")
+        expect(name, distance(got.filter { $0 != " " }, truth.filter { $0 != " " }) <= 1, got)
     }
     let odd = try tryAwkward(engine, quiet: true)
     expect("awkward selections, \(odd.right) of \(awkward().count) right", odd.right >= 36 && odd.worse <= 1, "\(odd.worse) worse than cut off")
@@ -264,7 +273,7 @@ func joinSet(_ models: URL, _ files: [URL]) throws {
             return Sighting(line["t"] as! String, confidence: Float(line["c"] as! Double), bounds: CGRect(x: b[0] * size.0, y: b[1] * size.1, width: (b[2] - b[0]) * size.0, height: (b[3] - b[1]) * size.1))
         } ?? (facts["text"] as! String).split(separator: "\n").map { Sighting(String($0)) }
         let start = CFAbsoluteTimeGetCurrent(), joined = page.joined(with: sightings)
-        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "script": page.unreadable ?? "", "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
+        results.append(["file": name, "text": joined.text(), "asked": page.isDoubtful, "ms": (CFAbsoluteTimeGetCurrent() - start) * 1000])
     }
     try JSONSerialization.data(withJSONObject: ["results": results]).write(to: files[2])
 }

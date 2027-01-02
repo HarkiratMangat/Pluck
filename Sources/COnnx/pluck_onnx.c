@@ -1,6 +1,7 @@
 #include "pluck_onnx.h"
 #include "onnxruntime_c_api.h"
 #include "accelerated_ops.h"
+#include "pool.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@ struct PluckSession {
 
 static const OrtApi *api = NULL;
 static OrtEnv *env = NULL;
+static int has_pool = 0;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
 static void start_runtime(void) {
@@ -26,6 +28,10 @@ static void start_runtime(void) {
     OrtStatus *status = api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "pluck", &env);
     if (status) { api->ReleaseStatus(status); env = NULL; return; }
     status = api->DisableTelemetryEvents(env);
+    if (status) api->ReleaseStatus(status);
+    OrtAllocator *pool = pluck_pool(api);
+    status = pool ? api->RegisterAllocator(env, pool) : NULL;
+    has_pool = pool && !status;
     if (status) api->ReleaseStatus(status);
 }
 
@@ -56,6 +62,7 @@ PluckSession *pluck_session_open(const char *path, int threads, char *error, siz
     if (failed(api->DisableMemPattern(options), error, size)) goto fail;
     // Numbers kept in 8 bits are only turned back. Reckoning with them as they are would need operations this build leaves out.
     if (failed(api->AddSessionConfigEntry(options, "session.disable_quant_qdq", "1"), error, size)) goto fail;
+    if (has_pool && failed(api->AddSessionConfigEntry(options, "session.use_env_allocators", "1"), error, size)) goto fail;
     if (failed(pluck_register_ops(api, options), error, size)) goto fail;
 
     if (failed(api->CreateSession(env, path, options, &s->session), error, size)) goto fail;
@@ -101,15 +108,17 @@ int pluck_session_run(PluckSession *s, float *input, const int64_t *shape, size_
                                                    ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in), error, size)) return 1;
     const char *in_names[] = { s->input_name };
     const char *out_names[] = { s->output_name };
-    // Pool memory during a run, then hand it back instead of holding on to the largest capture ever made.
+    // Pool memory during a run, then hand it back instead of holding on to the largest capture ever made. Pluck's own pool does so itself.
     OrtRunOptions *run = NULL;
     if (failed(api->CreateRunOptions(&run), error, size) ||
-        failed(api->AddRunConfigEntry(run, "memory.enable_memory_arena_shrinkage", "cpu:0"), error, size)) {
+        (!has_pool && failed(api->AddRunConfigEntry(run, "memory.enable_memory_arena_shrinkage", "cpu:0"), error, size))) {
         if (run) api->ReleaseRunOptions(run);
         api->ReleaseValue(in);
         return 1;
     }
+    pluck_pool_begin();
     int bad = failed(api->Run(s->session, run, in_names, (const OrtValue *const *)&in, 1, out_names, 1, &out), error, size);
+    pluck_pool_end();
     api->ReleaseRunOptions(run);
     api->ReleaseValue(in);
     if (bad) return 1;
@@ -153,7 +162,11 @@ int pluck_session_run_many(PluckSession *s, const PluckInput *inputs, size_t inp
                      inputs[i].is_whole ? ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in[i]), error, size);
     }
     if (!bad) bad = failed(api->CreateRunOptions(&run), error, size);
-    if (!bad) bad = failed(api->Run(s->session, run, in_names, (const OrtValue *const *)in, input_count, names, count, out), error, size);
+    if (!bad) {
+        pluck_pool_begin();
+        bad = failed(api->Run(s->session, run, in_names, (const OrtValue *const *)in, input_count, names, count, out), error, size);
+        pluck_pool_end();
+    }
     for (size_t i = 0; i < count && !bad; i++) {
         OrtTensorTypeAndShapeInfo *info = NULL;
         float *data = NULL;

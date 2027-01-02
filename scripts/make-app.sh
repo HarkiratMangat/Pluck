@@ -38,13 +38,18 @@ cp Vendor/scribe/scribe "$app/Contents/Helpers/scribe"
 cp "$binary" "$app/Contents/MacOS/Pluck"
 cp -R Models/balanced Models/fast Models/scripts "$app/Contents/Resources/Models/"
 cp $icon "$app/Contents/Resources/AppIcon.icns"
-cp Resources/Sounds/Failed.flac CHANGELOG.md "$app/Contents/Resources/"  # The changelog is what the Updates tab shows.
+cp Resources/Sounds/Failed.flac CHANGELOG.md Resources/pluck "$app/Contents/Resources/"  # The changelog is what the Updates tab shows.
 {
   echo "Pluck, copyright 2026 Harkirat Mangat, GNU General Public License, version 3 or later."
   echo "Source code: https://github.com/HarkiratMangat/Pluck"
   echo; cat LICENSE; echo
   echo "PP-OCRv6 and PP-OCRv5 models, copyright PaddlePaddle Authors, Apache License 2.0. Modified for Pluck: the graphs were"
   echo "rewritten, the weights are stored in 16 bits, and the last layer of the PP-OCRv6 readers was taught new letters and symbols."
+  echo "indic-tiny-ocr, by sulabhkatiyar, Apache License 2.0, reads the scripts of India. Modified for Pluck: the graph was rewritten, and"
+  echo "the weights are stored in 16 bits."
+  echo "Myna OCR, by greasebird, Apache License 2.0, reads Hebrew and Georgian. Modified for Pluck: the graph was written anew, the"
+  echo "weights are stored in 16 bits, and the characters Pluck doesn't ask it for were left out. Its own notice:"
+  echo; cat Models/NOTICE
   echo; cat Models/LICENSE
   echo; echo "ONNX Runtime, copyright Microsoft Corporation, MIT License."
   echo; cat Vendor/onnxruntime/LICENSE Vendor/onnxruntime/ThirdPartyNotices.txt
@@ -84,11 +89,17 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>UTTypeConformsTo</key><array><string>public.json</string></array>
     <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>plucksettings</string></array></dict>
   </dict></array>
+  <!-- Under Open With in the Finder, and never the first choice: "Alternate" stands behind every app that is meant for the file. With "None" Pluck isn't offered at all. -->
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Image</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
-    <key>LSHandlerRank</key><string>None</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
     <key>LSItemContentTypes</key><array><string>public.image</string></array>
+  </dict><dict>
+    <key>CFBundleTypeName</key><string>PDF</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>
   </dict></array>
 </dict></plist>
 PLIST

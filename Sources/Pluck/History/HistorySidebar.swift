@@ -33,7 +33,7 @@ struct HistorySidebar: View {
                 .onSubmit { desk.only(desk.order.first); focus = .list }
                 .onExitCommand { if desk.search.isEmpty { focus = .list; desk.stage?.tuckAway() } else { desk.search = "" } }
             if !desk.search.isEmpty {
-                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(.plain).hint("Clear search", isSpoken: false).foregroundStyle(.tertiary).accessibilityLabel("Clear search")
+                Button { desk.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(Cross()).hint("Clear search", isSpoken: false).accessibilityLabel("Clear search")
             }
         }
         .font(.system(size: 13)).padding(.horizontal, 6).frame(height: 26)
@@ -134,7 +134,7 @@ private struct SelectPill: View {
                 Text(isPicking ? "Done" : "Select")
             }
         }
-        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.hint(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
+        .buttonStyle(Style(isPicking: isPicking, isOver: isOver)).onHover { isOver = $0 }.hoverFade(isOver).hint(isPicking ? "Stop choosing" : "Choose several captures to copy, pin or delete")
     }
     private struct Style: ButtonStyle {
         var isPicking: Bool, isOver: Bool
@@ -153,7 +153,7 @@ private struct FootButton<Words: View>: View {
     var act: () -> Void
     @ViewBuilder var label: Words
     @State private var isOver = false
-    var body: some View { Button(action: act) { label }.buttonStyle(Style(isOver: isOver, isIcon: isIcon)).onHover { isOver = $0 } }
+    var body: some View { Button(action: act) { label }.buttonStyle(Style(isOver: isOver, isIcon: isIcon)).onHover { isOver = $0 }.hoverFade(isOver) }
     private struct Style: ButtonStyle {
         var isOver: Bool, isIcon: Bool
         @Environment(\.isEnabled) private var isEnabled
@@ -232,8 +232,27 @@ private struct Aside<Front: View>: View {
             }.onEnded { _ in if began != nil { began = nil; desk.let_go(entry.id) } })
     }
     private func tile(_ icon: Icon, _ ink: NSColor, _ name: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { IconView(icon).foregroundStyle(.white).frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: ink))).clipped() }
-            .buttonStyle(.plain).hint(name, isSpoken: false).accessibilityLabel(name)
+        Button(action: act) { IconView(icon).foregroundStyle(.white).frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity) }
+            .buttonStyle(Tile(ink: ink)).hint(name, isSpoken: false).accessibilityLabel(name)
+    }
+}
+
+/// What lies behind a swiped capture. White has to be read on it, so it answers by turning deeper, never lighter.
+private struct Tile: ButtonStyle {
+    var ink: NSColor
+    @State private var isOver = false
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        configuration.label.background { shape.fill(Color(nsColor: ink)).overlay(shape.fill(.black.opacity(configuration.isPressed ? 0.24 : isOver ? 0.12 : 0))) }
+            .clipped().contentShape(Rectangle()).onHover { isOver = $0 }.hoverFade(isOver)
+    }
+}
+
+/// Empties the search field. As faint as macOS's own at rest.
+private struct Cross: ButtonStyle {
+    @State private var isOver = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(.primary.opacity(configuration.isPressed ? 0.85 : isOver ? 0.55 : 0.26)).contentShape(Rectangle()).onHover { isOver = $0 }.hoverFade(isOver)
     }
 }
 
@@ -247,14 +266,12 @@ private struct TakeButton: View {
             ListIcon(isTaken ? .done : isOver ? .copy : icon)
                 .foregroundStyle(isTaken ? Color(nsColor: Ink.green) : isOver || isChosen ? Color.primary : Ink.detail)
                 .frame(width: 24, height: 22)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Copy")
+        .buttonStyle(ToolStyle()).onHover { isOver = $0 }.hoverFade(isOver).hint("Copy")
     }
 }
 /// A regular icon in a row of text.
-private struct ListIcon: View {
+struct ListIcon: View {
     var icon: Icon
     init(_ icon: Icon) { self.icon = icon }
     var body: some View { Image(nsImage: icon.image(canvas: NSSize(width: 24, height: 22))).renderingMode(.template) }
@@ -266,9 +283,8 @@ private struct Unpin: View {
     var body: some View {
         Button(action: act) {
             IconView(isOver ? .unpin : .pinned).foregroundStyle(isOver ? Color.primary : Ink.detail).scaleEffect(0.77).frame(width: 26, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOver ? HeaderLook.over : .clear)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }.hint("Unpin")
+        .buttonStyle(ToolStyle()).onHover { isOver = $0 }.hoverFade(isOver).hint("Unpin")
     }
 }
 
@@ -286,5 +302,5 @@ private struct PickBox: View {
 enum HeaderLook {
     private static func ground(_ dark: CGFloat, _ light: CGFloat) -> Color { Color(nsColor: Ink.tone(NSColor(white: 0, alpha: light), NSColor(white: 1, alpha: dark))) }
     static let group = ground(0.08, 0.05), over = ground(0.12, 0.08), pressed = ground(0.20, 0.14), picked = ground(0.14, 0.09)
-    static func ground(isPressed: Bool, isOver: Bool, isAtRest: Bool = false) -> Color { isPressed ? pressed : isOver ? over : isAtRest ? group : .clear }
+    static func ground(isPressed: Bool, isOver: Bool, isAtRest: Bool = false) -> Color { isPressed ? pressed : isOver ? (isAtRest ? picked : over) : isAtRest ? group : .clear }
 }

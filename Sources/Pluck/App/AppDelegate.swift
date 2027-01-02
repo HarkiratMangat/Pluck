@@ -27,7 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         ResultCard.shared.openUpdates = { Windows.shared.showSettings(.updates) }
-        if !preferences.hasWelcomed || !ScreenGrabber.isAllowed || CommandLine.arguments.contains("--welcome") {
+        // Reading a file needs no permission, and the welcome would lie over it. It comes with the next start, or the first capture.
+        if !Desk.opensQuietly && !hasFiles && (!preferences.hasWelcomed || !ScreenGrabber.isAllowed) || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
             if ProcessInfo.processInfo.environment["PLUCK_QUIET"] == nil { Windows.shared.showWelcome() }
             #else
@@ -42,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Once per version of macOS, and out of the way of starting up.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { EmojiTable.makeIfMissing() }
         Updater.shared.start()
+        Desk.shared.open()
         #if DEBUG
         Rehearsal.runIfAsked()
         #endif
@@ -49,21 +51,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Opening the app a second time is how people look for it when the icon is hidden or lost behind the notch.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if Desk.shared.isOpening { return true }
+        Desk.shared.wasUsed()
         if !hasVisibleWindows { Windows.shared.showSettings() }
         return true
     }
 
+    /// Started for a file that somebody chose to open. macOS hands it over before the start is finished.
+    private var hasFiles = false
     func application(_ application: NSApplication, open urls: [URL]) {
         let files = urls.filter(\.isFileURL)
+        hasFiles = true
+        // As a picture it would give its first page alone.
+        if files.contains(where: ImageFile.holdsPages), Windows.shared.showFiles(SheetDesk(files)) { return }
         guard files.count > 1 else { return files.first.map(readFile) ?? () }
         CaptureController.shared.read(files.map { url in { ImageFile.load(url) } })
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { Windows.shared.isQuitting = true; return .terminateNow }
-    func applicationWillTerminate(_ notification: Notification) { History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop() }
+    func applicationWillTerminate(_ notification: Notification) { Desk.shared.close(); History.shared.flush(); Updater.shared.sweep(); Sharing.shared.stop(); Self.leaveAtOnce() }
+    /// Otherwise macOS would clear away what ONNX Runtime relies on while a page is still being read, and quitting would end in a crash. Asked for last, so it
+    /// comes first, when AppKit is done with everything.
+    private static func leaveAtOnce() { atexit { fflush(nil); _exit(0) } }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func perform(_ action: Action) {
+        Desk.shared.wasUsed()
         switch action {
         case .capture: CaptureController.shared.begin()
         case .capturePasting: CaptureController.shared.begin(Intent(pastesInto: NSWorkspace.shared.frontmostApplication?.processIdentifier))
@@ -123,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === phones { return PhoneMenu.add(to: menu) }
         guard menu === statusMenu else { return }
+        Desk.shared.wasUsed()
         menu.removeAllItems()
         func row(_ icon: Icon, _ ink: NSColor?) -> NSImage { icon.image(.regular, ink, canvas: NSSize(width: 26, height: 18)) }
         /// The one everyday action is twice as tall, and the only one between crop marks.
@@ -166,9 +180,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             enlarge(menu.items.last!, Icon.text.image(.condensed, Ink.cyan, marks: .small))
             menu.addItem(.separator())
         }
-        let read = submenu("OCR an Image", row(.picture, Ink.yellow))
-        add("From Clipboard", #selector(readClipboard), to: read)
-        add("From File…", #selector(chooseFile), to: read)
+        let read = submenu("Capture from File", row(.picture, Ink.yellow))
+        add("Browse…", #selector(chooseFile), to: read)
+        add("From Clipboard…", #selector(readClipboard), to: read)
         // The phones wait until this menu opens: asking for them takes a moment, and most people never need them.
         read.delegate = self
         phones = read
@@ -223,7 +237,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func capture() { afterMenu { CaptureController.shared.begin() } }
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
-    @objc private func readClipboard() { CaptureController.shared.readClipboardImage() }
+    @objc private func readClipboard() {
+        guard let desk = CaptureController.clipboardDesk(), Windows.shared.showFiles(desk) else { return ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil) }
+    }
     @objc private func copyEntry(_ item: NSMenuItem) { 
         guard let text = item.representedObject as? String else { return }
         Clipboard.copy(text)
@@ -247,14 +263,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func chooseFile() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
-        panel.message = "Choose an image to read the text from."
-        panel.prompt = "Read"
+        (panel.allowedContentTypes, panel.allowsMultipleSelection) = ([.image, .pdf], true)
+        panel.message = "Choose pictures or PDFs. Which pages and parts of them are read comes next."
+        panel.prompt = "Open"
         Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
-        defer { Focus.giveBack() }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        readFile(url)
+        guard panel.runModal() == .OK, Windows.shared.showFiles(SheetDesk(panel.urls)) else {
+            if !panel.urls.isEmpty, panel.url != nil { ResultCard.shared.show(.failure("It can’t be opened", "Choose a picture or a PDF"), near: nil) }
+            return Focus.giveBack()
+        }
     }
 
     /// macOS asks who would take a picture from a phone.
@@ -267,18 +284,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// macOS doesn't promise on which thread the picture arrives.
     nonisolated func readSelection(from board: NSPasteboard) -> Bool {
-        let pages = ImageFile.pages(on: board)
-        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { read(pages) } } }
-        return MainActor.assumeIsolated { read(pages) }
+        let found = ImageFile.data(on: board)
+        guard Thread.isMainThread else { return DispatchQueue.main.sync { MainActor.assumeIsolated { take(found) } } }
+        return MainActor.assumeIsolated { take(found) }
     }
 
-    private func read(_ pages: [() -> CGImage?]) -> Bool {
-        guard !pages.isEmpty else {
-            ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
-            return false
-        }
-        CaptureController.shared.read(pages)
-        return true
+    private func take(_ found: Data?) -> Bool {
+        if let found, Windows.shared.showFiles(SheetDesk(found, "From iPhone or iPad")) { return true }
+        ResultCard.shared.show(.failure("Image can’t be opened", "Try taking it again"), near: nil)
+        return false
     }
 
     private func readFile(_ url: URL) {

@@ -4,11 +4,13 @@ import PluckCore
 /// The extra reader for handwriting and for scripts that Pluck's own model doesn't know, for whoever has downloaded it.
 /// It runs in a program of its own (Sources/Scribe) that ends with its answer, and the 2 GB it needs go with it.
 enum ExtraReader {
-    static var isOn: Bool { Preferences.shared.usesExtraReader && Parcel.handwriting.isHere }
+    static var isOn: Bool { (forNow?.isOn ?? Preferences.shared.usesExtraReader) && Parcel.handwriting.isHere }
+    /// What the command for Terminal was asked for, this one time. The app never sets it.
+    nonisolated(unsafe) static var forNow: (isOn: Bool, model: Model)?
 
     /// The small model is less sure of everything. Measured on 470 pictures: with these, no English, code or European text
     /// from a screen is taken for handwriting, by either model.
-    static var limit: Float { Preferences.shared.model == .fast ? 0.88 : 0.95 }
+    static var limit: Float { (forNow?.model ?? Preferences.shared.model) == .fast ? 0.88 : 0.95 }
 
     #if DEBUG
     static var last: Double?
@@ -95,6 +97,7 @@ extension Result {
         if let text = await text, let better = page.replaced(by: text) {
             earlier.append(page)
             page = better
+            isRetold = true
         }
     }
 }

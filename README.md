@@ -55,8 +55,8 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 | Capture and paste where your cursor is | set a shortcut under Settings, Shortcuts, **Capture and Paste** |
 | Copy a formula as LaTeX | Settings, Text, download **Formulas** (59 MB), and give **Capture Formula** a shortcut |
 | Capture without saving it | menu bar, **Capture Without Saving**, or set a shortcut |
-| Read a picture | menu bar, **OCR an Image**, or open it with Pluck |
-| Read paper with your iPhone or iPad | menu bar, **OCR an Image**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
+| Read a picture or a PDF | menu bar, **Capture from File**, then choose pages or draw boxes, or press <kbd>Return</kbd> for all of it. From the Finder, **Open With**, Pluck: a picture is read at once, and a PDF opens the same window |
+| Read paper with your iPhone or iPad | menu bar, **Capture from File**, **From iPhone or iPad**. Both need Bluetooth and Wi-Fi on, and the same Apple Account |
 
 <img src="docs/images/clean-up.png" alt="The Clean Up pane in Settings, with an example before and after" width="430" align="right">
 
@@ -74,7 +74,28 @@ Shortcuts, language, notification, sound, line breaks, code indentation and QR c
 
 <img src="docs/images/history.png" alt="The History window: captures by day at the left, one of them pinned, and the text of one at the right with tools above it" width="100%">
 
-There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read picture.png`
+### In Terminal
+
+All of Pluck works from Terminal too, for scripts and the Shortcuts app. To set it up, press **Set Up** in Settings, Terminal, where all the commands are too. Or paste this in Terminal once:
+
+```bash
+sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Resources/pluck /usr/local/bin/pluck
+```
+
+| Type | To get |
+|---|---|
+| `pluck picture.png` | the text of a picture, or of a PDF with all its pages |
+| `pluck book.pdf --pages 2-5` | only some of its pages |
+| `pluck Scans -o Texts/` | every picture in a folder, and a text file for each |
+| `pluck scan.pdf -o new.pdf` | a PDF with text you can search and select. Also `.md`, `.csv` and `.json` |
+| `pluck watch ~/Desktop` | each new screenshot, as it comes |
+| `curl -s https://… \| pluck` | the text of a picture from another command |
+| `pluck capture` | an area you select on the screen |
+| `pluck history` | what you captured, after Touch ID or your password |
+| `pluck settings` | every setting, to see and to change |
+| `pluck update`, `pluck models` | the newest version, and the extra readers |
+
+`pluck help` shows the rest, and **Open Guide** in the same tab writes the command for you. Reading a file uses the settings of the app, and leaves your clipboard and history alone unless you add `--copy` or `--save`.
 
 ## What it reads
 
@@ -87,7 +108,11 @@ There's a command line too: `/Applications/Pluck.app/Contents/MacOS/Pluck --read
 | Greek | |
 | Arabic | Arabic, Persian, Urdu |
 | Devanagari | Hindi, Marathi, Nepali |
-| Thai, Tamil, Telugu | |
+| Bengali | Bengali, Assamese |
+| Gujarati, Punjabi, Odia | |
+| Tamil, Telugu, Kannada, Malayalam | |
+| Hebrew, Georgian | |
+| Thai | |
 
 It works out the script line by line, so mixed pages are fine. You can also fix one in Settings.
 
@@ -95,9 +120,9 @@ Symbols come through as well: ⌘ ⌥ ⇧ ⌃ and the other keys, ✓ ✗ ★ �
 
 Emoji are read by comparing them with the Mac's own, so 🎉 comes out as 🎉. Pictures made of Braille dots are copied dot for dot.
 
-**Not yet:** Hebrew, Bengali, Punjabi, Gujarati and Georgian. Pluck tells you when it meets one of them. Emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
+**Weak spots:** emoji drawn by other apps, such as Discord's, and very small ones are often missed. The Fastest model doesn't read Japanese.
 
-**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Hebrew and Punjabi, and Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
+**Handwriting:** so-so as it comes, about 11 wrong letters in 100. **Better handwriting** under Settings, Text downloads an extra reader (PaddleOCR-VL, 1.8 GB) that brings it down to 3 or 4. It also reads Persian far better. Pluck uses it only where it isn't sure, and it takes a few seconds there.
 
 ## How it compares
 

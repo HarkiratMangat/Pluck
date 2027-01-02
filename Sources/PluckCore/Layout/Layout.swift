@@ -7,6 +7,8 @@ public struct TextOptions: Equatable {
     public var keepIndentation = true
     public var tables = TableStyle.text
     public var polish = Polish()
+    /// For a Markdown file: code goes between two lines of ```.
+    public var fencesCode = false
     public init() {}
 }
 
@@ -19,8 +21,8 @@ public enum TableStyle: String, CaseIterable, Sendable {
 /// Everything found in one image, in reading order.
 public struct Page {
     public private(set) var lines: [TextLine]
-    /// Set when most of the text is in a script no model here can read, such as "hebrew". The lines are then guesses.
-    public internal(set) var unreadable: String?
+    /// The size of the picture, when it was upside down. The lines then lie on it as if it had been turned round.
+    public internal(set) var turnedIn: CGSize?
     private var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
 
     public init(_ found: [TextLine]) {
@@ -44,7 +46,6 @@ public struct Page {
         blocks = pages.flatMap(\.blocks)
         let drawings = pages.compactMap(\.drawn)
         drawn = drawings.isEmpty ? nil : drawings.joined(separator: "\n")
-        unreadable = pages.allSatisfy { $0.unreadable != nil } ? pages.first?.unreadable : nil
     }
 
     public var isEmpty: Bool { lines.isEmpty }
@@ -104,7 +105,7 @@ public struct Page {
     // MARK: Text
 
     public func text(_ options: TextOptions = TextOptions()) -> String {
-        ([drawn] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
+        ([drawn.map { options.fencesCode ? Self.fenced($0) : $0 }] + blocks.map { Self.written($0, options) }).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: options.keepLineBreaks ? "\n" : "\n\n")
     }
 
     /// Whether `text` writes any of this down as a table.
@@ -112,10 +113,26 @@ public struct Page {
         options.tables != .text && blocks.contains { !($0.count > 1 && Self.monospacedAdvance($0) != nil) && Table(in: $0) != nil }
     }
 
+    /// Only the tables: each one row by row, cell by cell.
+    public func tables(_ polish: Polish) -> [[[String]]] {
+        func all(_ rows: [[TextLine]]) -> [[[String]]] {
+            guard !(rows.count > 1 && Self.monospacedAdvance(rows) != nil), let table = Table(in: rows) else { return [] }
+            return [table.rows(isLeftwards: Self.readsLeftwards(rows)) { polish.apply(toCell: $0) }] + all(Array(rows[table.range.upperBound...]))
+        }
+        return blocks.flatMap(all)
+    }
+
+    private static func fenced(_ code: String) -> String {
+        // As many as it takes to be more than in the code itself.
+        var fence = "```"
+        while code.contains(fence) { fence += "`" }
+        return "\(fence)\n\(code)\n\(fence)"
+    }
+
     private static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
         let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
         func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
-        guard options.tables != .text, !isCode, let table = Table(in: rows) else { return plain(rows) }
+        guard options.tables != .text, !isCode, let table = Table(in: rows) else { return isCode && options.fencesCode ? fenced(plain(rows)) : plain(rows) }
         // There may be a heading above the table, and more below it.
         let above = Array(rows[..<table.range.lowerBound]), below = Array(rows[table.range.upperBound...])
         func gap(at i: Int) -> String {
@@ -194,10 +211,10 @@ public struct Page {
         return a.isEmpty || wide(a.last) && wide(b.first) ? "" : " "
     }
 
-    /// Arabic pages run from right to left: the first piece of a row is the rightmost.
+    /// Arabic and Hebrew pages run from right to left: the first piece of a row is the rightmost.
     private static func readsLeftwards(_ rows: [[TextLine]]) -> Bool {
         let all = rows.flatMap { $0 }
-        return all.filter { Script.arabic.appears(in: $0.text) }.count * 2 > all.count
+        return all.filter { Bidi.appears(in: $0.text) }.count * 2 > all.count
     }
 
     static func median(_ values: [CGFloat]) -> CGFloat {

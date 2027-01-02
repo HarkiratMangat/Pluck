@@ -344,12 +344,12 @@ struct ShortcutsPane: View {
                         ShortcutField(action: action)
                     } label: {
                         Text(action.title)
-                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.quit)) }
+                        if let warning = warning(for: action) { Text(warning).font(.system(size: 11)).foregroundStyle(Color(nsColor: Ink.redWords)) }
                         else if action == .capturePasting {
                             let waits = preferences.shortcuts[action] != nil && !canPaste
                             HStack(spacing: 4) {
                                 Text(waits ? "Needs Accessibility to paste." : "Types the text where your cursor is.").foregroundStyle(Ink.detail)
-                                if waits { Button("Allow…") { SharedWords.request() }.buttonStyle(.link).hint("macOS lets Pluck press ⌘V for you only with this permission.") }
+                                if waits { LinkButton("Allow…") { SharedWords.request() }.hint("macOS lets Pluck press ⌘V for you only with this permission.") }
                             }
                             .lineLimit(1)
                             .font(.system(size: 11))
@@ -555,7 +555,7 @@ private struct ParcelRow<Ready: View>: View {
 private struct HandwritingRow: View {
     @ObservedObject private var preferences = Preferences.shared
     var body: some View {
-        ParcelRow(name: "Better handwriting", offer: "Reads messy writing better. Adds Hebrew.", from: "Hugging Face", what: "the extra reader", download: .shared) {
+        ParcelRow(name: "Better handwriting", offer: "Reads messy writing and Persian better.", from: "Hugging Face", what: "the extra reader", download: .shared) {
             Toggle(isOn: $preferences.usesExtraReader) { Labelled("Better handwriting", "Steps in when writing is hard to read. Takes a few seconds.") }
         }
     }
@@ -730,7 +730,7 @@ private struct ConnectionPill: View {
             }
         }
         .buttonStyle(Look(ink: ink, isOver: isOver)).onHover { isOver = $0 }
-        .animation(.easeOut(duration: 0.08), value: isOver)
+        .hoverFade(isOver)
         .hint(isOff ? Hint(name: "Connections", state: "Off", ink: Ink.grey, text: "Pluck makes no connections at all. Links still open in your browser.", click: "Click to allow connections again.")
             : Hint(name: "Connections", state: "Allowed", ink: Ink.link, text: "Pluck only goes online when you choose to update or download extra models.", click: "Click to go off the grid."))
         .accessibilityLabel(isOff ? "Off the grid" : "Connections allowed").accessibilityAddTraits(.isToggle)
@@ -773,7 +773,7 @@ private struct ConnectionPill: View {
                 }
                 .buttonStyle(Look(ink: Color(nsColor: p.ink), isOver: over == p.id))
                 .onHover { inside in if inside { over = p.id } else if over == p.id { over = nil } }
-                .animation(.easeOut(duration: 0.08), value: over)
+                .hoverFade(over == p.id)
                 .accessibilityLabel("\(p.name). \(p.state).").hint(Hint(name: p.name, state: p.state, ink: p.ink, text: p.says, click: p.click))
             }
         }

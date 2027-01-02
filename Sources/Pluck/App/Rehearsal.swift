@@ -166,15 +166,17 @@ enum Rehearsal {
             board.declareTypes([url.pathExtension == "pdf" ? .pdf : .init("public.\(url.pathExtension)")], owner: nil)
             if let data = try? Data(contentsOf: url) { board.setData(data, forType: board.types![0]) }
             print("phone taken \((NSApp.delegate as? AppDelegate)?.readSelection(from: board) ?? false)")
+            // As Return would, in the window that opened.
+            Windows.shared.fileDesk?.copy { _ in }
             board.releaseGlobally()
-        case "phonemenu": // what OCR an Image offers when it opens, how long that takes, and what it leaves in memory
+        case "phonemenu": // what Capture from File offers when it opens, how long that takes, and what it leaves in memory
             guard let menu = (NSApp.delegate as? AppDelegate)?.statusMenu else { return print("no menu") }
             func size() -> Int { var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint / 1_048_576) }
             for turn in 1...3 {
                 var t = CFAbsoluteTimeGetCurrent(); let before = size()
                 menu.delegate?.menuNeedsUpdate?(menu)
                 let first = (CFAbsoluteTimeGetCurrent() - t) * 1000
-                guard let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu else { return print("no submenu") }
+                guard let read = menu.items.first(where: { $0.title == "Capture from File" })?.submenu else { return print("no submenu") }
                 t = CFAbsoluteTimeGetCurrent()
                 read.delegate?.menuNeedsUpdate?(read); read.delegate?.menuNeedsUpdate?(read)
                 print("phonemenu \(turn): menu \(String(format: "%.1f", first)) ms, phones \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - t) * 1000)) ms, \(before) to \(size()) MB, \(read.items.map(\.title)), devices \(read.items.last?.submenu?.items.filter { $0.action != nil && !$0.isEnabled }.count ?? 0), actions \(Set(read.items.last?.submenu?.items.filter(\.isEnabled).map(\.title) ?? []).sorted()), main menu \(NSApp.mainMenu?.items.count ?? 0), inside \(read.items.last?.submenu?.items.map(\.title) ?? [])")
@@ -248,7 +250,7 @@ enum Rehearsal {
                     let mine = (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).filter { $0[kCGWindowOwnerPID as String] as? Int32 == getpid() && ($0[kCGWindowLayer as String] as? Int ?? 0) > 100 }
                     print("menus \(mine.compactMap { ($0[kCGWindowNumber as String] as? Int).map(String.init) }.joined(separator: ","))"); fflush(stdout)
                 }
-                if ticks == end, let read = menu.items.first(where: { $0.title == "OCR an Image" })?.submenu {
+                if ticks == end, let read = menu.items.first(where: { $0.title == "Capture from File" })?.submenu {
                     func tree(_ m: NSMenu, _ depth: Int) { for i in m.items { print("tree \(String(repeating: "  ", count: depth))\(i.isSeparatorItem ? "---" : i.title)\(i.isEnabled ? "" : " (off)")\(i.image == nil ? "" : " (icon)")"); i.submenu.map { tree($0, depth + 1) } } }
                     tree(read, 0); print("tree window \(NSApp.windows.filter { $0.isVisible }.map(\.windowNumber))"); fflush(stdout)
                 }
@@ -280,6 +282,8 @@ enum Rehearsal {
             for flags in [NSEvent.ModifierFlags.shift, .option, []] {
                 let panel = OverlayPanel(screen: NSScreen.screens[0], frozen: nil)
                 panel.surface.delegate = listener
+// A key that somebody really holds down meanwhile would count as one from before.
+                panel.surface.flagsChanged(with: NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!)
                 panel.surface.flagsChanged(with: NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!)
                 func mouse(_ t: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent { NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: panel.frame.height - y), modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
                 panel.surface.mouseDown(with: mouse(.leftMouseDown, 100, 100))
@@ -309,7 +313,7 @@ enum Rehearsal {
             result.join(seen)
             print("macOS: \(MacReader.shared.last?.rawValue ?? "none") \(seen.count) lines \(String(format: "%.2f", took)) s")
             print("together: \(result.text(TextOptions()).replacingOccurrences(of: "\n", with: " / "))")
-        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as OCR an Image. The middle one of fifteen
+        case "speed": // speed file: milliseconds to read it, by Pluck's model alone, as a capture, and as Capture from File. The middle one of fifteen
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
             let model = Preferences.shared.model, whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
             for _ in 0..<2 { _ = await MacReader.shared.look(at: image) }
@@ -330,16 +334,13 @@ enum Rehearsal {
             let middle = times.map { Int($0.sorted()[$0.count / 2] * 1000) }, least = times.map { Int($0.min()! * 1000) }
             print("speed: alone \(middle[0]), capture \(middle[1]), picture \(middle[2]) ms; at best \(least[0]), \(least[1]), \(least[2])")
         case "alone": // alone file.pdf: what Pluck's own model reads on each page, without macOS
-            let board = NSPasteboard.withUniqueName()
-            defer { board.releaseGlobally() }
-            board.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1...].joined(separator: " "))), forType: .pdf)
-            for page in ImageFile.pages(on: board) { if let image = page() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
+            for sheet in SheetDesk([URL(fileURLWithPath: words[1...].joined(separator: " "))]).sheets { if let image = sheet.draw() { print("alone:", (try? await Reader.shared.read(image, model: Preferences.shared.model, language: .automatic, codes: false))?.text(TextOptions()).replacingOccurrences(of: "\n", with: " ") ?? "failed") } }
         case "looks": // looks file: the picture as a screen, read by drawing an area. Who was asked, and how long it took
             guard let image = ImageFile.load(URL(fileURLWithPath: words[1...].joined(separator: " "))) else { return print("not read") }
             (MacReader.shared.last, ExtraReader.last) = (nil, nil)
             let start = CFAbsoluteTimeGetCurrent(), text = await CaptureController.shared.rehearse(image, CGRect(x: 0, y: 0, width: image.width, height: image.height), scale: 1)?.text(TextOptions()) ?? "failed"
             print("capture: \(text.replacingOccurrences(of: "\n", with: " / "))  macOS \(MacReader.shared.last?.rawValue ?? "not asked"), \(ExtraReader.last == nil ? "extra not asked" : "extra asked"), \(String(format: "%.2f", CFAbsoluteTimeGetCurrent() - start)) s")
-        case "all": // all folder out.json [captures]: reads folder/set/* the way OCR an Image or a capture does, for scoring
+        case "all": // all folder out.json [captures]: reads folder/set/* the way Capture from File or a capture does, for scoring
             let folder = URL(fileURLWithPath: words[1]), files = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("files.json")))) as? [[String: Any]] ?? []).compactMap { $0["file"] as? String }
             var results: [[String: Any]] = []
             for name in files {
@@ -492,7 +493,7 @@ enum Rehearsal {
             let messages: [ResultCard.Message] = [.copied(prosaic, .text, isKept: true), .copied(Entry(text: link.absoluteString), .link(link), isKept: true), .copied(Entry(text: "ferry@example.com"), .email(mail), isKept: true),
                 .copied(prosaic, .lastArea, isKept: true), .copied(prosaic, .table(.csv), isKept: true), .copied(Entry(text: "WIFI:harbor"), .code, isKept: true), .copied(prosaic, .added, isKept: true), .copied(prosaic, .image, isKept: true),
                 .copied(prosaic, .text, isKept: false, isPrivate: true), .working, .nothing, .failure("No image on the clipboard", "Copy a picture first"), .failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"),
-                .failure("Hebrew can’t be read yet", "Settings lists the languages Pluck reads"), .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
+                .note("Pluck 1.1.0 installed", "Settings and history kept", .done, Ink.green), .note("Old history can’t be opened", "This Mac no longer has its key. New captures are saved.", .failure, Ink.red)]
             for message in messages {
                 let state = ResultCard.State(); state.isShown = true; state.message = message
                 let panel = NSPanel(contentRect: NSRect(x: stage.minX + x, y: y, width: CardView.room.width, height: CardView.room.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -555,8 +556,15 @@ enum Rehearsal {
                 stage.pointer(at: NSPoint(x: 500, y: 200)); try? await Task.sleep(for: .milliseconds(300)); print("back", stage.rehearse(2)); stage.toggleSidebar(); print("shown", stage.rehearse(2))
             default: print("no such thing")
             }
+        case "over": // over x y: what lies there in the window of the files, from the top down
+            guard let w = NSApp.windows.first(where: { $0.title == "Choose What to Read" }), let frame = w.contentView?.superview else { return print("no window") }
+            w.contentView?.layoutSubtreeIfNeeded()
+            var hit = frame.hitTest(frame.convert(NSPoint(x: Double(words[1])!, y: w.frame.height - Double(words[2])!), from: nil)), chain: [String] = []
+            print("moves the window:", hit?.mouseDownCanMoveWindow ?? false)
+            while let h = hit { chain.append("\(type(of: h))".prefix(48).description); hit = h.superview }
+            print("there:", chain.joined(separator: " < "))
         case "hits": // hits settings|history: which view would get a click at the places of the buttons at the top
-            words[1] == "history" ? Windows.shared.showHistory() : Windows.shared.showSettings(.general)
+            words[1] == "history" ? Windows.shared.showHistory() : words[1] == "guide" ? Windows.shared.showGuide() : Windows.shared.showSettings(.general)
             guard let w = words[1] == "history" ? Windows.shared.desk.stage?.window : NSApp.windows.first(where: { $0.title == "Settings" }), let frame = w.contentView?.superview else { return print("no window") }
             w.contentView?.layoutSubtreeIfNeeded()
             print("buttons", [NSWindow.ButtonType.closeButton, .zoomButton].map { w.standardWindowButton($0).map { b in let r = b.convert(b.bounds, to: nil); return "\(Int(r.minX)),\(Int(w.frame.height - r.maxY)) \(Int(r.width))" } ?? "none" })
@@ -679,7 +687,7 @@ enum Rehearsal {
             }
             for round in ["first", "again"] {
                 var times: [String] = []
-                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .updates, .about, .general] {
+                for pane in [SettingsPane.text, .cleanUp, .history, .shortcuts, .terminal, .updates, .about, .general] {
                     try? await Task.sleep(for: .milliseconds(250))
                     let t = CFAbsoluteTimeGetCurrent()
                     place.pane = pane
@@ -715,6 +723,88 @@ enum Rehearsal {
                 }
                 print("pane \(pane.rawValue) \(Int(host.view.bounds.width)) x \(Int(host.view.bounds.height)), needs \(Int(host.view.fittingSize.width)) x \(Int(host.view.fittingSize.height))")
             }
+        case "showguide": Windows.shared.showGuide()
+        case "guide": // guide file dark|light topic [what [to [more,more]]] [width height]: the guide as a picture, without a window on screen
+            let place = GuidePlace(), t = Int(words[3])!
+            place.choose(t)
+            if words.count > 4 { place.pick(words[4]) }
+            if words.count > 5, words[5] != "-" { place.pick(words[5]) }
+            if words.count > 6, words[6] != "-" { words[6].split(separator: ",").forEach { place.pick(String($0)) } }
+            if let typed = ProcessInfo.processInfo.environment["PLUCK_TYPED"] { place.type(typed) }
+            let size = words.count > 8 ? NSSize(width: Double(words[7])!, height: Double(words[8])!) : GuideView.usual, host = NSHostingController(rootView: GuideView(place: place))
+            host.sizingOptions = []
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.appearance = NSAppearance(named: words[2] == "dark" ? .darkAqua : .aqua); window.contentViewController = host; window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(250))
+            host.view.layoutSubtreeIfNeeded()
+            if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1])) }
+        case "names": // names folder: drops each file there on the guide whose name has a control character, and says whether one got in
+            let odd = (try? FileManager.default.contentsOfDirectory(atPath: words[1]))?.filter { !Guide.isHarmless($0) } ?? []
+            var refused = 0, inside = 0
+            for name in odd { let place = GuidePlace(); _ = place.take([URL(fileURLWithPath: words[1] + "/" + name)]); if place.text[0].contains("rm x") || !Guide.isHarmless(place.text[0]) { inside += 1 } else { refused += 1 } }
+            print("\(refused) refused, \(inside) in a command")
+        case "shut": NSApp.windows.filter { $0.title == words[1...].joined(separator: " ") }.forEach { $0.close() }
+        case "clip": Place.clipboard.clearContents(); Place.clipboard.setData(try? Data(contentsOf: URL(fileURLWithPath: words[1])), forType: .png)
+        case "desk": print("window: \(Windows.shared.fileDesk.map { $0.summary.title } ?? "none")")
+        case "sheets": // sheets file,file|clipboard op op …: opens the window to choose what to read, and does in it what somebody would
+            guard let desk = words[1] == "clipboard" ? CaptureController.clipboardDesk() : SheetDesk(words[1].split(separator: ",").map { URL(fileURLWithPath: String($0)) }), Windows.shared.showFiles(desk) else { return print("sheets: nothing to read") }
+            func settle() async { await wait(30) { !desk.isReading } }
+            for op in words.dropFirst(2) {
+                let two = op.split(separator: "=", maxSplits: 1).map(String.init), v = two.count > 1 ? two[1] : ""
+                switch two[0] {
+                case "tick": desk.tick(Int(v)! - 1)
+                case "now": desk.show(Int(v)! - 1)
+                case "pages": print("pages \(v): \(desk.choose(v))")
+                case "box": let n = v.split(separator: ",").map { Double($0)! }; desk.add(CGRect(x: n[1], y: n[2], width: n[3], height: n[4]), on: Int(n[0]) - 1)
+                case "unbox": let n = v.split(separator: ",").map { Int($0)! }; desk.remove(n[1] - 1, on: n[0] - 1)
+                case "all": desk.chooseAll()
+                case "none": desk.chooseNone()
+                case "join": desk.joinsLines.toggle()
+                case "unlock": print("unlocked \(desk.unlock(v))")
+                case "say": print("summary: \(desk.summary.title) | \(desk.summary.detail) | pages \(desk.pages) | now \(desk.now + 1) of \(desk.sheets.count) | \(desk.problem ?? desk.gap ?? "no problem")")
+                case "text": await settle(); print("text: [\(desk.text.replacingOccurrences(of: "\n", with: "¶"))] later \(desk.later)")
+                case "copy": var end: Bool?; desk.copy { end = $0 }; await wait(desk.chosen.isEmpty ? 0.3 : 60) { end != nil }; print("copied \(end.map(String.init) ?? "never"): [\((Place.clipboard.string(forType: .string) ?? "").replacingOccurrences(of: "\n", with: "¶"))]")
+                case "save": let n = v.split(separator: ":", maxSplits: 1).map(String.init); var end: Bool?; desk.save(Keep.Kind(rawValue: n[0])!, to: URL(fileURLWithPath: n[1])) { end = $0 }; await wait(60) { end != nil }; print("saved \(end.map(String.init) ?? "never")")
+                case "ahead": await settle(); print("read \(desk.read.count)")
+                case "break": desk.broken = Int(v)! - 1
+                case "reads": print("read \(desk.reads) times")
+                case "shot": // shot=file:dark[:w:h]
+                    await settle()
+                    let n = v.split(separator: ":").map(String.init), size = n.count > 3 ? NSSize(width: Double(n[2])!, height: Double(n[3])!) : SheetsView.usual, host = NSHostingController(rootView: SheetsView(desk: desk) {})
+                    host.sizingOptions = []
+                    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+                    window.isReleasedWhenClosed = false; window.appearance = NSAppearance(named: n[1] == "dark" ? .darkAqua : .aqua); window.contentViewController = host; window.setContentSize(size)
+                    try? await Task.sleep(for: .milliseconds(900))
+                    if let map = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) { host.view.cacheDisplay(in: host.view.bounds, to: map); try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: n[0])) }
+                default: print("unknown \(op)")
+                }
+            }
+        case "typed": // typed file: each line as if typed in the guide, and what is chosen then. One that begins with + is a click, and one with < is a file dropped there
+            let place = GuidePlace()
+            for line in (try? String(contentsOfFile: words[1], encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [] {
+                if line.hasPrefix("+") { let w = line.dropFirst().split(separator: " ").map(String.init); if let n = Int(w[0]) { place.choose(n) } else { place.pick(w[0], w.count > 1 ? Array(w.dropFirst()) : nil) } } else if line.hasPrefix("<") { print("taken \(place.take(line.dropFirst().split(separator: " ").map { URL(fileURLWithPath: String($0)) }))") } else { place.type(line) }
+                let p = place.picks[place.topic], text = place.text[place.topic] as NSString
+                print("\(line) => \(text) | \(place.topic) \(p.what) \(p.to) \(p.more.sorted().joined(separator: ",")) | \(p.others.joined(separator: " ")) | \(place.values.map { text.substring(with: $0) }.joined(separator: " ~ ")) | \(place.problem[place.topic] ?? "ok")\(place.wish.map { " | selects " + text.substring(with: NSIntersectionRange($0.range, NSRange(location: 0, length: text.length))) } ?? "")")
+            }
+        case "guides": // everything the guide can write, with its answer on one line, and how much of the room below the command the longest answer takes
+            var longest = (0, 0)
+            for topic in Guide.topics { for p in topic.all {
+                let lines = topic.answer(p).components(separatedBy: "\n")
+                longest = (max(longest.0, lines.count), max(longest.1, lines.map(\.count).max()!))
+                let command = topic.command(p)
+                print("command: \(command)\t\(lines.joined(separator: "¶"))")
+                // And back again: what was written is understood as what was chosen.
+                let n = Guide.topics.firstIndex { $0.id == topic.id }!
+                do { let r = try Guide.read(command, now: (n, p)); if (r.topic, r.picks.what, r.picks.to, r.picks.more) != (n, p.what, topic.to.isEmpty ? "" : p.to, p.more) { print("misread: \(command) as \(r.picks.what) \(r.picks.to) \(r.picks.more)") } } catch { print("refused: \(command): \((error as? Complaint)?.text ?? "")") }
+            } }
+            var widest: (CGFloat, String) = (0, "")
+            func wide(_ s: String, _ font: NSFont) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+            for topic in Guide.topics { for way in topic.what + topic.to + topic.had + topic.more {
+                let w = wide(way.says, .systemFont(ofSize: 12)) + wide(way.typed.filter { $0 != "[" && $0 != "]" }, .monospacedSystemFont(ofSize: 11, weight: .regular)) + (way.menu == nil ? 0 : WayRow.chevron)
+                if w > widest.0 { widest = (w, way.says) }
+            } }
+            print("widest: \(widest.0 <= GuideView.room ? "fits" : "too wide"), \(Int(widest.0)) of \(Int(GuideView.room)), \(widest.1)")
+            print("longest: \(longest.0) of \(Guide.lines) lines, \(longest.1) of \(Guide.letters) letters")
         case "deactivate": NSApp.hide(nil)
         case "cut": // selections whose edges run through letters, on a made-up screen: in the middle, in a corner of the display, and beside a code
             let size = CGDisplayBounds(CGMainDisplayID()).size, scale: CGFloat = 2, words: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.black]
@@ -767,6 +857,7 @@ enum Rehearsal {
                     let host = NSHostingView(rootView: Group { switch pane {
                         case .general: GeneralPane()
                         case .shortcuts: ShortcutsPane()
+                        case .terminal: TerminalPane()
                         case .text: TextPane()
                         case .cleanUp: CleanUpPane()
                         default: HistoryPane()
@@ -812,6 +903,8 @@ enum Rehearsal {
             var left: [() -> NSWindow?] = []
             for pane in SettingsPane.allCases { Windows.shared.showSettings(pane); try? await Task.sleep(for: .milliseconds(150)) }
             Windows.shared.showHistory()
+            Windows.shared.showGuide()
+            if let dot = NSImage(named: NSImage.applicationIconName)?.tiffRepresentation { Windows.shared.showFiles(SheetDesk(dot, "x")) }
             try? await Task.sleep(for: .milliseconds(300))
             print("open \(footprint) MB")
             for w in NSApp.windows where w.styleMask.contains(.titled) { left.append { [weak w] in w }; if words[0] == "windowskept" { w.orderOut(nil) } else { w.close() } }
@@ -832,6 +925,13 @@ enum Rehearsal {
             if words[1] == "text" { ResultCard.shared.show(.copied(Entry(text: step.dropFirst(10).replacingOccurrences(of: "|", with: "\n")), .text, isKept: true), near: area) }
             else if words[1] == "none" { ResultCard.shared.show(.nothing, near: area) }
             else { ResultCard.shared.show(.working, near: area) }
+        case "knobs": print("wrong: \(Knobs.wrongStandards.joined(separator: ", "))")
+        case "terminal": // terminal [app]: what the tab says, copies and runs
+            let app = words.count > 1 ? words[1...].joined(separator: " ") : Bundle.main.bundlePath
+            print("state: \(InTerminal.state(of: app).rawValue)\nsetup: \(InTerminal.setup(for: app))")
+            InTerminal.groups.flatMap { $0.examples.flatMap { [$0] + $0.more } }.forEach { print("command: \($0.typed)") }
+            try? Data(InTerminal.script(for: app).utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "setup.command"))
+            try? Data(InTerminal.undoScript.utf8).write(to: URL(fileURLWithPath: NSTemporaryDirectory() + "unlink.command"))
         case "copy": Clipboard.copy(step.dropFirst(5).description)
         case "seed":
             for text in ["npm run build -- --watch", "Meeting moved to 3:45 PM on Thursday; bring the Q3 report.", "https://example.com/help?id=42", "func render(_ size: CGSize) -> CGImage? {\n    guard let ctx = makeContext(size) else { return nil }\n    return ctx.makeImage()\n}", "The ferry leaves at nine, so be at the pier by half past eight."] { History.shared.add(text) }
@@ -897,6 +997,10 @@ enum Rehearsal {
             let most = words[1].hasPrefix("+") ? (memoryAtFirst ?? 0) + UInt64(words[1].dropFirst())! : UInt64(words[1])!
             await wait(Double(words[2])!) { footprint <= most }
         case "windows": for w in NSApp.windows where w.isVisible { print("window \(w.windowNumber) \(type(of: w)) \(w.title) \(w.frame)") }
+        case "loading": // loads the small model over and over, so that quitting falls into it. `loading still` quits as if nothing waited for it
+            for _ in 0..<3 { Thread.detachNewThread { let place = Reader.directory(.fast); while true { autoreleasepool { _ = try? Engine(directory: place) } } } }
+            try? await Task.sleep(for: .milliseconds(150))
+            if words.last == "still" { exit(0) }
         case "quit": NSApp.terminate(nil)
         default: print("unknown step \(step)")
         }

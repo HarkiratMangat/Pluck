@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum SettingsPane: Int, CaseIterable, Identifiable {
-    case general, text, cleanUp, history, shortcuts, updates, about
+    case general, text, cleanUp, history, shortcuts, terminal, updates, about
     var id: Int { rawValue }
-    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "Updates", "About"][rawValue] }
-    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .update, .info][rawValue] }
-    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.teal, Ink.grey][rawValue]) }
+    var title: String { ["General", "Text", "Clean Up", "History", "Shortcuts", "Terminal", "Updates", "About"][rawValue] }
+    var icon: Icon { [.gear, .text, .cleanUp, .history, .shortcuts, .terminal, .update, .info][rawValue] }
+    var ink: Color { Color(nsColor: [Ink.cyan, Ink.yellow, Ink.green, Ink.violet, Ink.magenta, Ink.lime, Ink.teal, Ink.grey][rawValue]) }
 }
 
 @MainActor
@@ -80,6 +80,7 @@ struct SettingsView: View {
         case .cleanUp: CleanUpPane()
         case .history: HistoryPane()
         case .shortcuts: ShortcutsPane()
+        case .terminal: TerminalPane()
         case .updates: UpdatesPane()
         case .about: AboutPane()
         }
@@ -98,7 +99,7 @@ struct SidebarButton: View {
     var body: some View {
         Button(action: act) { IconView(.sidebar) }
             .buttonStyle(Style(isOver: isOver))
-            .onHover { isOver = $0 }
+            .onHover { isOver = $0 }.hoverFade(isOver)
             .keyboardShortcut("s", modifiers: [.control, .command])
             .hint(title + "  ⌃⌘S", .bottom, isSpoken: false).accessibilityLabel(title)
     }
@@ -162,7 +163,7 @@ private struct SettingsSidebar: View {
 
 /// A slip of paper cut to size, between crop marks. Under the pointer the marks stand a little open. Chosen, they close in on
 /// the slip, the way a camera finds its focus. Nothing travels from tab to tab: the marks are where the click is already.
-private struct SidebarRow: ButtonStyle {
+struct SidebarRow: ButtonStyle {
     var title: String, icon: Icon, ink: Color
     var isChosen: Bool, hasNews: Bool, isSmall: Bool
     /// The arrow keys are here.
@@ -211,15 +212,15 @@ private struct SidebarRow: ButtonStyle {
     private var isByKeys: Bool { NSApp.currentEvent?.type == .keyDown }
 }
 
-/// The same red pill as at the foot of the menu.
+/// The same red pill as at the foot of the menu: the red of the minus, and at rest a quieter one.
 struct QuitPill: ButtonStyle {
     @State private var isOver = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.quit)).fixedSize()
+        let ground = Color(nsColor: Ink.quitGround[configuration.isPressed ? 2 : isOver ? 1 : 0])
+        configuration.label.font(.system(size: 12)).foregroundStyle(Color(nsColor: Ink.remove)).fixedSize()
             .padding(.horizontal, 10).frame(height: 22)
-            .glassGround(Capsule(), tint: Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.45 : isOver ? 0.36 : 0.22),
-                         before: Capsule().fill(Color(nsColor: .systemRed).opacity(configuration.isPressed ? 0.40 : isOver ? 0.30 : 0.15)))
+            .glassGround(Capsule(), tint: ground, before: Capsule().fill(ground))
             .contentShape(Capsule())
-            .onHover { isOver = $0 }
+            .onHover { isOver = $0 }.hoverFade(isOver)
     }
 }

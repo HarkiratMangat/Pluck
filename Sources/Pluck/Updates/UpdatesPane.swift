@@ -56,7 +56,9 @@ struct UpdatesPane: View {
                 line.frame(height: 1)
                 Toggle(isOn: $preferences.checksWeekly) { Labelled("Check once a week", preferences.checksWeekly ? Updater.nextCheck() : "Pluck tells you when a new version is out.") }
                     .disabled(preferences.blocksInternet)
-                    .hint(preferences.blocksInternet ? ReaderDownload.whyNot : "A week after the last check, Pluck asks GitHub again. Nothing about you is sent.")
+                    .accessibilityHint(preferences.blocksInternet ? ReaderDownload.whyNot : "")
+                    // Only over the switch: a hint of the whole row stood in the middle of the tab, on the words above. The row says the rest itself.
+                    .overlay(alignment: .trailing) { Color.clear.frame(width: 38, height: 22).hint(Hint(text: preferences.blocksInternet ? ReaderDownload.whyNot : "", edge: .leading), isSpoken: false).allowsHitTesting(false) }
                     .padding(.horizontal, 12).frame(height: 48)
             }
             .background(.white.opacity(scheme == .dark ? 0.05 : 0.5))

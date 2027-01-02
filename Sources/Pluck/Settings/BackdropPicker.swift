@@ -30,23 +30,24 @@ struct BackdropPicker: View {
     }
 }
 
-/// Pressed, only the ring answers. The usual dimming thins every layer by itself, and the window behind shows through the one in front.
+/// Only the ring answers. The usual dimming thins every layer by itself, and the window behind shows through the one in front.
 private struct Tile: ButtonStyle {
     var backdrop: Backdrop
     var wallpaper: CGImage?
     var isOn: Bool
+    @State private var isOver = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous), ring = isOn ? 1 : configuration.isPressed ? 0.45 : 0
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous), ring = isOn ? 1 : configuration.isPressed ? 0.5 : isOver ? 0.25 : 0
         VStack(spacing: 5) {
             MiniDesk(backdrop: backdrop, wallpaper: wallpaper)
                 .frame(height: 66)
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
-                .overlay(shape.inset(by: -2.5).stroke(Color.accentColor, lineWidth: 2).opacity(ring).animation(.easeOut(duration: 0.12), value: ring))
+                .overlay(shape.inset(by: -2.5).stroke(Color.accentColor, lineWidth: 2).opacity(ring))
             configuration.label.font(.system(size: 11, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? .primary : Ink.detail)
         }
-        .contentShape(Rectangle())
+        .contentShape(Rectangle()).onHover { isOver = $0 }.hoverFade(isOver)
     }
 }
 
