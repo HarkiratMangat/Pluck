@@ -65,7 +65,7 @@ enum Knobs {
             flip("Text", "qr-codes", "Read QR codes", true, \.readsCodes),
             flip("Text", "exact-text", "Use exact text from apps", true, \.usesExactText) { $0 && !SharedWords.isAllowed ? "It needs Accessibility, in System Settings, Privacy & Security." : nil },
         ]
-        let names = ["leave-out-emoji", "leave-out-symbols", "leave-out-bullets", "leave-out-blank-lines", "plain-punctuation", "sentence-capitals", "calm-capitals"]
+        let names = ["leave-out-emoji", "leave-out-symbols", "leave-out-bullets", "leave-out-blank-lines", "plain-punctuation", "sentence-capitals", "calm-capitals", "leave-out-line-numbers", "leave-out-prompts", "leave-out-link-tracking", "leave-out-footnotes"]
         k += zip(names, Polish.switches).map { name, x in
             Knob(group: "Clean Up", name: name, says: x.name, choices: ["on", "off"], standard: "off", value: { onOff(p.polish[keyPath: x.path]) }, set: { p.polish[keyPath: x.path] = $0 == "on"; return nil })
         }
@@ -73,7 +73,7 @@ enum Knobs {
             choice("History", "keep", "How many captures to keep", "50", [("nothing", 0), ("10", 10), ("50", 50), ("200", 200)], \.historyLimit) { History.shared.trim() },
             choice("History", "delete-after", "Delete captures after days", "never", [("never", 0), ("1", 1), ("7", 7), ("30", 30)], \.historyDays) { History.shared.trim() },
             flip("History", "skip-passwords", "Skip passwords and keys", true, \.skipsSecrets),
-            flip("History", "skip-card-numbers", "Skip card numbers", true, \.skipsCards),
+            flip("History", "skip-card-numbers", "Skip card and bank account numbers", true, \.skipsCards),
             flip("History", "skip-one-time-codes", "Skip one-time codes", true, \.skipsCodes),
             flip("History", "hide-unsaved", "Hide unsaved captures from clipboard managers", true, \.hidesUnsaved),
             Knob(group: "History", name: "apps", says: "Save captures from every app except skip-apps, or only from only-apps", choices: ["except", "only"], standard: "except", value: { Exclusions.shared.appRule.rawValue }, set: { Exclusions.shared.appRule = .init(rawValue: $0)!; return nil }),

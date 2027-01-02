@@ -457,7 +457,9 @@ enum Delivery {
         board.writeObjects([item])
         Trace.mark("on the clipboard")
         NotificationCenter.default.post(name: .textDelivered, object: nil)
-        let entry = isKept ? History.shared.add(text) : Entry(text: text)
+        // After the text is on the clipboard, so that nobody waits for it.
+        let parts = result.parts(options)
+        let entry = isKept ? History.shared.add(text, parts: parts) : Entry(text: text, parts: parts)
         Chime.play(preferences.sound)
         // Nobody can see what a QR code says before it is typed, and in Terminal it could run. Such text is only copied.
         let outcome = result.codes.isEmpty ? intent.pastesInto.map(Paster.paste) : nil
@@ -467,6 +469,7 @@ enum Delivery {
             else if let link = entry.link { link.scheme == "mailto" ? .email(link) : .link(link) }
             else if result.isOnlyCode { .code }
             else if result.page.holdsTable(options) { .table(options.tables) }
+            else if let parts, parts.kind == .code { .program(parts.language) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image, .document: .document][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
         let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)

@@ -20,6 +20,7 @@ struct ReadJob {
         ("emoji", { $0.polish.removesEmoji = !$1 }), ("symbols", { $0.polish.removesSymbols = !$1 }), ("bullets", { $0.polish.removesBullets = !$1 }),
         ("blank-lines", { $0.polish.removesBlankLines = !$1 }), ("plain-punctuation", { $0.polish.plainPunctuation = $1 }),
         ("sentence-capitals", { $0.polish.capitalisesSentences = $1 }), ("calm-capitals", { $0.polish.calmsCapitals = $1 }),
+        ("line-numbers", { $0.polish.removesLineNumbers = !$1 }), ("prompts", { $0.polish.removesPrompts = !$1 }), ("link-tracking", { $0.polish.removesTracking = !$1 }), ("footnotes", { $0.polish.removesNotes = !$1 }),
         ("replacements", { if !$1 { $0.polish.replacements = [] } }),
     ]
 
@@ -55,7 +56,7 @@ struct ReadJob {
 
         keep = try Keep(typed, isWatching: origin == .watch)
         if let word = typed["tables"] {
-            guard let style = TableStyle(rawValue: word.lowercased()) else { throw Complaint(typed: "--tables can be text, tabs, csv or markdown") }
+            guard let style = TableStyle(rawValue: word.lowercased()) else { throw Complaint(typed: "--tables can be text, tabs, csv, markdown, bullets or json") }
             options.tables = style
         } else if keep.kind == .markdown { options.tables = .markdown }
         options.fencesCode = keep.kind == .markdown

@@ -74,7 +74,7 @@ final class Exclusions: ObservableObject {
         if hit == (phraseRule == .except) { return .phrase }
         let p = Preferences.shared
         if p.skipsSecrets, Sensitive.isSecret(text) { return .secret }
-        if p.skipsCards, Sensitive.hasCard(text) { return .card }
+        if p.skipsCards, Sensitive.hasCard(text) || Sensitive.hasAccount(text) { return .card }
         if p.skipsCodes, Sensitive.isCode(text) { return .code }
         return nil
     }
@@ -139,6 +139,17 @@ enum Sensitive {
             return sum % 10 == 0
         }
     }
+
+    /// A bank account number as most countries write it (IBAN). Each country has its length, and two digits check all the others.
+    static func hasAccount(_ text: String) -> Bool {
+        groups(text, #"(?<![A-Za-z0-9])[A-Z]{2}[0-9]{2}(?:[ \x{00A0}]?[A-Z0-9]){11,30}"#).contains { found in
+            let all = found.filter { !$0.isWhitespace }
+            guard let length = accounts[String(all.prefix(2))], all.count >= length else { return false }
+            let one = all.prefix(length)
+            return (one.dropFirst(4) + one.prefix(4)).reduce(0) { sum, c in let v = c.wholeNumberValue ?? Int(c.asciiValue ?? 65) - 55; return (sum * (v > 9 ? 100 : 10) + v) % 97 } == 1
+        }
+    }
+    private static let accounts: [String: Int] = ["AD": 24, "AE": 23, "AL": 28, "AT": 20, "AZ": 28, "BA": 20, "BE": 16, "BG": 22, "BH": 22, "BR": 29, "BY": 28, "CH": 21, "CR": 22, "CY": 28, "CZ": 24, "DE": 22, "DK": 18, "DO": 28, "EE": 20, "EG": 29, "ES": 24, "FI": 18, "FO": 18, "FR": 27, "GB": 22, "GE": 22, "GI": 23, "GL": 18, "GR": 27, "GT": 28, "HR": 21, "HU": 28, "IE": 22, "IL": 23, "IQ": 23, "IS": 26, "IT": 27, "JO": 30, "KW": 30, "KZ": 20, "LB": 28, "LI": 21, "LT": 20, "LU": 20, "LV": 21, "MC": 27, "MD": 24, "ME": 22, "MK": 19, "MR": 27, "MT": 31, "MU": 30, "NL": 18, "NO": 15, "PK": 24, "PL": 28, "PS": 29, "PT": 25, "QA": 29, "RO": 24, "RS": 22, "SA": 24, "SE": 24, "SI": 19, "SK": 24, "SM": 27, "TN": 24, "TR": 26, "UA": 29, "VA": 22, "XK": 20]
 
     static func isCode(_ text: String) -> Bool {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)

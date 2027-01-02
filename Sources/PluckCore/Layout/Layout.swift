@@ -130,7 +130,44 @@ public struct Page {
         return "\(fence)\(language)\n\(code)\n\(fence)"
     }
 
+    /// Code that has its lines counted beside it: the code alone, each line where it stood, and for each row its number. Nil for everything else.
+    static func counted(_ rows: [[TextLine]]) -> (code: [[TextLine]], numbers: [String?])? {
+        let texts = rows.map { $0[0].text.trimmingCharacters(in: .whitespaces) }
+        guard rows.count > 2, let counts = Polish.counts(texts) else { return nil }
+        let pitches = rows.flatMap { $0.compactMap(\.pitch) }
+        guard !pitches.isEmpty else { return nil }
+        let pitch = median(pitches)
+        let code = zip(rows, counts).map { row, n -> [TextLine] in
+            guard n != nil else { return row }
+            var first = row[0]
+            let rest = first.text.trimmingCharacters(in: .whitespaces).drop(while: \.isASCIIDigit).drop { $0 == " " }
+            if rest.isEmpty { return Array(row.dropFirst()) }
+            // Read in one go with its number. Its end is where it was, and every letter is as wide as the next.
+            let width = CGFloat(rest.count) * pitch
+            (first.text, first.pitch, first.bounds) = (String(rest), pitch, CGRect(x: first.bounds.maxX - width, y: first.bounds.minY, width: width, height: first.bounds.height))
+            return [first] + row.dropFirst()
+        }
+        guard code.filter({ !$0.isEmpty }).count > 1, monospacedAdvance(code.filter { !$0.isEmpty }) != nil else { return nil }
+        return (code, counts.map { $0.map(String.init) })
+    }
+
+    /// With its numbers, and still set in behind them. Without them it is code like any other.
+    static func numbered(_ code: [[TextLine]], _ numbers: [String?], _ options: TextOptions) -> String {
+        let full = code.filter { !$0.isEmpty }, advance = monospacedAdvance(full) ?? 1, left = full.map { $0[0].bounds.minX }.min() ?? 0, wide = numbers.map { $0?.count ?? 0 }.max() ?? 0
+        return zip(code, numbers).map { row, n in
+            let n = n ?? "", start = String(repeating: " ", count: wide - n.count) + n
+            guard let first = row.first else { return start }
+            let indent = options.keepIndentation ? max(0, Int(((first.bounds.minX - left) / advance).rounded())) : 0
+            return start + "  " + String(repeating: " ", count: indent) + row.map { $0.text.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
+        }.joined(separator: "\n")
+    }
+
     static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
+        if let (code, numbers) = counted(rows) {
+            if options.polish.removesLineNumbers { return written(code.filter { !$0.isEmpty }, options) }
+            let t = options.polish.apply(to: numbered(code, numbers, options), isCode: true)
+            return options.fencesCode ? fenced(t) : t
+        }
         let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
         func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
         guard options.tables != .text, !isCode, let table = Table(in: rows) else { return isCode && options.fencesCode ? fenced(plain(rows)) : plain(rows) }
@@ -183,9 +220,8 @@ public struct Page {
             let endedEarly = right - rows[i - 1].last!.bounds.maxX > height * 6 && ".!?:。！？：".contains(previous.last ?? " ")
             if gaps[i - 1] > usual * 1.35 || startsItem(next) || endedEarly {
                 result += (gaps[i - 1] > usual * 1.35 ? "\n\n" : "\n") + next
-            } else if previous.hasSuffix("-"), previous.dropLast().last?.isLetter == true, next.first?.isLowercase == true {
-                result.removeLast()
-                result += next
+            } else if let mended = Split.mended(previous, next) {
+                result = String(result.dropLast(previous.count)) + mended
             } else {
                 result += joiner(previous, next) + next
             }

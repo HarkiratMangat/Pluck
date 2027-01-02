@@ -376,6 +376,8 @@ final class Updater: ObservableObject {
           sleep 0.3
         done
         """, "sh", String(getpid()), home.path]
+        // It outlives Pluck, and nobody who started Pluck from Terminal should wait for it.
+        (wait.standardOutput, wait.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
         try? wait.run()
         NSApp.terminate(nil)
     }

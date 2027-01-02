@@ -138,6 +138,37 @@ func checkRest(_ tally: Tally) {
     var hungry = Polish()
     hungry.replacements = doubling
     expect("rules that feed each other stop growing", hungry.apply(to: "a").utf16.count <= 1_000_000)
+    tidy("whole words only", "cat concat cat's Cat", "dog concat dog's Cat") { $0.replacements = [.init(find: "cat", with: "dog", wholeWords: true)] }
+    tidy("any capitals", "Teh teh TEH other", "the the the othe") { $0.replacements = [.init(find: "teh", with: "the", anyCapitals: true), .init(find: "other", with: "othe", wholeWords: true, anyCapitals: true)] }
+    tidy("signs need no gap to be whole", "a(c)b (c)", "a©b ©") { $0.replacements = [.init(find: "(c)", with: "©", wholeWords: true)] }
+    tidy("nothing to find finds nothing", "abc", "abc") { $0.replacements = [.init(find: "", with: "x", wholeWords: true, anyCapitals: true)] }
+    tidy("tracking goes, the link stays", "https://harbor.example/news?id=7&utm_source=mail&utm_medium=x#top and https://harbor.example/?fbclid=Iw3.", "https://harbor.example/news?id=7#top and https://harbor.example/.") { $0.removesTracking = true }
+    tidy("a link without tracking stays as it is", "https://harbor.example/?q=utm_source&page=2, ok?a=b", "https://harbor.example/?q=utm_source&page=2, ok?a=b") { $0.removesTracking = true }
+    tidy("footnote numbers go, a reference stays", "The ferry sank.[12][3] It rose again[a] in 1921,[4] see [12] and x[1](y) [5]", "The ferry sank. It rose again in 1921, see [12] and x[1](y) [5]") { $0.removesNotes = true }
+    tidy("prompts go, money stays", "$ brew install pluck\nharkirat@mac ~ % ls -la\n(base) me@box:~/src$ git status\n$ 50 for two\n% of all", "brew install pluck\nls -la\ngit status\n$ 50 for two\nof all") { $0.removesPrompts = true }
+    let counted = "1 def greet(name):\n2     if not name:\n3         return \"Hello\"\n4\n5     return f\"Hello, {name}\""
+    tidy("line numbers go, and each line stays set in", counted, "def greet(name):\n    if not name:\n        return \"Hello\"\n\n    return f\"Hello, {name}\"") { $0.removesLineNumbers = true }
+    tidy("a shopping list keeps its numbers", "1 apple pie\n2 pears\n3 plums", "1 apple pie\n2 pears\n3 plums") { $0.removesLineNumbers = true }
+    // As the reader finds it: the numbers stand in a column of their own.
+    func coded(_ n: Int, _ text: String, _ at: CGFloat) -> [TextLine] {
+        [TextLine(text: "\(n)", confidence: 1, bounds: CGRect(x: 0, y: CGFloat(n) * 22, width: 8, height: 18))] + (text.isEmpty ? [] : [TextLine(text: text, confidence: 1, bounds: CGRect(x: 40 + at * 10, y: CGFloat(n) * 22, width: CGFloat(text.count) * 10, height: 18), pitch: 10)])
+    }
+    let gutter = Page(coded(1, "def greet(name):", 0) + coded(2, "if not name:", 4) + coded(3, "return \"Hello\"", 8) + coded(4, "", 0) + coded(5, "return f\"Hello, {name}\"", 4)), bare = "def greet(name):\n    if not name:\n        return \"Hello\"\n\n    return f\"Hello, {name}\""
+    var numberless = TextOptions()
+    numberless.polish.removesLineNumbers = true
+    expect("numbers beside code go", gutter.text(numberless) == bare, gutter.text(numberless))
+    let withNumbers = "1  def greet(name):\n2      if not name:\n3          return \"Hello\"\n4\n5      return f\"Hello, {name}\""
+    expect("numbered code is still set in", gutter.text() == withNumbers && gutter.parts(TextOptions()) == [.code(withNumbers, language: "Python")], gutter.text())
+    expect("and its language is known", gutter.parts(numberless) == [.code(bare, language: "Python")], "\(gutter.parts(numberless))")
+    let known: Set<String> = ["well", "known", "example", "up", "to"]
+    Split.isWord = { known.contains($0) }
+    var joining = TextOptions()
+    joining.keepLineBreaks = false
+    func wrapped(_ a: String, _ b: String) -> String { Page([a, b].enumerated().map { TextLine(text: $1, confidence: 1, bounds: CGRect(x: 0, y: CGFloat($0) * 22, width: 300, height: 18)) }).text(joining) }
+    expect("a word split at the end of a line is one again", wrapped("here is an exam-", "ple of it") == "here is an example of it", wrapped("here is an exam-", "ple of it"))
+    expect("two words keep their hyphen", wrapped("this is a well-", "known one") == "this is a well-known one" && wrapped("bring it up-", "to-date") == "bring it up-to-date", wrapped("this is a well-", "known one"))
+    Split.isWord = { _ in false }
+    expect("without a dictionary it is a split", wrapped("here is an exam-", "ple of it") == "here is an example of it")
     tidy("one loud word may be a name", "IKEA", "IKEA") { $0.calmsCapitals = true }
     tidy("plain quotes", "“It’s” 9–5…", "\"It's\" 9-5...") { $0.plainPunctuation = true }
     func agree(_ name: String, _ read: String, _ app: [String], _ want: String) {
@@ -326,6 +357,10 @@ func run() throws {
         let all: [Part] = [.text("Prices & sizes <today>\nfrom \"Harbor\"\n\nSecond paragraph"), .table([["Item", "Size", "Price"], ["Coffee | tea", "Small", "4.50"], ["Bagel", "", "3,20"]]), .code("def f(x):\n    return \"<\" if x else None", language: "Python"), .text("שלום עולם")]
         try WordFile.data(all).write(to: URL(fileURLWithPath: args[i + 1]))
         for p in [[all[1]], all] { for f in Form.allCases { if let w = p.written(as: f), !w.text.isEmpty { print("== \(f.rawValue)\n\(w.text)\(w.html.map { "\n-- html: \($0)" } ?? "")") } } }
+        return
+    }
+    if let i = args.firstIndex(of: "--pictures") {
+        for (n, line) in try String(contentsOfFile: args[i + 1], encoding: .utf8).split(separator: "\n").enumerated() { try Equation(String(line))?.png(scale: 2)?.write(to: URL(fileURLWithPath: args[i + 2]).appendingPathComponent("\(n + 1).png")) }
         return
     }
     if let i = args.firstIndex(of: "--equations") { for line in try String(contentsOfFile: args[i + 1], encoding: .utf8).split(separator: "\n") { let e = Equation(String(line)); print("\(line)\t\(e?.plain ?? "not understood")\t\(e?.mathML ?? "")") }; return }

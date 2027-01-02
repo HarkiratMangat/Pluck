@@ -168,19 +168,25 @@ struct Choice<Value: Hashable, Options: View, Words: View>: View {
     var now: String
     @ViewBuilder var options: Options
     @ViewBuilder var label: Words
+    var body: some View { Row { label } thing: { ChoiceButton(selection: $selection, now: now) { options } label: { label } } }
+}
+/// The button of such a row, for a row that has more than one.
+struct ChoiceButton<Value: Hashable, Options: View, Words: View>: View {
+    @Binding var selection: Value
+    var now: String
+    @ViewBuilder var options: Options
+    @ViewBuilder var label: Words
     @State private var isOver = false
     @State private var isOpen = false
     var body: some View {
-        Row { label } thing: {
-            Menu {
-                // macOS makes the rows of a menu from switches, and ours are not for menus.
-                Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
-            } label: { ListWords(now) }
-            // A button style of its own would reach the rows of the menu too. The menu comes up as soon as it is pressed, so open is pressed.
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().modifier(ListGround(isPressed: isOpen, isOver: $isOver))
-            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in isOpen = isOver }
-            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in isOpen = false }
-        }
+        Menu {
+            // macOS makes the rows of a menu from switches, and ours are not for menus.
+            Picker(selection: $selection) { options } label: { label }.labelsHidden().pickerStyle(.inline).toggleStyle(.automatic)
+        } label: { ListWords(now) }
+        // A button style of its own would reach the rows of the menu too. The menu comes up as soon as it is pressed, so open is pressed.
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().modifier(ListGround(isPressed: isOpen, isOver: $isOver))
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in isOpen = isOver }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in isOpen = false }
     }
 }
 extension Choice where Words == Text {

@@ -28,6 +28,13 @@ struct Result {
         guard !codes.isEmpty else { return page.text(options) }
         return ([outside.text(options)] + codes.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
     }
+
+    /// Nil when it is only words, which need nothing kept beside them.
+    func parts(_ options: TextOptions) -> [Part]? {
+        if let formula { return [.formula(formula)] }
+        let all = (codes.isEmpty ? page : outside).parts(options) + codes.map { .text($0.text) }
+        return all.kind == .text ? nil : all
+    }
 }
 
 /// Owns the models. They load in the time it takes to press the mouse button and leave memory when idle.

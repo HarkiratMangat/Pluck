@@ -1,3 +1,4 @@
+import PluckCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -116,7 +117,7 @@ struct SheetsView: View {
             // Copying is the button, and saving is behind its arrow. Two of them, since macOS would paint a button that has a menu grey.
             HStack(spacing: 2) {
                 Button("Copy Text", action: copy).keyboardShortcut(.defaultAction).glassMain()
-                SaveButton { save($0) }
+                SaveButton(forms: { desk.forms }, copy: { f in desk.copy(as: f) { if $0 { close() } } }) { save($0) }
             }
             .disabled(desk.chosen.isEmpty || desk.working != nil)
         }
@@ -133,22 +134,26 @@ struct SheetsView: View {
 
 /// The arrow beside Copy Text, as blue as that. It opens one of the Mac's own menus above or below itself.
 private struct SaveButton: View {
-    var save: (Keep.Kind) -> Void
+    var forms: () -> [PluckCore.Part], copy: (PluckCore.Form) -> Void, save: (Keep.Kind) -> Void
     @State private var spot = NSView()
     var body: some View {
-        Button { Choices(save).open(below: spot) } label: { Text(" ").frame(width: 9).overlay { ControlIcon(.opensList).fixedSize() } }.glassMain().background(Spot(view: spot)).hint("Save it as a file", isSpoken: false).accessibilityLabel("Save as a file")
+        Button { Choices(forms(), copy, save).open(below: spot) } label: { Text(" ").frame(width: 9).overlay { ControlIcon(.opensList).fixedSize() } }.glassMain().background(Spot(view: spot)).hint("Copy or save it in another form", isSpoken: false).accessibilityLabel("Copy as or save as")
     }
     private struct Spot: NSViewRepresentable { var view: NSView; func makeNSView(context: Context) -> NSView { view }; func updateNSView(_ v: NSView, context: Context) {} }
-    private final class Choices: NSObject {
-        private let save: (Keep.Kind) -> Void, kinds: [(String, Keep.Kind)] = [("Text", .text), ("Markdown", .markdown), ("Spreadsheet", .csv), ("Searchable PDF", .pdf)]
-        init(_ save: @escaping (Keep.Kind) -> Void) { self.save = save }
+    @MainActor private final class Choices: NSObject {
+        private let parts: [PluckCore.Part], copyAs: (PluckCore.Form) -> Void, save: (Keep.Kind) -> Void, kinds: [(String, Keep.Kind, Icon)] = [("Text", .text, .plainText), ("Markdown", .markdown, .markdown), ("Word", .word, .word), ("CSV", .csv, .csv), ("Searchable PDF", .pdf, .picture)]
+        init(_ parts: [PluckCore.Part], _ copy: @escaping (PluckCore.Form) -> Void, _ save: @escaping (Keep.Kind) -> Void) { (self.parts, self.copyAs, self.save) = (parts, copy, save) }
         func open(below v: NSView) {
             let menu = NSMenu()
-            for (i, k) in kinds.enumerated() { let item = NSMenuItem(title: "Save as \(k.0)…", action: #selector(chosen), keyEquivalent: ""); (item.target, item.tag) = (self, i); menu.addItem(item) }
+            menu.autoenablesItems = false
+            menu.addItem(.sectionHeader(title: "Copy as"))
+            for form in PluckCore.Form.fitting(parts) { let n = CopyAs.name(form, in: parts.kind), copy = copyAs; menu.addItem(CopyAs.Row.make(n.title, n.icon) { DispatchQueue.main.async { copy(form) } }) }
+            menu.addItem(.separator())
+            menu.addItem(.sectionHeader(title: "Save as"))
+            for k in kinds where k.1 != .csv || parts.kind == .table { let save = save; menu.addItem(CopyAs.Row.make(k.0 + "…", k.2) { DispatchQueue.main.async { save(k.1) } }) }
             // Until one is chosen or the menu is gone, this call doesn't come back, and keeps us here.
-            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: v.isFlipped ? v.bounds.maxY + 6 : -6), in: v)
+            CopyAs.open(menu, at: v)
         }
-        @objc private func chosen(_ item: NSMenuItem) { let kind = kinds[item.tag].1, save = save; DispatchQueue.main.async { save(kind) } }
     }
 }
 

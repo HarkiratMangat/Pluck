@@ -195,7 +195,7 @@ enum Tidy {
         var out: [String] = [], isOpen = false
         for line in text.components(separatedBy: "\n") {
             let words = line.trimmingCharacters(in: .whitespaces), isOwn = words.isEmpty || line.contains("\t") || line.hasPrefix("  ")
-            if isOpen, !isOwn, !isListed(words) { out[out.count - 1] = out.last!.trimmingCharacters(in: .whitespaces) + " " + words } else { out.append(line) }
+            if isOpen, !isOwn, !isListed(words) { let last = out.last!.trimmingCharacters(in: .whitespaces); out[out.count - 1] = Split.mended(last, words) ?? last + " " + words } else { out.append(line) }
             isOpen = !isOwn
         }
         return out.joined(separator: "\n")
@@ -209,7 +209,9 @@ enum Tidy {
         }.joined(separator: "\n")
     }
     static func plainQuotes(_ text: String) -> String { var p = Polish(); p.plainPunctuation = true; return p.apply(to: text) }
-    static func oneParagraph(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    static func oneParagraph(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }.reduce("") { $0.isEmpty ? $1 : Split.mended($0, $1) ?? $0 + " " + $1 }
+    }
 
     static func sentences(_ text: String) -> String {
         var isStart = true, sawStop = false

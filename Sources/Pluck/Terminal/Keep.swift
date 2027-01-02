@@ -16,9 +16,9 @@ struct Piece {
 /// Where the text goes: to the window, into a file, a file for each picture, or the clipboard.
 final class Keep {
     enum Kind: String, CaseIterable {
-        case text, markdown, csv, tsv, json, pdf
-        var ending: String { [.text: "txt", .markdown: "md"][self] ?? rawValue }
-        var canGrow: Bool { self != .json && self != .pdf }
+        case text, markdown, csv, tsv, json, word, pdf
+        var ending: String { [.text: "txt", .markdown: "md", .word: "docx"][self] ?? rawValue }
+        var canGrow: Bool { self != .json && self != .pdf && self != .word }
     }
     private enum Goal { case window, file(URL), folder(URL) }
     let kind: Kind
@@ -34,7 +34,7 @@ final class Keep {
         self.isWatching = isWatching
         saves = typed.has("save")
         let named = try typed["as"].map { word -> Kind in
-            guard let k = Kind(rawValue: word.lowercased()) ?? Kind.allCases.first(where: { $0.ending == word.lowercased() }) else { throw Complaint(typed: "--as can be text, markdown, csv, tsv, json or pdf") }
+            guard let k = Kind(rawValue: word.lowercased()) ?? Kind.allCases.first(where: { $0.ending == word.lowercased() }) else { throw Complaint(typed: "--as can be text, markdown, word, csv, tsv, json or pdf") }
             return k
         }
         if let path = typed["output"], path != "-" {
@@ -55,18 +55,18 @@ final class Keep {
             (goal, kind) = (.window, named ?? .text)
             if replaces { throw Complaint(typed: "--replace needs -o and a file") }
             if adds, !copies { throw Complaint(typed: "--add needs -o and a file, or --copy") }
-            if kind == .pdf, isatty(STDOUT_FILENO) == 1 || copies { throw Complaint(typed: "a PDF needs a file: -o document.pdf") }
+            if kind == .pdf || kind == .word, isatty(STDOUT_FILENO) == 1 || copies { throw Complaint(typed: kind == .pdf ? "a PDF needs a file: -o document.pdf" : "a Word document needs a file: -o document.docx") }
         }
         if adds, replaces { throw Complaint(typed: "--add and --replace don’t go together") }
-        if adds, !kind.canGrow, !copies || typed["output"] != nil { throw Complaint("nothing can be added to a \(kind.rawValue.uppercased()) file. --replace writes a new one") }
-        if copies, kind == .pdf { throw Complaint(typed: "--copy copies text, and not a PDF") }
+        if adds, !kind.canGrow, !copies || typed["output"] != nil { throw Complaint("nothing can be added to a \(kind == .word ? "Word" : kind.rawValue.uppercased()) file. --replace writes a new one") }
+        if copies, kind == .pdf || kind == .word { throw Complaint(typed: "--copy copies text, and not a \(kind == .pdf ? "PDF" : "Word document")") }
         paper = Paper(kind)
     }
 
     private static func kind(of url: URL) throws -> Kind {
         let ending = url.pathExtension.lowercased()
         if let k = Kind.allCases.first(where: { $0.ending == ending }) ?? (ending == "markdown" ? .markdown : nil) { return k }
-        if let type = UTType(filenameExtension: ending), !type.isDynamic, !type.conforms(to: .text) { throw Complaint("Pluck can’t write .\(ending). It writes .txt, .md, .csv, .tsv, .json and .pdf") }
+        if let type = UTType(filenameExtension: ending), !type.isDynamic, !type.conforms(to: .text) { throw Complaint("Pluck can’t write .\(ending). It writes .txt, .md, .docx, .csv, .tsv, .json and .pdf") }
         return .text
     }
     /// Not a pipe or a device, which is always there already.
@@ -227,7 +227,7 @@ private extension URL {
 final class Paper {
     private let kind: Keep.Kind
     private struct File { var name: String, isDocument: Bool, pieces: [(number: Int, text: String)] = [], keepsBreaks = true, lines: [[String: Any]] = [] }
-    private var files: [File] = [], tables: [[[String]]] = [], document: PagePrinter?
+    private var files: [File] = [], tables: [[[String]]] = [], document: PagePrinter?, parts: [Part] = []
     private(set) var piecesHere = 0
     init(_ kind: Keep.Kind) { self.kind = kind }
 
@@ -240,6 +240,7 @@ final class Paper {
         files[i].keepsBreaks = piece.options.keepLineBreaks
         switch kind {
         case .text, .markdown: break
+        case .word: parts += piece.result.parts(piece.options) ?? [.text(piece.text)]
         case .csv, .tsv: tables += piece.result.page.tables(piece.options.polish)
         case .json: files[i].lines.append(described(piece, files[i]))
         case .pdf: if document == nil { document = PagePrinter() }; document?.add(piece)
@@ -276,6 +277,7 @@ final class Paper {
             guard let data = try? JSONSerialization.data(withJSONObject: whole, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return nil }
             // Lists of numbers on one line. Inside a text there are no line breaks, only \n.
             return Data((String(decoding: data, as: UTF8.self).replacingOccurrences(of: #"(?<=[\[,0-9])\n\s*(?=-?[0-9]+,?\n|\](?<=[0-9]\n {1,40}\]))"#, with: " ", options: .regularExpression) + "\n").utf8)
+        case .word: return plain.isEmpty ? nil : WordFile.data(parts.filter { $0 != .text("") })
         case .pdf: return document?.finish()
         }
     }

@@ -82,8 +82,9 @@ enum Help {
           --language hindi               or any other from pluck languages, or automatic
           --no-line-breaks               joins the lines of a paragraph
           --no-indentation               leaves out the spaces that code begins with
-          --tables markdown              or text, tabs, csv
-          --no-emoji, --no-symbols, --no-bullets, --no-blank-lines
+          --tables markdown              or text, tabs, csv, bullets, json
+          --no-emoji, --no-symbols, --no-bullets, --no-blank-lines, --no-footnotes
+          --no-line-numbers, --no-prompts, --no-link-tracking
                                          leaves them out
           --plain-punctuation            plain quotes and dashes
           --sentence-capitals            starts sentences with a capital letter
@@ -98,6 +99,7 @@ enum Help {
         # Into a file, whose name says what kind
           -o text.txt                    plain text
           -o text.md                     Markdown, with its tables
+          -o text.docx                   a Word document, with its tables
           -o table.csv, -o table.tsv     only the tables
           -o document.pdf                the same pages, with text you can search
           -o text.json                   every line, where it is and how sure Pluck is

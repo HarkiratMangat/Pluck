@@ -32,7 +32,7 @@ The extra reader is optional. If you press Download under Settings, Text, Pluck 
 | Emoji table | small pictures of your Mac's own emoji, to compare with. Nothing of yours is in it |
 | Settings | in the usual place for app settings. Phrases you block are encrypted like history. Find and replace rules are ordinary settings and are not |
 
-**What history skips by itself:** text that looks like a password, an access key, a card number or a one-time code. These are guesses and can miss. You can also skip apps and phrases, or capture once without saving (hold Option in the menu, or set a shortcut).
+**What history skips by itself:** text that looks like a password, an access key, a card or bank account number, or a one-time code. These are guesses and can miss. You can also skip apps and phrases, or capture once without saving (hold Option in the menu, or set a shortcut).
 
 **What the encryption is for:** it keeps your history unreadable to other apps, to backups and to anyone who copies the file. It doesn't protect against someone using your Mac while you're logged in, who can simply open Pluck.
 

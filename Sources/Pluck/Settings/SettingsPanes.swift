@@ -107,46 +107,70 @@ struct GeneralPane: View {
 
 struct CleanUpPane: View {
     @ObservedObject private var preferences = Preferences.shared
-    private static let example = "HARBOR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+    @State private var example = Example.text
+
+    /// What each switch does can be seen in one of these.
+    private enum Example: String, CaseIterable, Identifiable {
+        case text = "Text", web = "Web Page", code = "Code"
+        var id: String { rawValue }
+        var words: String {
+            switch self {
+            case .text: "HARBOR NEWS TODAY 🎉\nthe ferry is back. come at nine.\n\n• Bring a “warm” coat ★\n• Tickets — €12"
+            case .web: "The pier opened in 1921.[4]\nIt was rebuilt after a storm.[12]\n\nharbor.example/tides?utm_source=mail"
+            case .code: "1  $ cd harbor\n2  $ git pull\n3  $ make tides"
+            }
+        }
+        func tidied(_ p: Polish) -> String { p.apply(to: words, isCode: self == .code) }
+    }
 
     var body: some View {
         Pane {
-            Card("Leave out") {
-                toggle(\.removesEmoji, "Emoji", nil)
-                toggle(\.removesSymbols, "Symbols", "Arrows, stars, keys and shapes. Currency and math stay.")
-                toggle(\.removesBullets, "Bullets and list numbers", nil)
-                toggle(\.removesBlankLines, "Blank lines", nil)
-            }
-            Card("Fix") {
-                toggle(\.capitalisesSentences, "Start sentences with a capital letter", "Names like iPhone, links and commands stay as they are.")
-                toggle(\.calmsCapitals, "Turn ALL CAPS into normal sentences", "PDF, USA and the like stay. Names may lose their capital.")
-                toggle(\.plainPunctuation, "Use plain quotes and dashes", "Straight quotes, short dashes and three dots, for code and forms.")
-            }
+            // First, since it would be out of sight below all the switches.
             VStack(alignment: .leading, spacing: 7) {
-                let result = preferences.tidying.apply(to: Self.example)
-                Preview(result: result) { sheet(Self.example) } after: { sheet(result) } side: { EmptyView() }
+                let result = example.tidied(preferences.tidying)
+                Preview(result: result) { sheet(example.words) } after: { sheet(result) } side: {
+                    Picker("Example", selection: $example) { ForEach(Example.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
                 Text("Code keeps its capitals and list marks. History saves the text as it was copied.")
                     .font(.system(size: 11)).foregroundStyle(Ink.detail).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
-            Card("Find and replace", "Exact matches, capitals included, from top to bottom. In code too.") { ReplacementList() }
+            Card("Leave out") {
+                toggle(\.removesEmoji, .text, "Emoji", nil)
+                toggle(\.removesSymbols, .text, "Symbols", "Arrows, stars, keys and shapes. Currency and math stay.")
+                toggle(\.removesBullets, .text, "Bullets and list numbers", nil)
+                toggle(\.removesBlankLines, .text, "Blank lines", nil)
+                toggle(\.removesNotes, .web, "Footnote numbers", "Such as [12] right after a word.")
+                toggle(\.removesTracking, .web, "Tracking in links", "Such as utm_source, which tells a site where you came from.")
+                toggle(\.removesLineNumbers, .code, "Line numbers in code", nil)
+                toggle(\.removesPrompts, .code, "The $ or % before commands", nil)
+            }
+            Card("Fix") {
+                toggle(\.capitalisesSentences, .text, "Start sentences with a capital letter", "Names like iPhone, links and commands stay as they are.")
+                toggle(\.calmsCapitals, .text, "Turn ALL CAPS into normal sentences", "PDF, USA and the like stay. Names may lose their capital.")
+                toggle(\.plainPunctuation, .text, "Use plain quotes and dashes", "Straight quotes, short dashes and three dots, for code and forms.")
+            }
+            Card("Find and replace", "From top to bottom. In code too.") { ReplacementList() }
         }
     }
 
-    private func toggle(_ path: WritableKeyPath<Polish, Bool>, _ title: String, _ detail: String?) -> some View {
-        Toggle(isOn: Binding(get: { preferences.polish[keyPath: path] }, set: { preferences.polish[keyPath: path] = $0 })) {
+    private func toggle(_ path: WritableKeyPath<Polish, Bool>, _ shows: Example, _ title: String, _ detail: String?) -> some View {
+        Toggle(isOn: Binding(get: { preferences.polish[keyPath: path] }, set: { preferences.polish[keyPath: path] = $0; example = shows })) {
             if let detail { Labelled(title, detail) } else { Text(title) }
         }
     }
 
-    /// Room for the longer of the two, so that both stay level and nothing is cut off.
+    /// Room for the longest of them, before and after, so that nothing below moves and nothing is cut off.
     private func sheet(_ text: String) -> some View {
         ZStack(alignment: .topLeading) {
-            Text(Self.example).hidden()
-            Text(preferences.tidying.apply(to: Self.example)).hidden()
-            Text(text)
+            ForEach(Example.allCases) { e in
+                Text(e.words).font(font(e)).hidden()
+                Text(e.tidied(preferences.tidying)).font(font(e)).hidden()
+            }
+            Text(text).font(font(example))
         }
-        .font(.system(size: 12)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(10).frame(maxWidth: .infinity, minHeight: 106, alignment: .topLeading)
+        .lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(10).frame(maxWidth: .infinity, minHeight: 106, alignment: .topLeading)
     }
+    private func font(_ e: Example) -> Font { e == .code ? .system(size: 11, design: .monospaced) : .system(size: 12) }
 }
 
 struct ReplacementList: View {
@@ -164,6 +188,7 @@ struct ReplacementList: View {
         }
         ForEach(preferences.replacements, id: \.find) { rule in
             LabeledContent {
+                How(rule: rule) { new in if let i = preferences.replacements.firstIndex(where: { $0.find == rule.find }) { preferences.replacements[i] = new } }
                 RemoveButton { preferences.replacements.removeAll { $0.find == rule.find } }
             } label: {
                 HStack(spacing: 8) {
@@ -186,8 +211,22 @@ struct ReplacementList: View {
     private func add() {
         guard canAdd else { return }
         let new = Polish.Replacement(find: find, with: with)
-        if let i = preferences.replacements.firstIndex(where: { $0.find == new.find }) { preferences.replacements[i] = new } else { preferences.replacements.append(new) }
+        if let i = preferences.replacements.firstIndex(where: { $0.find == new.find }) { preferences.replacements[i].with = with } else { preferences.replacements.append(new) }
         (find, with) = ("", "")
+    }
+}
+
+/// What a rule counts as a match.
+private struct How: View {
+    var rule: Polish.Replacement, set: (Polish.Replacement) -> Void
+    private static let ways: [(name: String, words: Bool, capitals: Bool)] = [("Exact", false, false), ("Whole words", true, false), ("Any capitals", false, true), ("Whole words, any capitals", true, true)]
+    private var now: Int { (rule.wholeWords ? 1 : 0) + (rule.anyCapitals ? 2 : 0) }
+
+    var body: some View {
+        ChoiceButton(selection: Binding(get: { now }, set: { var r = rule; (r.wholeWords, r.anyCapitals) = (Self.ways[$0].words, Self.ways[$0].capitals); set(r) }), now: Self.ways[now].name) {
+            ForEach(Self.ways.indices, id: \.self) { Text(Self.ways[$0].name).tag($0) }
+        } label: { Text("Matches") }
+        .accessibilityLabel("Matches for \(ReplacementList.shown(rule.find))").accessibilityValue(Self.ways[now].name)
     }
 }
 
@@ -234,7 +273,7 @@ struct HistoryPane: View {
             }
             Card("Never save", "Skipped captures are still copied. They just don’t go into history.") {
                 Toggle("Skip passwords and keys", isOn: $preferences.skipsSecrets)
-                Toggle("Skip card numbers", isOn: $preferences.skipsCards)
+                Toggle("Skip card and bank account numbers", isOn: $preferences.skipsCards)
                 Toggle("Skip one-time codes", isOn: $preferences.skipsCodes)
                 Toggle(isOn: $preferences.hidesUnsaved) {
                     Labelled("Hide skipped captures from clipboard managers", "Most of them respect this. You can still paste.")

@@ -24,6 +24,8 @@ extension Page {
         var plainly = options
         (plainly.tables, plainly.fencesCode) = (.text, false)
         func text(_ rows: [[TextLine]]) -> [Part] { let t = written(rows, plainly); return t.isEmpty ? [] : [.text(t)] }
+        // The numbers beside it would make every language look strange.
+        if let (code, _) = counted(rows) { return [.code(written(rows, plainly), language: CodeLanguage.guess(written(code.filter { !$0.isEmpty }, plainly)))] }
         if rows.count > 1, monospacedAdvance(rows) != nil {
             let t = written(rows, plainly)
             return t.isEmpty ? [] : CodeLanguage.isProse(t) ? [.text(t)] : [.code(t, language: CodeLanguage.guess(t))]
@@ -65,7 +67,7 @@ public enum Form: String, CaseIterable, Sendable {
         case .table: [.text, .table, .csv, .markdown, .bullets, .json]
         case .code: [.text, .markdown]
         case .formula: [.latex, .markdown] + (parts.isReadable ? [.equation, .plainFormula] : []) + [.picture]
-        case .text: [.text, .paragraph, .bullets, .checklist]
+        case .text: [.text, .markdown, .paragraph, .bullets, .checklist]
         }
     }
 }
@@ -104,7 +106,7 @@ extension [Part] {
         // As text only: Word makes an equation of it, and as HTML it falls apart in Notes.
         case .equation: return (joined { if case .formula(let f) = $0 { Equation(f)?.mathML } else { nil } }, nil)
         case .plainFormula: return (joined { if case .formula(let f) = $0 { Equation(f)?.plain } else { nil } }, nil)
-        case .paragraph: return (joined { plain($0).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.reduce("") { $0 + Page.joiner($0, $1) + $1 } }, nil)
+        case .paragraph: return (joined { plain($0).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.reduce("") { Split.mended($0, $1) ?? $0 + Page.joiner($0, $1) + $1 } }, nil)
         }
     }
 

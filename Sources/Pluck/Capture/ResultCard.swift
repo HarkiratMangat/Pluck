@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What a capture brought. The notification says this much and never shows the text itself, which others may see.
 enum Copied: Equatable {
-    case text, pasted, formula, lastArea, image, document, added, code, table(PluckCore.TableStyle), link(URL), email(URL)
+    case text, pasted, formula, lastArea, image, document, added, code, program(String?), table(PluckCore.TableStyle), link(URL), email(URL)
 
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ enum Copied: Equatable {
         case .document: "PDF text copied"
         case .added: "Added to clipboard"
         case .code: "QR code copied"
+        case .program: "Code copied"
         case .table: "Table copied"
         case .link: "Link copied"
         case .email: "Email address copied"
@@ -29,6 +30,7 @@ enum Copied: Equatable {
         case .image, .document: .picture
         case .added: .added
         case .code: .code
+        case .program: .upkeep
         case .table: .table
         case .link: .link
         case .email: .email
@@ -43,8 +45,9 @@ enum Copied: Equatable {
         case .link(let url): return url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
         case .email: return ""
         case .formula: return "As LaTeX"
+        case .program(let language?): return language
         case .added where Entry(text: text).link?.host != nil, .pasted where Entry(text: text).link?.host != nil: return Copied.link(Entry(text: text).link!).detail(text)
-        case .table(let style): return [.csv: "As CSV", .markdown: "As Markdown", .tabs: "With tabs"][style] ?? ""
+        case .table(let style): return [.csv: "As CSV", .markdown: "As Markdown", .tabs: "With tabs", .bullets: "As bullets", .json: "As JSON"][style] ?? ""
         default:
             let lines = text.split(separator: "\n").count, words = text.split(whereSeparator: \.isWhitespace).count
             // Chinese and Japanese put no spaces between words.
@@ -208,6 +211,19 @@ final class ResultCard {
         }, update: { [weak self] in
             self?.hide()
             self?.openUpdates()
+        }, forms: { [weak self] entry, isPrivate, view in
+            guard let self else { return }
+            // It waits while the menu is open.
+            timer?.invalidate()
+            let was = state.message
+            let forms = CopyAs(parts: entry.made, text: entry.text, isPrivate: isPrivate, corrected: { [weak self] new in
+                History.shared.correct(entry.id, new)
+                var other = entry
+                other.parts = new
+                if case .copied(_, let what, let isKept, _) = was, let self { if case .program = what { show(.copied(other, .program(new.language), isKept: isKept, isPrivate: isPrivate), near: nil, isExample: true) } else { show(.copied(other, what, isKept: isKept, isPrivate: isPrivate), near: nil, isExample: true) } }
+            }) { [weak self] said, icon in self?.show(.note(said, isPrivate ? "Not saved" : "", icon, icon == .done ? Ink.green : was.ink), near: nil, isExample: true) }
+            CopyAs.open(forms.menu(), at: view)
+            if state.message == was { startTimer(for: was) }
         }))
         return panel
     }
@@ -231,6 +247,11 @@ struct CardView: View {
     var open: (Entry) -> Void
     var follow: (URL) -> Void
     var update: () -> Void = {}
+    var forms: (Entry, Bool, NSView) -> Void = { _, _, _ in }
+    @State private var spot: NSView? = NSView()
+    private struct Spot: NSViewRepresentable { var view: NSView?; func makeNSView(context: Context) -> NSView { view ?? NSView() }; func updateNSView(_ v: NSView, context: Context) {} }
+    /// Only where there is more than words to choose from, and only for whoever lets the notification stay the longest: nobody reaches it in two seconds.
+    private func hasForms(_ entry: Entry, _ what: Copied) -> Bool { Preferences.shared.stay == .long && entry.parts != nil && what != .added && what != .pasted }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -262,7 +283,7 @@ struct CardView: View {
     private var ink: Color { Color(nsColor: state.message.ink) }
 
     @ViewBuilder private var content: some View {
-        if case .copied(let entry, _, let isKept, _) = state.message {
+        if case .copied(let entry, let what, let isKept, let isPrivate) = state.message {
             HStack(spacing: 0) {
                 Button { open(entry) } label: { words.contentShape(Rectangle()) }
                     .buttonStyle(Part(isOn: isKept))
@@ -277,6 +298,11 @@ struct CardView: View {
                     .foregroundStyle(Color(nsColor: Ink.link))
                     .buttonStyle(Part(ink: ink, over: 0.18, pressed: 0.30))
                     .accessibilityLabel(link.scheme == "mailto" ? "Write email" : "Open link").hint(link.scheme == "mailto" ? "Write to this address" : "Open this link in your browser")
+                } else if hasForms(entry, what) {
+                    Rectangle().fill(.primary.opacity(0.16)).frame(width: 1)
+                    Button { if let v = spot { forms(entry, isPrivate, v) } } label: { ControlIcon(.opensList).frame(width: 38).frame(maxHeight: .infinity).contentShape(Rectangle()) }
+                        .foregroundStyle(ink).buttonStyle(Part(ink: ink, over: 0.18, pressed: 0.30)).background(Spot(view: spot))
+                        .accessibilityLabel("Copy As").hint("Copy or save it in another form")
                 }
             }
         } else if case .update = state.message {

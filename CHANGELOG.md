@@ -4,6 +4,19 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 
 ## Next
 
+- New: Copy As turns a capture into another form: a real table for Notes and Word, CSV, Markdown, bullets, JSON or a checklist.
+- New: Equations can be copied for Word, as plain text, or as a picture.
+- New: Captures can be saved as text, Markdown, Word or CSV, and code as a file of its own language.
+- New: Pluck notices code and tells 19 languages apart.
+- New: Clean Up can leave out line numbers, the $ or % before commands, footnote numbers, and tracking in links.
+- New: Find and replace can look for whole words only, or any capitals.
+- New: Links inside a longer text open from History.
+- Improved: Searching History finds words across the end of a line, and cafe finds café.
+- Improved: Pinned captures are always in the menu.
+- Improved: Clean Up starts with its preview, and has an example for each kind of switch.
+- Security: Bank account numbers are copied but not saved, like card numbers.
+- Fixed: Code with line numbers beside it keeps its indentation.
+- Fixed: Joining lines keeps the hyphen in words like well-known, and mends words that were split.
 - Fixed: After an update, Pluck always opens again by itself. Now and then it stayed closed.
 
 ## 1.7.0 (2027-01-02)

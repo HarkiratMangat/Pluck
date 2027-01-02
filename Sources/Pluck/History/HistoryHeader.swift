@@ -27,7 +27,8 @@ struct HistoryActions: View {
         let isPinned = desk.allPinned
         HStack(spacing: 10) {
             HeaderGroup {
-                if let link = desk.current?.link { HeaderButton(icon: .open, name: link.scheme == "mailto" ? "Write Email" : "Open Link") { NSWorkspace.shared.open(link) } }
+                if let link = desk.links.first, desk.links.count == 1 { HeaderButton(icon: .open, name: link.scheme == "mailto" ? "Write Email" : "Open Link") { NSWorkspace.shared.open(link) } }
+                else if desk.links.count > 1 { MenuTool(icon: .open, name: "Open a Link") { desk.linkMenu(desk.links) } }
                 HeaderButton(icon: desk.hasCopied ? .done : .copy, name: "Copy ⇧⌘C") { desk.copy(desk.ids) }
                 MenuTool(icon: nil, name: "Copy As", anchor: { desk.stage?.shareAnchor = $0 }) { desk.menu(.copy) }
             }

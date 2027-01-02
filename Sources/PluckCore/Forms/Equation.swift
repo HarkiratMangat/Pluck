@@ -2,12 +2,12 @@ import Foundation
 
 /// An equation that was read as LaTeX, understood well enough to be written for Word and as plain text. Nil when there is something in it that isn't known.
 public struct Equation {
-    private indirect enum Node {
+    indirect enum Node {
         case name(String), number(String), sign(String), words(String), space
         case row([Node]), fraction(Node, Node, hasLine: Bool), root(Node, Node?)
         case scripts(Node, below: Node?, above: Node?), over(Node, String, isBelow: Bool), fenced(String, Node, String), grid([[Node]])
     }
-    private let whole: Node
+    let whole: Node
 
     public init?(_ latex: String) {
         var reader = Reader(latex)
@@ -153,7 +153,7 @@ public struct Equation {
     // MARK: For Word, PowerPoint and Pages
 
     public var mathML: String { "<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\">\(Self.ml(whole))</math>" }
-    private static let large: Set<String> = ["∑", "∏", "∐", "⋃", "⋂", "⨁", "⨂", "⋀", "⋁"], limits: Set<String> = ["lim", "liminf", "limsup", "max", "min", "sup", "inf"]
+    static let large: Set<String> = ["∑", "∏", "∐", "⋃", "⋂", "⨁", "⨂", "⋀", "⋁"], limits: Set<String> = ["lim", "liminf", "limsup", "max", "min", "sup", "inf"]
 
     private static func ml(_ n: Node) -> String {
         func row(_ n: Node) -> String { if case .row(let r) = n { "<mrow>\(r.map(ml).joined())</mrow>" } else { ml(n) } }
@@ -196,7 +196,7 @@ public struct Equation {
 
     public var plain: String { Self.line(whole).replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
     private static let raised = Dictionary(uniqueKeysWithValues: zip("0123456789+−-=()ni′", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ′")), lowered = Dictionary(uniqueKeysWithValues: zip("0123456789+−-=()aeoxijkmnprstuv", "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑₒₓᵢⱼₖₘₙₚᵣₛₜᵤᵥ"))
-    private static let spaced: Set<String> = Set("=≠<>≤≥⩽⩾≈≡∼≃≅∝≪≫∈∉∋⊂⊃⊆⊇→←↔⇒⇐⇔⟹↦⟶+−±∓×÷∧∨∩∪≜≐∣⊥∥".map(String.init))
+    static let spaced: Set<String> = Set("=≠<>≤≥⩽⩾≈≡∼≃≅∝≪≫∈∉∋⊂⊃⊆⊇→←↔⇒⇐⇔⟹↦⟶+−±∓×÷∧∨∩∪≜≐∣⊥∥".map(String.init))
 
     private static func line(_ n: Node) -> String {
         /// In brackets when it is more than one thing.

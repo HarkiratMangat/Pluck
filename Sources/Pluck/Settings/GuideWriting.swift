@@ -122,7 +122,7 @@ extension Guide {
             }
             if let p = given["pages"], let p { _ = try Pages(p.word).among(99_999) }
             if let l = given["language"], let l, l.word.lowercased() != "automatic" { let t = try ReadJob.tongue(l.word); if t.needsAccurate, has("fast") { throw Complaint("\(t.name) can only be read with --accurate") } }
-            if let t = given["other tables"], let t, TableStyle(rawValue: t.word.lowercased()) == nil { throw Complaint(typed: "--tables can be text, tabs, csv or markdown") }
+            if let t = given["other tables"], let t, TableStyle(rawValue: t.word.lowercased()) == nil { throw Complaint(typed: "--tables can be text, tabs, csv, markdown, bullets or json") }
             if has("formula"), has("codes") { throw Complaint(typed: "--formula and --codes don’t go together") }
             if has("accurate"), has("fast") { throw Complaint(typed: "--accurate and --fast don’t go together") }
             if has("replace"), !has("output") { throw Complaint(typed: "--replace needs -o and a file") }

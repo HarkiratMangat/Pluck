@@ -12,7 +12,7 @@ More in [PRIVACY.md](PRIVACY.md).
 |---|---|
 | The screen | only while you are selecting, or when you ask for the last area again. macOS asks for your permission first |
 | Pictures of the screen | kept in memory until the text is read, never written to disk or sent anywhere |
-| Text you copied | your clipboard, and a history file encrypted with a key in your keychain. Text that looks like a password, key, card number or one-time code is left out |
+| Text you copied | your clipboard, and a history file encrypted with a key in your keychain. Text that looks like a password, key, card or bank account number, or one-time code is left out |
 | The internet | one request to GitHub when you press Check or Go Back, or once a week if you turn that on, and the download if you accept it |
 | Terminal | the command `pluck` reaches the open app over a file that only your account can use. History and blocked phrases need Touch ID or your password, and macOS itself says which window is asking |
 

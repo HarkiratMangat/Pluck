@@ -10,15 +10,36 @@ public struct Polish: Equatable, Sendable {
     public var plainPunctuation = false
     public var capitalisesSentences = false
     public var calmsCapitals = false
+    /// Of code. A capture loses them in `Layout`, where it can still be seen how far each line was set in.
+    public var removesLineNumbers = false
+    public var removesPrompts = false
+    public var removesTracking = false
+    public var removesNotes = false
     /// Done last, from the first to the last.
     public var replacements: [Replacement] = []
     public init() {}
     var isIdle: Bool { self == Polish() }
 
-    /// Exactly these characters, wherever they are, become those.
+    /// These characters, wherever they are, become those. Exactly as typed, unless it says otherwise.
     public struct Replacement: Equatable, Hashable, Sendable {
         public var find: String, with: String
-        public init(find: String, with: String) { self.find = find; self.with = with }
+        /// Not inside a longer word. And whether capitals make a difference.
+        public var wholeWords = false, anyCapitals = false
+        public init(find: String, with: String, wholeWords: Bool = false, anyCapitals: Bool = false) { (self.find, self.with, self.wholeWords, self.anyCapitals) = (find, with, wholeWords, anyCapitals) }
+
+        /// Where it is in a text, from the first to the last.
+        func places(in text: String) -> [Range<String.Index>] {
+            var all: [Range<String.Index>] = [], from = text.startIndex
+            func isPart(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
+            while let r = text.range(of: find, options: anyCapitals ? .caseInsensitive : .literal, range: from..<text.endIndex) {
+                from = r.isEmpty ? text.index(after: r.lowerBound) : r.upperBound
+                // A sign at the edge of what is looked for needs no gap beside it.
+                if wholeWords, r.lowerBound > text.startIndex, isPart(text[r.lowerBound]), isPart(text[text.index(before: r.lowerBound)]) { continue }
+                if wholeWords, r.upperBound < text.endIndex, isPart(text[text.index(before: r.upperBound)]), isPart(text[r.upperBound]) { continue }
+                all.append(r)
+            }
+            return all
+        }
     }
 
     public func apply(to text: String, isCode: Bool = false) -> String {
@@ -30,16 +51,11 @@ public struct Polish: Equatable, Sendable {
     private func replaced(_ text: String, upTo limit: Int) -> String {
         replacements.reduce(text) { text, rule in
             guard !rule.find.isEmpty else { return text }
-            let growth = rule.with.utf16.count - rule.find.utf16.count
-            if growth > 0 {
-                var matches = 0, from = text.startIndex
-                while let r = text.range(of: rule.find, options: .literal, range: from..<text.endIndex) {
-                    matches += 1
-                    from = r.upperBound
-                    if text.utf16.count + matches * growth > limit { return text }
-                }
-            }
-            return text.replacingOccurrences(of: rule.find, with: rule.with, options: .literal)
+            let places = rule.places(in: text)
+            guard !places.isEmpty, text.utf16.count + places.count * (rule.with.utf16.count - rule.find.utf16.count) <= max(limit, text.utf16.count) else { return text }
+            var out = "", at = text.startIndex
+            for r in places { out += text[at..<r.lowerBound]; out += rule.with; at = r.upperBound }
+            return out + text[at...]
         }
     }
 
@@ -52,6 +68,10 @@ public struct Polish: Equatable, Sendable {
 
     private func tidied(_ text: String, _ isCode: Bool) -> String {
         var lines = text.components(separatedBy: "\n")
+        if removesLineNumbers { lines = Self.withoutNumbers(lines, isCode) }
+        if removesPrompts { lines = lines.map(Self.withoutPrompt) }
+        if !isCode, removesNotes { lines = lines.map(Self.withoutNotes) }
+        if !isCode, removesTracking { lines = lines.map(Self.withoutTracking) }
         if removesEmoji || removesSymbols { lines = lines.compactMap { strip($0, isCode: isCode) } }
         if removesBullets, !isCode { lines = lines.map(Self.withoutBullet) }
         if removesBlankLines { lines = lines.filter { !$0.allSatisfy(\.isWhitespace) } }
@@ -98,6 +118,52 @@ public struct Polish: Equatable, Sendable {
     private static func withoutBullet(_ line: String) -> String {
         if let mark = line.range(of: bullet, options: .regularExpression) { return String(line[mark.upperBound...]) }
         return line.replacingOccurrences(of: #"^\s*([–—*·☐☑✓✔➤➜→-]|\(?\d{1,3}[.)]|\(?[a-zA-Z]\)|[a-z]\.)\s+(?=\S)"#, with: "", options: .regularExpression)
+    }
+
+    /// Numbers that count the lines of code: one more each time, on nearly every line. Nil when they are something else.
+    static func counts(_ texts: [String]) -> [Int?]? {
+        let found = texts.map { t -> Int? in let d = t.prefix(while: \.isASCIIDigit); return d.isEmpty || d.count > 6 || !(d.count == t.count || t.dropFirst(d.count).first == " ") ? nil : Int(d) }
+        let there = found.enumerated().compactMap { i, n in n.map { (i, $0) } }
+        guard there.count >= 3, there.count * 10 >= texts.count * 7 else { return nil }
+        let steps = zip(there, there.dropFirst()).filter { $1.1 - $0.1 == $1.0 - $0.0 }.count
+        return steps * 10 >= (there.count - 1) * 8 ? found : nil
+    }
+    private static func withoutNumbers(_ lines: [String], _ isCode: Bool) -> [String] {
+        let full = lines.indices.filter { !lines[$0].allSatisfy(\.isWhitespace) }, bare = full.map { String(lines[$0].drop { $0 == " " }) }
+        guard let found = counts(bare) else { return lines }
+        let rest = zip(bare, found).map { t, n in n == nil ? t : String(t.drop(while: \.isASCIIDigit)) }
+        // The gap after the numbers goes, and what is left of it is how far the line was set in.
+        let gap = zip(rest, found).filter { $1 != nil && !$0.isEmpty }.map { t, _ in t.prefix { $0 == " " }.count }.min() ?? 0
+        let code = zip(rest, found).map { t, n in n == nil ? t : String(t.dropFirst(gap)) }
+        guard isCode || CodeLanguage.guess(code.joined(separator: "\n")) != nil else { return lines }
+        var out = lines
+        for (i, t) in zip(full, code) { out[i] = t }
+        return out
+    }
+
+    /// What Terminal writes before a command: $, %, or the name of the Mac as well. "$ 50" is money.
+    private static func withoutPrompt(_ line: String) -> String {
+        line.replacingOccurrences(of: #"^(\s*\d+\s+)?\s*(?:\([\w.-]+\) )?(?:[\w.-]+@[\w.-]+[: ]\S* ?)?[$%❯]\s+(?=[A-Za-z./~_])"#, with: "$1", options: .regularExpression)
+    }
+
+    /// "nine.[12]" is a note about the sentence. "see [12]" says something, and stays.
+    private static func withoutNotes(_ line: String) -> String {
+        line.replacingOccurrences(of: #"(?<=[\p{L}\p{N}.,;:!?)”"’'%\]])(?:\[(?:\d{1,3}|[a-z]|note \d{1,2}|citation needed)\])+(?![\w(\[=])"#, with: "", options: .regularExpression)
+    }
+
+    /// What is added to a link to follow who clicks it. Everything a page needs to be found stays.
+    private static let followers = try! NSRegularExpression(pattern: #"^(utm_\w+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|yclid|ttclid|twclid|li_fat_id|igsh|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id|ref_src|ref_url|spm|scid|s_cid|cmpid)$"#, options: .caseInsensitive)
+    static func withoutTracking(_ line: String) -> String {
+        guard line.contains("?"), line.contains("=") else { return line }
+        var out = line
+        for m in line.matches(of: #/\?([^\s#"'<>()\[\]]+)/#).reversed() {
+            var query = String(m.output.1), end = ""
+            while let last = query.last, ".,;:!".contains(last) { end = String(last) + end; query.removeLast() }
+            let all = query.components(separatedBy: "&"), kept = all.filter { p in let name = p.prefix { $0 != "=" }; return followers.firstMatch(in: String(name), range: NSRange(location: 0, length: name.utf16.count)) == nil }
+            guard kept.count < all.count else { continue }
+            out.replaceSubrange(m.range, with: (kept.isEmpty ? "" : "?" + kept.joined(separator: "&")) + end)
+        }
+        return out
     }
 
     private static func plain(_ line: String) -> String {
@@ -177,5 +243,21 @@ public struct Polish: Equatable, Sendable {
     private static func isOrdinary(_ word: String) -> Bool {
         let core = word.trimmingCharacters(in: .punctuationCharacters)
         return core.first?.isLowercase == true && !core.dropFirst().contains { $0.isUppercase || $0.isNumber || "./@_\\:=".contains($0) } && !word.hasPrefix("-") && !word.hasPrefix("/") && !word.hasPrefix(".") && !word.hasPrefix("@") && !word.hasPrefix("#")
+    }
+}
+
+extension Character { var isASCIIDigit: Bool { isASCII && isNumber } }
+
+/// Words that a page has split at the end of a line.
+public enum Split {
+    /// Asks the Mac's dictionary. Without one, a hyphen at the end of a line is taken for a split.
+    nonisolated(unsafe) public static var isWord: (String) -> Bool = { _ in false }
+
+    /// "exam-" and "ple" are one word, "well-" and "known" two that keep their hyphen. Nil when `a` doesn't end in one.
+    public static func mended(_ a: String, _ b: String) -> String? {
+        guard a.hasSuffix("-"), a.dropLast().last?.isLetter == true, b.first?.isLowercase == true else { return nil }
+        let first = String(a.dropLast().reversed().prefix(while: \.isLetter).reversed()), second = String(b.prefix(while: \.isLetter))
+        let isTwo = !isWord(first + second) && isWord(first) && isWord(second)
+        return (isTwo ? a : String(a.dropLast())) + b
     }
 }

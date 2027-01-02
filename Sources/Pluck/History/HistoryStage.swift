@@ -307,6 +307,12 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         let now = desk.current
         if text.entry != now?.id || now?.text != text.string { text.show(now) }
         scroll.isHidden = now == nil
+        lookForLinks()
+        // Where the words are that were looked for.
+        if let now, !desk.search.isEmpty, let place = HistoryDesk.place(of: desk.search, in: now.text) {
+            text.scrollRangeToVisible(place)
+            DispatchQueue.main.async { [weak self] in if self?.text.entry == now.id, self?.desk.search.isEmpty == false { self?.text.showFindIndicator(for: place) } }
+        }
         nothing.isHidden = now != nil
         nothing.stringValue = desk.ids.count > 1 ? "\(desk.ids.count) captures selected" : "Select a capture to read or correct it."
         date.stringValue = now.map { Self.dates.string(from: $0.date) } ?? ""
@@ -326,8 +332,13 @@ final class HistoryStage: NSView, NSPopoverDelegate {
         let on = Set(Look.Kind.allCases.filter(text.isOn))
         if on != desk.on { desk.on = on }
     }
+    private func lookForLinks() {
+        let found = desk.current?.links ?? []
+        if found != desk.links { desk.links = found }
+    }
     private func save() {
         guard let id = text.entry else { return }
+        defer { lookForLinks() }
         desk.hasCopied = false
         History.shared.update(id, text: text.string, looks: text.looks)
         tell()

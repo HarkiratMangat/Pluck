@@ -27,7 +27,7 @@ enum SettingsFile {
         ("readsCodes", "Read QR codes", \.readsCodes), ("usesExtraReader", "Better handwriting", \.usesExtraReader), ("usesExactText", "Use exact text from apps", \.usesExactText),
         ("showsResult", "Show a notification", \.showsResult), ("blocksInternet", "Off the grid", \.blocksInternet), ("checksWeekly", "Check for updates once a week", \.checksWeekly),
         ("freezesScreen", "Freeze the screen while selecting", \.freezesScreen), ("showsMenuIcon", "Show menu bar icon", \.showsMenuIcon), ("clicksToCapture", "Click the icon to capture text", \.clicksToCapture),
-        ("skipsSecrets", "Skip passwords and keys", \.skipsSecrets), ("skipsCards", "Skip card numbers", \.skipsCards),
+        ("skipsSecrets", "Skip passwords and keys", \.skipsSecrets), ("skipsCards", "Skip card and bank account numbers", \.skipsCards),
         ("skipsCodes", "Skip one-time codes", \.skipsCodes), ("hidesUnsaved", "Hide unsaved captures from clipboard managers", \.hidesUnsaved),
     ]
     private static let numbers: [(key: String, name: String, allowed: [Int], path: ReferenceWritableKeyPath<Preferences, Int>)] = [
@@ -39,7 +39,7 @@ enum SettingsFile {
     static func make() throws -> Data {
         let p = Preferences.shared, e = Exclusions.shared
         var s: [String: Any] = ["joiner": p.joiner.rawValue, "model": p.model.rawValue, "language": p.language.stored, "languageName": p.tongue ?? "", "tables": p.tables.rawValue, "sound": p.sound.rawValue, "stay": p.stay.rawValue, "backdrop": p.backdrop.rawValue, "playsSound": p.sound != .none, "tabsBetweenColumns": p.tables == .tabs,
-                                "replacements": p.replacements.map { [$0.find, $0.with] }, "startsAtLogin": LoginItem.isOn,
+                                "replacements": p.replacements.map(\.stored), "startsAtLogin": LoginItem.isOn,
                                 "shortcuts": Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, p.shortcuts[$0]?.stored ?? "") }),
                                 "appRule": e.appRule.rawValue, "phraseRule": e.phraseRule.rawValue]
         for x in switches { s[x.key] = p[keyPath: x.path] }
@@ -101,7 +101,7 @@ enum SettingsFile {
             let old = p.replacements
             c.rules = v.map { "\(ReplacementList.shown($0.find))  →  \($0.with.isEmpty ? "(nothing)" : ReplacementList.shown($0.with))" }
             c.lists.append(Change(line: v.isEmpty ? "No find and replace rules" : "\(count(v.count, "find and replace rule"))") { p.replacements = v })
-            c.added.append(Change(line: "") { p.replacements = Polish.Replacement.list((old + v).map { [$0.find, $0.with] }) })
+            c.added.append(Change(line: "") { p.replacements = Polish.Replacement.list((old + v).map(\.stored)) })
         }
         for r in Exclusions.Rule.allCases {
             let which = r == .except ? "never saved" : "the only ones saved"

@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import PluckCore
 import SwiftUI
 
 struct Entry: Codable, Identifiable, Equatable, Hashable {
@@ -9,6 +10,21 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
     /// Both are missing in what older versions saved.
     var pinned: Bool?, looks: [Look]?
     var isPinned: Bool { pinned == true }
+    /// What it was made of, when that was more than words. Gone once the text is changed, which it no longer fits.
+    var parts: [Part]?
+    /// From what it can be copied in another form. Older captures had no parts, but tabs still tell a table.
+    @MainActor var made: [Part] {
+        if let parts { return parts }
+        let rows = Tidy.isTable(text) ? text.split(separator: "\n").map { $0.components(separatedBy: "\t") } : []
+        return !rows.isEmpty && Set(rows.map(\.count)).count == 1 ? [.table(rows)] : Setting.isCode(text) ? [.code(text, language: CodeLanguage.guess(text))] : [.text(text)]
+    }
+
+    /// The links and addresses in it, each once, for whoever wants to open one.
+    var links: [URL] {
+        guard text.contains(where: { $0 == "." }), let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
+        var seen = Set<URL>()
+        return detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap(\.url).filter { ["http", "https", "mailto"].contains($0.scheme) && seen.insert($0).inserted }
+    }
 
     /// One tidy run of text for menus and cards.
     var preview: String {
@@ -112,13 +128,13 @@ final class History: ObservableObject {
     // MARK: Entries
 
     @discardableResult
-    func add(_ text: String) -> Entry {
-        let entry = Entry(text: text)
+    func add(_ text: String, parts: [Part]? = nil) -> Entry {
+        let entry = Entry(text: text, parts: parts)
         guard Preferences.shared.historyLimit > 0 else { return entry }
         if storage == .paused, lastTry.timeIntervalSinceNow < -60 { open() }
         // The same capture twice in a row is one entry with a newer time.
         if var same = entries.first, same.text == text {
-            same.date = entry.date
+            (same.date, same.parts) = (entry.date, parts)
             entries[0] = same
             save()
             return same
@@ -131,9 +147,17 @@ final class History: ObservableObject {
 
     func update(_ id: UUID, text: String, looks: [Look]? = nil) {
         guard let i = entries.firstIndex(where: { $0.id == id }), entries[i].text != text || entries[i].looks != looks else { return }
+        if entries[i].text != text { entries[i].parts = nil }
         entries[i].text = text
         entries[i].looks = looks
         saveSoon()
+    }
+
+    /// Another language for its code.
+    func correct(_ id: UUID, _ parts: [Part]) {
+        guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[i].parts = parts
+        save()
     }
 
     func pin(_ ids: Set<UUID>, _ on: Bool) {

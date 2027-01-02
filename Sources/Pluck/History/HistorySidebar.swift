@@ -172,7 +172,7 @@ private struct CaptureRow: View {
     var isChosen: Bool, isMany: Bool, isAside: Bool, isTaken: Bool
     @State private var isOver = false
 
-    private var icon: Icon { entry.link.map { $0.scheme == "mailto" ? .email : .link } ?? (Tidy.isTable(entry.text) ? .table : .text) }
+    private var icon: Icon { entry.link.map { $0.scheme == "mailto" ? .email : .link } ?? { switch entry.parts?.kind { case .code: .upkeep; case .formula: .formula; case .table: .table; default: Tidy.isTable(entry.text) ? .table : .text } }() }
 
     var body: some View {
         let preview = entry.preview

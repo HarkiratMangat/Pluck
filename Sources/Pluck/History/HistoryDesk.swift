@@ -23,6 +23,8 @@ final class HistoryDesk: ObservableObject {
     @Published var wantsKeys = 0
     @Published var wantsSearch = 0
     @Published private(set) var groups: [Group] = []
+    /// In the capture that is shown.
+    @Published var links: [URL] = []
 
     struct Group: Identifiable, Equatable { var title: String, entries: [Entry]; var id: String { title } }
     struct Note: Equatable { var says: String, canUndo: Bool, id = UUID() }
@@ -38,7 +40,7 @@ final class HistoryDesk: ObservableObject {
     // MARK: The list
 
     private func refresh(_ all: [Entry]? = nil) {
-        let all = all ?? history.entries, found = search.isEmpty ? all : all.filter { $0.text.localizedCaseInsensitiveContains(search) }
+        let all = all ?? history.entries, found = search.isEmpty ? all : all.filter { Self.place(of: search, in: $0.text) != nil }
         let new = Self.grouped(found, now: Date()), wasEmpty = groups.isEmpty
         if new != groups { groups = new }
         let known = Set(found.map(\.id)), left = ids.intersection(known)
@@ -46,6 +48,28 @@ final class HistoryDesk: ObservableObject {
         if all.isEmpty { isPicking = false }
         // Opened before the history was: the newest is chosen once it is there.
         if wasEmpty, search.isEmpty, ids.isEmpty, let first = new.first?.entries.first { DispatchQueue.main.async { if self.ids.isEmpty, !self.isPicking { self.only(first.id) } } }
+    }
+
+    /// Where the words are, whatever stands between them: a space or the end of a line. Capitals and accents make no difference.
+    static func place(of search: String, in text: String) -> NSRange? {
+        let words = search.split(whereSeparator: \.isWhitespace).map(String.init), loose: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], all = text as NSString
+        guard let first = words.first else { return nil }
+        var from = 0
+        while from < all.length {
+            let start = all.range(of: first, options: loose, range: NSRange(location: from, length: all.length - from))
+            guard start.location != NSNotFound else { return nil }
+            var end = NSMaxRange(start), isHere = true
+            for word in words.dropFirst() {
+                let gap = end
+                while end < all.length, let u = UnicodeScalar(all.character(at: end)), CharacterSet.whitespacesAndNewlines.contains(u) { end += 1 }
+                let next = all.range(of: word, options: [loose, .anchored], range: NSRange(location: end, length: all.length - end))
+                guard end > gap, next.location != NSNotFound else { isHere = false; break }
+                end = NSMaxRange(next)
+            }
+            if isHere { return NSRange(location: start.location, length: end - start.location) }
+            from = start.location + max(1, start.length)
+        }
+        return nil
     }
 
     static func grouped(_ all: [Entry], now: Date) -> [Group] {
@@ -116,6 +140,21 @@ final class HistoryDesk: ObservableObject {
         hasCopied = true
         ticks += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [ticks] in if ticks == self.ticks { self.hasCopied = false } }
+    }
+    /// What is selected, in every form that fits. Several captures are one after the other.
+    var forms: CopyAs {
+        let all = chosen, one = all.count == 1 ? all[0] : nil
+        // Words that someone has formatted are more than their parts tell.
+        return CopyAs(parts: all.flatMap(\.made), text: all.map(\.text).joined(separator: "\n"), markdown: all.contains { $0.looks != nil } ? all.map { Setting.markdown($0.text, $0.looks ?? []) }.joined(separator: "\n") : nil, name: one?.link == nil ? nil : "Link", corrected: one.map { e in { [weak self] new in History.shared.correct(e.id, new); self?.say("\(new.language ?? "Code") from now on") } }) { [weak self] said, _ in self?.tick(); self?.say(said) }
+    }
+    func linkMenu(_ links: [URL]) -> NSMenu {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        for l in links.prefix(20) {
+            let words = l.absoluteString.replacingOccurrences(of: #"^(https?://(www\.)?|mailto:)"#, with: "", options: .regularExpression)
+            m.addItem(row(words.count > 48 ? words.prefix(47) + "…" : words, l.scheme == "mailto" ? .email : .link) { NSWorkspace.shared.open(l) })
+        }
+        return m
     }
     func copyAs(_ make: (Entry) -> String, _ said: String) {
         guard !chosen.isEmpty else { return }
@@ -229,9 +268,9 @@ final class HistoryDesk: ObservableObject {
             m.addItem(.separator())
             add("Apply My Clean Up Settings", .cleanUp, .cleanUp)
         case .copy:
-            m.addItem(row("Copy as Plain Text", .plainText, "c", [.command, .shift, .option]) { [weak self] in self?.copyPlain() })
-            m.addItem(row("Copy as Markdown", .markdown) { [weak self] in self?.copyAs({ Setting.markdown($0.text, $0.looks ?? []) }, "Copied as Markdown") })
-            m.addItem(row("Copy as One Paragraph", .paragraph) { [weak self] in self?.copyAs({ Tidy.oneParagraph($0.text) }, "Copied as one paragraph") })
+            forms.add(to: m)
+            // The first is the text as it is, which has a shortcut here.
+            if let first = m.items.first(where: { $0.title == "Plain Text" || $0.title == "Code" }), forms.parts.kind != .formula { (first.keyEquivalent, first.keyEquivalentModifierMask) = ("c", [.command, .shift, .option]) }
             m.addItem(.separator())
             m.addItem(row("Share…", .share) { [weak self] in self?.stage?.share() })
         }

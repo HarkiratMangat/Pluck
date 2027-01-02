@@ -83,18 +83,21 @@ enum Rehearsal {
             }
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
         case "clickis": print("click: \((NSApp.delegate as? AppDelegate)?.clickOpensMenu == true ? "menu" : "capture")")
+        case "html": print("html:", Place.clipboard.string(forType: .html) ?? "none")
+        case "polishes": Preferences.shared.polish = Polish()
+        case "formula-kept": History.shared.add(String(step.dropFirst(13)), parts: [.formula(String(step.dropFirst(13)))]); History.shared.flush()
         case "types": print("clipboard types:", Place.clipboard.types?.map(\.rawValue) ?? [])
         case "polish": for x in Polish.switches where words.contains(x.key) { Preferences.shared.polish[keyPath: x.path] = true }
         case "tables": Preferences.shared.tables = TableStyle(rawValue: words[1])!
         case "replace": // replace one=>two,three=>four
-            Preferences.shared.replacements = step.dropFirst(8).components(separatedBy: ",").filter { !$0.isEmpty }.map { let p = $0.components(separatedBy: "=>"); return .init(find: p[0], with: p[1]) }
+            Preferences.shared.replacements = step.dropFirst(8).components(separatedBy: ",").filter { !$0.isEmpty }.map { let p = $0.components(separatedBy: "=>"), w = p[1].components(separatedBy: ":"); return .init(find: p[0], with: w[0], wholeWords: w.count > 1 && w[1].contains("words"), anyCapitals: w.count > 1 && w[1].contains("capitals")) }
         case "rules": print("rules", Preferences.shared.replacements.map { "\($0.find)=>\($0.with)" }, Preferences.shared.tables.rawValue)
         case "ready": // as soon as the app has started and its history is there, or can't be
             let end = Date().addingTimeInterval(1.3)
             while "\(History.shared.storage)" != "ready", Date() < end { try? await Task.sleep(for: .milliseconds(5)) }
             try? await Task.sleep(for: .milliseconds(50))
         case "storage": print("history \(History.shared.storage) \(History.shared.entries.count) entries")
-        case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).description); History.shared.flush()
+        case "add": print("kept:", Exclusions.shared.reason(for: step.dropFirst(4).description, owners: nil).map { "no, \($0)" } ?? "yes"); History.shared.add(step.dropFirst(4).replacingOccurrences(of: "\\n", with: "\n")); History.shared.flush()
         case "check": // check owner,owner|text
             let parts = step.dropFirst(6).split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
             print(parts[1].prefix(46), "->", Exclusions.shared.reason(for: parts[1], owners: Set(parts[0].split(separator: ",").map(String.init))).map { "\($0)" } ?? "saved")
@@ -548,7 +551,13 @@ enum Rehearsal {
             case "copy": desk.copy(desk.ids)
             case "as": desk.copyAs({ rest == "md" ? Setting.markdown($0.text, $0.looks ?? []) : rest == "para" ? Tidy.oneParagraph($0.text) : $0.text }, "Copied")
             case "search": desk.search = rest
-            case "menus": for m in [HistoryDesk.Menu.more, .lists, .tidy, .copy] { print("menu", desk.menu(m).items.map { $0.isSeparatorItem ? "---" : $0.title + ($0.image == nil ? " (no icon)" : "") }.joined(separator: " | ")) }; if let id = desk.order.first { print("menu", desk.rowMenu(id).items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ")) }
+            case "form": if let f = PluckCore.Form(rawValue: words[2]) { desk.forms.copy(f) } else { print("no form \(words[2])") }
+            case "language": let f = desk.forms; f.corrected?(f.parts.speaking(rest))
+            case "forms": let f = desk.forms; print("forms", f.parts.kind.rawValue, f.parts.language ?? "-", PluckCore.Form.fitting(f.parts).map(\.rawValue).joined(separator: ","), "files", f.files.map { "\($0.title).\($0.ending)" }.joined(separator: ","))
+            case "file": // hist file ending path: saves the form with that ending
+                if let f = desk.forms.files.first(where: { $0.ending == words[2] }), let d = f.data() { try? d.write(to: URL(fileURLWithPath: words[3...].joined(separator: " "))) } else { print("no file \(words[2])") }
+            case "links": print("links", desk.links.map(\.absoluteString))
+            case "menus": for m in [HistoryDesk.Menu.more, .lists, .tidy, .copy] { print("menu", desk.menu(m).items.map { $0.isSeparatorItem ? "---" : $0.title + ($0.image == nil && !$0.isSectionHeader ? " (no icon)" : "") }.joined(separator: " | ")) }; if let id = desk.order.first { print("menu", desk.rowMenu(id).items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | ")) }
             case "motion": // hidden, looked at, out, back, and in its place again
                 print(stage.rehearse(0)); stage.toggleSidebar(); print("half way", stage.rehearse(0.1)); print("hidden", stage.rehearse(3))
                 stage.pointer(at: NSPoint(x: 30, y: 200)); print("near", stage.rehearse(1)); stage.pointer(at: NSPoint(x: 44, y: 200)); print("at the text", stage.rehearse(1))
@@ -763,6 +772,8 @@ enum Rehearsal {
                 case "unlock": print("unlocked \(desk.unlock(v))")
                 case "say": print("summary: \(desk.summary.title) | \(desk.summary.detail) | pages \(desk.pages) | now \(desk.now + 1) of \(desk.sheets.count) | \(desk.problem ?? desk.gap ?? "no problem")")
                 case "text": await settle(); print("text: [\(desk.text.replacingOccurrences(of: "\n", with: "¶"))] later \(desk.later)")
+                case "forms": print("forms", desk.forms.kind.rawValue)
+                case "as": var end: Bool?; desk.copy(as: PluckCore.Form(rawValue: v)!) { end = $0 }; await wait(60) { end != nil }; print("as [\((Place.clipboard.string(forType: .string) ?? "").replacingOccurrences(of: "\n", with: "¶"))]")
                 case "copy": var end: Bool?; desk.copy { end = $0 }; await wait(desk.chosen.isEmpty ? 0.3 : 60) { end != nil }; print("copied \(end.map(String.init) ?? "never"): [\((Place.clipboard.string(forType: .string) ?? "").replacingOccurrences(of: "\n", with: "¶"))]")
                 case "save": let n = v.split(separator: ":", maxSplits: 1).map(String.init); var end: Bool?; desk.save(Keep.Kind(rawValue: n[0])!, to: URL(fileURLWithPath: n[1])) { end = $0 }; await wait(60) { end != nil }; print("saved \(end.map(String.init) ?? "never")")
                 case "ahead": await settle(); print("read \(desk.read.count)")

@@ -60,11 +60,11 @@ xattr -dr com.apple.quarantine /Applications/Pluck.app
 
 <img src="docs/images/clean-up.png" alt="The Clean Up pane in Settings, with an example before and after" width="430" align="right">
 
-**Clean up as you copy.** Settings can leave out emoji, symbols, bullets and blank lines, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. You can also keep a list of your own words to find and replace. All of it is off until you turn it on.
+**Clean up as you copy.** Settings can leave out emoji, symbols, bullets, blank lines, footnote numbers, line numbers and the tracking in links, start sentences with a capital, turn ALL CAPS into normal sentences, and use plain quotes and dashes. You can also keep a list of your own words to find and replace. All of it is off until you turn it on.
 
-**Tables stay tables.** Copy them as CSV, as Markdown, or with tabs that paste into the cells of a spreadsheet.
+**Out in the form you need.** Copy a table as a real table for Notes and Word, or as CSV, Markdown, bullets or JSON. Copy an equation for Word, as LaTeX or as a picture. Save code as a file of its own language, and anything as Word, Markdown or text. It is all under **Copy As**, in History and when you read a file.
 
-**History that keeps secrets out.** Search, correct, format and pin what you captured. The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
+**History that keeps secrets out.** Search, correct, format and pin what you captured. The last 50 captures are encrypted with a key in your keychain, with nothing to set up. Passwords, access keys, card and bank account numbers and one-time codes are copied but not saved. You can also skip apps or phrases, or save only from the ones you choose.
 
 **More than one Mac?** Export your settings on one and import them on the other.
 
@@ -87,7 +87,7 @@ sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Pluck.app/Contents/Res
 | `pluck picture.png` | the text of a picture, or of a PDF with all its pages |
 | `pluck book.pdf --pages 2-5` | only some of its pages |
 | `pluck Scans -o Texts/` | every picture in a folder, and a text file for each |
-| `pluck scan.pdf -o new.pdf` | a PDF with text you can search and select. Also `.md`, `.csv` and `.json` |
+| `pluck scan.pdf -o new.pdf` | a PDF with text you can search and select. Also `.md`, `.docx`, `.csv` and `.json` |
 | `pluck watch ~/Desktop` | each new screenshot, as it comes |
 | `curl -s https://… \| pluck` | the text of a picture from another command |
 | `pluck capture` | an area you select on the screen |

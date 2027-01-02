@@ -279,6 +279,18 @@ final class SheetDesk: ObservableObject {
         }
     }
 
+    /// What has been read so far, which tells the menu what fits.
+    var forms: [PluckCore.Part] { wanted.compactMap { read[$0]?.result }.flatMap { $0.parts(options) ?? [.text($0.text(options))] } }
+
+    /// As `copy`, and then the clipboard holds the other form.
+    func copy(as form: PluckCore.Form, _ done: @escaping (Bool) -> Void) {
+        copy { [self] isCopied in
+            let isPrivate = Place.clipboard.types?.contains(.init("org.nspasteboard.ConcealedType")) == true
+            if isCopied, form != .text { CopyAs(parts: forms, text: text, isPrivate: isPrivate) { said, icon in ResultCard.shared.show(.note(said, "", icon, Ink.yellow), near: nil) }.copy(form) }
+            done(isCopied)
+        }
+    }
+
     /// A searchable PDF is made of whole pages, boxes or not.
     func save(_ kind: Keep.Kind, to url: URL, _ done: @escaping (Bool) -> Void) {
         finish(kind == .pdf ? chosen.sorted().map { Part(sheet: $0) } : []) { [self] in

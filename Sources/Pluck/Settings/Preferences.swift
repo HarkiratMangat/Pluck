@@ -22,6 +22,8 @@ extension Polish {
         ("removesBullets", "Leave out bullets and list numbers", \.removesBullets), ("removesBlankLines", "Leave out blank lines", \.removesBlankLines),
         ("plainPunctuation", "Use plain quotes and dashes", \.plainPunctuation), ("capitalisesSentences", "Start sentences with a capital letter", \.capitalisesSentences),
         ("calmsCapitals", "Turn ALL CAPS into normal sentences", \.calmsCapitals),
+        ("removesLineNumbers", "Leave out line numbers in code", \.removesLineNumbers), ("removesPrompts", "Leave out the $ or % before commands", \.removesPrompts),
+        ("removesTracking", "Take tracking out of links", \.removesTracking), ("removesNotes", "Leave out footnote numbers", \.removesNotes),
     ]
 }
 
@@ -60,14 +62,16 @@ extension Polish.Replacement {
     /// From pairs of text, leaving out whatever is not one. Each thing to find counts once.
     static func list(_ raw: [Any]?) -> [Polish.Replacement] {
         var seen = Set<String>()
-        return (raw ?? []).compactMap { $0 as? [String] }.filter { $0.count == 2 && !$0[0].isEmpty && $0.allSatisfy(isPlain) && seen.insert($0[0]).inserted }
-            .prefix(most).map { Polish.Replacement(find: $0[0], with: $0[1]) }
+        return (raw ?? []).compactMap { $0 as? [String] }.filter { (2...3).contains($0.count) && !$0[0].isEmpty && $0.allSatisfy(isPlain) && seen.insert($0[0]).inserted }
+            .prefix(most).map { Polish.Replacement(find: $0[0], with: $0[1], wholeWords: $0.last!.contains("words") && $0.count == 3, anyCapitals: $0.last!.contains("capitals") && $0.count == 3) }
     }
+    /// A third word only when there is something to say, so that older versions still read all the others.
+    var stored: [String] { [find, with] + (wholeWords || anyCapitals ? [[wholeWords ? "words" : "", anyCapitals ? "capitals" : ""].filter { !$0.isEmpty }.joined(separator: " ")] : []) }
 }
 
 extension TableStyle {
     var title: String {
-        switch self { case .text: "Plain text"; case .tabs: "Tabs, for spreadsheets"; case .csv: "CSV"; case .markdown: "Markdown" }
+        switch self { case .text: "Plain text"; case .tabs: "Tabs, for spreadsheets"; case .csv: "CSV"; case .markdown: "Markdown"; case .bullets: "Bullets"; case .json: "JSON" }
     }
 }
 
@@ -94,7 +98,7 @@ final class Preferences: ObservableObject {
     /// Version 1.0 knew only tabs or none, and still finds its setting after a step back.
     @Published var tables: TableStyle { didSet { store.set(tables.rawValue, forKey: "tables"); store.set(tables == .tabs, forKey: "tabsBetweenColumns") } }
     /// Find and replace, as pairs.
-    @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map { [$0.find, $0.with] }, forKey: "replacements") } }
+    @Published var replacements: [Polish.Replacement] { didSet { store.set(replacements.map(\.stored), forKey: "replacements") } }
     /// Off until someone turns it on.
     @Published var checksWeekly: Bool { didSet { store.set(checksWeekly, forKey: "checksWeekly"); if checksWeekly { Task { @MainActor in Updater.shared.checkIfDue() } } } }
     /// Nothing in Pluck goes online while this is on, whatever is pressed or turned on.

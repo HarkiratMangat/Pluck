@@ -413,7 +413,7 @@ One big row for the everyday action. Below it the other captures, then History, 
 | Capture Without Saving | magenta | not there while history is off |
 | Capture Formula | cyan | only once the formula reader is downloaded |
 | Capture from File | yellow | Browse…, From Clipboard…, From iPhone or iPad. All three open the window to choose what to read. Until 2026-12-31 "OCR an Image", with From File…: a word nobody has to know, and it read pictures only |
-| History | violet | the last eight captures, a click copies one; then Show History |
+| History | violet | the pinned captures, up to eight, with their pin; then the newest eight; a click copies one; then Show History. Until 2027-01-01 a pinned one dropped out once eight newer ones had come |
 | About Pluck, Check for Updates…, Settings… | grey | teal while a new version waits: "Update to 1.6.0…" |
 
 - A row wears the ink that its subject has everywhere else. All icons are regular. Capture Text has the condensed one between small crop marks, exactly as in the menu bar.
@@ -463,6 +463,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 |---|---|---|
 | Text, a table or a QR code copied | cyan | "Text copied", and how much |
 | A formula | cyan | "Formula copied", "As LaTeX" |
+| Code | cyan | "Code copied" and its language, or how much when Pluck isn't sure of it. The brackets of Upkeep |
 | Text pasted with Capture and Paste | cyan | "Text pasted", and how much. Without the permission, yellow: "Copied, not pasted", "Allow Accessibility first" |
 | A link or an email address | cyan | "Link copied" and the name of its site, with Open or Write beside it |
 | Text from a picture | yellow | "Image text copied", and how much |
@@ -471,6 +472,7 @@ Nothing beyond the edge is read otherwise, and a selection that cuts nothing is 
 | Nothing found | grey | "No text found", and what to try |
 | A problem | red | what went wrong, and what to do |
 
+- **An arrow for Copy As**, 38 wide at its right end, in the ink of the icon, behind a line as Open has. Only for a table, code or an equation, and **only when notifications stay the longest** (his, 2027-01-01: "if the user has the notification delay set to 1, 2, or 3.. then don't show the button. but if their delay is set to 4 (the longest), then show the arrow"): nobody reaches it in two seconds. Turned down: a button that says "Copy As". It waits while the menu is open, and then says what was done: "Copied as a table", "Table.docx saved".
 - It **never shows the text**. Someone else may be looking.
 - It never takes the keyboard. It waits while the pointer is on it, and a click opens the capture in History.
 - Successes can be turned off. Problems can't, and they never leave early.
@@ -527,6 +529,7 @@ The arrow keys go up and down, and ⌘1 to ⌘8 go straight to a pane.
 
 **Show, don't explain.** An option that changes text has a **preview** beside it, the same in Text and in Clean Up, called "Preview" with "What these settings do." below. It is a recess, not one more box of rows: darker than the pane, with a soft shadow along its inner edge.
 
+- **In Clean Up it comes first** (2027-01-01). With four more switches it would have been below the edge of the window. It has three examples, Text, Web Page and Code, and a switch brings up the one it matters to.
 - Left, **On screen**: the example as a selection. This is the area being captured.
 - An arrow.
 - Right, **Copied**: a slip of paper. It lights up for 0.7 s when a setting has changed it.
@@ -635,7 +638,7 @@ While screen recording is missing, or not in force yet, General says so too, in 
 - **In the middle one page**, as large as fits. Dragging on it draws a box, with the light and the crop marks of a selection on the screen in `pointer`, its number at one corner and a minus at the other. The first box while everything is chosen means this page alone. Of a page with boxes only the boxes are read, in the order they were drawn.
 - **At the right the text**, 262 wide, as it will be copied (my addition, his: "ur pics and addition are good"). It is read while somebody looks, what they look at first. Of a long document no more than 12 pages ahead: a book would keep the Mac busy for minutes. The rest is read when it is wanted, with a count and Stop.
 - **Pages can be typed**, as in Terminal: 3, 2-5,9 or last. What isn't a page gets an edge in `red`. An empty field is none, and no mistake. The row it stands in lies in front of everything that scrolls: macOS lets that go on behind a title bar, and the text took the clicks meant for the field.
-- **Copy Text** is in the accent colour, and the arrow beside it saves as text, Markdown, a spreadsheet or a searchable PDF. A PDF is always made of whole pages.
+- **Copy Text** is in the accent colour, and the arrow beside it opens Copy As and Save As, with a searchable PDF as well. A PDF is always made of whole pages.
 - **A PDF with a password** asks for it in the place of its page. It isn't kept, and what was typed for one is gone at the next.
 - **Nothing goes missing without a word.** A file that can't be opened, or a page that can't be read, is named in `redWords` below the count. Copy Text takes the rest then, and the window stays and says "The rest is copied. Page 4 can't be read."
 - The line below the count may take two lines, so that the smallest window shows it whole.
@@ -731,6 +734,27 @@ Every button says what it does when the pointer rests on it, and to VoiceOver. O
 ### Quit pill
 The red of the minus, on a quieter ground at rest, 22 high; its colours are under States. His pick 2026-12-31: "yeah A looks good". Until then it had a pale red of its own, `#FF9E96` on red at 22%, which glass made paler still. Turned down: grey until the pointer is on it. At the end of the menu and at the foot of the sidebar, always with ⌘Q and with the version beside it. In the sidebar that is "v1.3.0", since "Version" would touch it, and nothing when collapsed. The only other red one is Delete behind a swiped capture.
 
+### Copy As
+One menu in three places (`CopyAs.swift`): the arrow in the notification, the arrow beside Copy Text, and the chevron beside Copy in History. His idea, 2027-01-01: "giving pluck a real solid feature set to call its "own", instead of "another ocr app"". **The everyday copy stays as quick and as plain as it was.** Copy As only swaps what is on the clipboard.
+
+It has two parts with a grey heading each, "Copy as" and "Save as", and shows **only what fits**:
+
+| A capture is | Copy as | Save as |
+|---|---|---|
+| Text | Plain Text, Markdown, One Paragraph, Bullets, Checklist | Text, Markdown, Word |
+| A table | Plain Text, Table, CSV, Markdown, Bullets, JSON | CSV, Markdown, Word |
+| Code | Code, Markdown | a file of its language, Text |
+| An equation | LaTeX, Markdown, Word Equation, Plain Text, Picture | Picture, Text |
+
+- **Table** is HTML with tabs beside it: a table in Notes and Word, cells in Numbers. Tabs alone are only text with gaps in Notes. Bullets are a real list there too.
+- **Word Equation** is MathML as plain text. As HTML, Notes takes it apart. **Picture** is drawn by Pluck in STIX Two Math, black on white, at 24 points and four times as sharp.
+- **Bullets of a table:** two columns are one line, "Name: value". With more, the first is the bullet and the others stand below it with their heading.
+- **Language** is a last row for code, with the one Pluck found. Another one is kept with the capture, for its file and for Markdown. Pluck names a language only when it is clearly ahead.
+- What a capture was made of is kept with it in History, and dropped when its text is changed.
+- Every row has an icon: `tablecells` own, `rectangle.split.3x1` for CSV, `number` for Markdown, `curlybraces` for JSON, `doc.richtext` for Word.
+- A capture that was kept out of History stays marked as private in every form.
+- The menu opens above its button when there is no room below.
+
 ### In front of other windows
 Pluck has no Dock icon, so the menu bar isn't its own while a window of it is open: it still belongs to the app that was in front before. A click anywhere up there, on another app's icon too, makes macOS bring that app forward. **Pluck's windows then stay before it** (`Focus.holdPlace`). Whatever else opens, or is clicked, comes forward as usual.
 
@@ -770,7 +794,7 @@ With Reduce Motion everything is simply there. Whether the sidebar is hidden is 
 | More *(`textformat`)* | Strikethrough ⇧⌘X, Highlight ⇧⌘H, Link… ⌘K · Sentence case, Title Case, UPPER CASE, lower case · Clear Formatting |
 | Lists *(`list.bullet`)* | Bulleted ⇧⌘7, Numbered ⇧⌘9 · Indent ⌘], Outdent ⌘[ |
 | Tidy *(the Clean Up wand)* | Join Lines, Remove Blank Lines, Remove Extra Spaces, Use Plain Quotes and Dashes · Apply My Clean Up Settings |
-| Copy As | Plain Text ⌥⇧⌘C, Markdown, One Paragraph · Share… |
+| Copy As | what fits, see Copy As; the first is ⌥⇧⌘C · Share… |
 
 Tidy is what makes this Pluck and not a notes app: it mends what text off a screen usually needs, with the code that Clean Up already has. A tool works on what is selected, or else on all of the text, and Undo takes it back. Tables and code keep their lines.
 
@@ -785,7 +809,8 @@ Tidy is what makes this Pluck and not a notes app: it mends what text off a scre
 
 - **Writing Tools are Apple's own**, never something like them. The icon is there only on a Mac that has them: macOS 15.2 or later with Apple Intelligence.
 - **Link…** opens a small sheet below the header with one field and Add. The link goes on what is selected, or on the word at the cursor; with neither, the address is written out. "https://" is put in front when it is missing, and an email address becomes one that can be written to. On a link that is there already it offers Change and Remove. Links have the `link` ink and a line below; ⌘-click opens them. Copied as Markdown they are `[words](address)`, as plain text only the words.
-- Open Link, for a capture that is a link, stands beside Copy in its group.
+- Open Link, for a capture with a link in it, stands beside Copy in its group. With several it has a chevron and lists them, without "https://", at most 48 letters each and 20 in all.
+- **What a search found is shown in the text**, with macOS's own yellow mark. A space in the search stands for the end of a line too, and capitals and accents make no difference.
 - **Formatting is extra.** A capture stays plain text, and what someone makes bold is kept beside it. Copy adds a formatted version only when there is some, so everything else copies exactly as before.
 - **Every row of a menu has an icon**, regular, at 85% of the text colour.
 

@@ -39,6 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", .done, Ink.green), near: nil) }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.6) { Icon.warm() }
         EmojiTable.folder = History.folder
+        // Only asked when lines are joined and one ends in a hyphen.
+        Split.isWord = { word in
+            func ask() -> Bool { word.count > 1 && NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0).location == NSNotFound }
+            return Thread.isMainThread ? ask() : DispatchQueue.main.sync(execute: ask)
+        }
         EmojiTable.maker = Bundle.main.executableURL
         // Once per version of macOS, and out of the way of starting up.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { EmojiTable.makeIfMissing() }
@@ -188,9 +193,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         phones = read
         if preferences.historyLimit > 0 {
             let recent = submenu("History", row(.history, Ink.violet))
-            for entry in History.shared.entries.filter({ !$0.preview.isEmpty }).prefix(8) {
+            let all = History.shared.entries.filter { !$0.preview.isEmpty }, pinned = all.filter(\.isPinned).prefix(8)
+            // Pinned ones first, as in the window, and then the newest.
+            for entry in pinned + all.filter({ !$0.isPinned }).prefix(8) {
+                if !entry.isPinned, recent.items.last?.image != nil { recent.addItem(.separator()) }
                 let preview = entry.preview
-                add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), to: recent)
+                add(preview.count > 36 ? preview.prefix(35).trimmingCharacters(in: .whitespaces) + "…" : preview, #selector(copyEntry(_:)), icon: entry.isPinned ? row(.pinned, nil) : nil, to: recent)
                 recent.items.last?.representedObject = entry.text
                 recent.items.last?.toolTip = String(entry.text.prefix(600))
             }
