@@ -117,12 +117,21 @@ struct SheetsView: View {
             // Copying is the button, and saving is behind its arrow. Two of them, since macOS would paint a button that has a menu grey.
             HStack(spacing: 2) {
                 Button("Copy Text", action: copy).keyboardShortcut(.defaultAction).glassMain()
-                SaveButton(forms: { desk.forms }, copy: { f in desk.copy(as: f) { if $0 { close() } } }) { save($0) }
+                SaveButton(forms: { desk.forms }, copy: { f in desk.copy(as: f) { if $0 { close() } } }, send: send) { save($0) }
             }
             .disabled(desk.chosen.isEmpty || desk.working != nil)
         }
     }
     private func copy() { desk.copy { if $0 { close() } } }
+    /// To the app of this name. Sharing leaves the window open, since the list of the Mac hangs on it.
+    private func send(_ title: String, _ spot: NSView) {
+        desk.whole { all in
+            var all = all
+            all.share = { [text = all.text] in SendTo.share(text, at: spot.bounds, of: spot) }
+            all.sendTo?.choices.first { $0.title == title }?.act()
+            if title != "Share…" { close() }
+        }
+    }
     private func save(_ kind: Keep.Kind) {
         let panel = NSSavePanel(), name = (desk.files.first?.name as NSString?)?.deletingPathExtension ?? "Text"
         panel.allowedContentTypes = [UTType(filenameExtension: kind.ending) ?? .plainText]
@@ -134,15 +143,15 @@ struct SheetsView: View {
 
 /// The arrow beside Copy Text, as blue as that. It opens one of the Mac's own menus above or below itself.
 private struct SaveButton: View {
-    var forms: () -> [PluckCore.Part], copy: (PluckCore.Form) -> Void, save: (Keep.Kind) -> Void
+    var forms: () -> [PluckCore.Part], copy: (PluckCore.Form) -> Void, send: (String, NSView) -> Void, save: (Keep.Kind) -> Void
     @State private var spot = NSView()
     var body: some View {
-        Button { Choices(forms(), copy, save).open(below: spot) } label: { Text(" ").frame(width: 9).overlay { ControlIcon(.opensList).fixedSize() } }.glassMain().background(Spot(view: spot)).hint("Copy or save it in another form", isSpoken: false).accessibilityLabel("Copy as or save as")
+        Button { Choices(forms(), copy, send, save).open(below: spot) } label: { Text(" ").frame(width: 9).overlay { ControlIcon(.opensList).fixedSize() } }.glassMain().background(Spot(view: spot)).hint("Copy or save it in another form", isSpoken: false).accessibilityLabel("Copy as or save as")
     }
     private struct Spot: NSViewRepresentable { var view: NSView; func makeNSView(context: Context) -> NSView { view }; func updateNSView(_ v: NSView, context: Context) {} }
     @MainActor private final class Choices: NSObject {
-        private let parts: [PluckCore.Part], copyAs: (PluckCore.Form) -> Void, save: (Keep.Kind) -> Void, kinds: [(String, Keep.Kind, Icon)] = [("Text", .text, .plainText), ("Markdown", .markdown, .markdown), ("Word", .word, .word), ("CSV", .csv, .csv), ("Searchable PDF", .pdf, .picture)]
-        init(_ parts: [PluckCore.Part], _ copy: @escaping (PluckCore.Form) -> Void, _ save: @escaping (Keep.Kind) -> Void) { (self.parts, self.copyAs, self.save) = (parts, copy, save) }
+        private let parts: [PluckCore.Part], copyAs: (PluckCore.Form) -> Void, send: (String, NSView) -> Void, save: (Keep.Kind) -> Void, kinds: [(String, Keep.Kind, Icon)] = [("TXT", .text, .plainText), ("CSV", .csv, .csv), ("Word", .word, .word), ("Searchable PDF", .pdf, .pdf), ("Markdown", .markdown, .markdown)]
+        init(_ parts: [PluckCore.Part], _ copy: @escaping (PluckCore.Form) -> Void, _ send: @escaping (String, NSView) -> Void, _ save: @escaping (Keep.Kind) -> Void) { (self.parts, self.copyAs, self.send, self.save) = (parts, copy, send, save) }
         func open(below v: NSView) {
             let menu = NSMenu()
             menu.autoenablesItems = false
@@ -151,6 +160,10 @@ private struct SaveButton: View {
             menu.addItem(.separator())
             menu.addItem(.sectionHeader(title: "Save as"))
             for k in kinds where k.1 != .csv || parts.kind == .table { let save = save; menu.addItem(CopyAs.Row.make(k.0 + "…", k.2) { DispatchQueue.main.async { save(k.1) } }) }
+            if var to = CopyAs(parts: parts, text: "", share: {}).sendTo {
+                for i in to.choices.indices { let title = to.choices[i].title, send = send; to.choices[i].act = { DispatchQueue.main.async { send(title, v) } } }
+                CopyAs.add(to, to: menu)
+            }
             // Until one is chosen or the menu is gone, this call doesn't come back, and keeps us here.
             CopyAs.open(menu, at: v)
         }

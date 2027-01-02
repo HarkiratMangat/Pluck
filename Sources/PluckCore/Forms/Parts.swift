@@ -64,13 +64,13 @@ public enum Form: String, CaseIterable, Sendable {
     case latex, equation, plainFormula, picture
     case paragraph, checklist
 
-    /// Those that fit, in the order of the menu.
+    /// Those that fit, the most useful first. What is on the clipboard already comes last.
     public static func fitting(_ parts: [Part]) -> [Form] {
         switch parts.kind {
-        case .table: [.text, .table, .csv, .markdown, .bullets, .json]
-        case .code: [.text, .markdown]
-        case .formula: [.latex, .markdown] + (parts.isReadable ? [.equation, .plainFormula] : []) + [.picture]
-        case .text: [.text, .markdown, .paragraph, .bullets, .checklist]
+        case .table: [.table, .bullets, .markdown, .csv, .json, .text]
+        case .code: [.markdown, .text]
+        case .formula: (parts.isReadable ? [.equation] : []) + [.picture] + (parts.isReadable ? [.plainFormula] : []) + [.markdown, .latex]
+        case .text: [.paragraph, .bullets, .checklist, .markdown, .text]
         }
     }
 }

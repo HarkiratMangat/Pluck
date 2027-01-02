@@ -365,7 +365,7 @@ final class CaptureController: NSObject, OverlayDelegate {
                     await result.improve(with: image, seen: found)
                     results.append(result)
                 }
-                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture"), near: nil) }
+                guard let first = results.first else { return ResultCard.shared.show(.failure("Image can’t be opened", "Try another picture", .browse), near: nil) }
                 // Codes know their place on one page only, so they count when there is one.
                 var intent = Intent(source: .image)
                 #if DEBUG
@@ -428,7 +428,8 @@ enum Delivery {
         let text = said?.text ?? result.formula ?? result.text(options)
         Trace.mark("laid out")
         guard !text.isEmpty else {
-            ResultCard.shared.show(.nothing, near: area)
+            // Another area is only a way out where there was one.
+            ResultCard.shared.show([.image, .document].contains(intent.source) ? .failure("No text found", "Try another picture", .browse) : .nothing, near: area)
             return nil
         }
         let board = Place.clipboard
@@ -472,7 +473,7 @@ enum Delivery {
             else if let parts, parts.kind == .code { .program(parts.language) }
             else { [.screen: .text, .lastArea: .lastArea, .image: .image, .document: .document][intent.source]! }
         // With history off nothing is ever saved, and nobody needs to hear so each time.
-        let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow)
+        let message = outcome == .notAllowed ? .note("Copied, not pasted", "Allow Accessibility first", .missing, Ink.yellow, .allow)
             : ResultCard.Message.copied(entry, what, isKept: isKept, isPrivate: isPrivate && preferences.historyLimit > 0)
         // That nothing was pasted is said whatever the settings are.
         if preferences.showsResult || outcome == .notAllowed { ResultCard.shared.show(message, near: area) } else { ResultCard.shared.happened(message); ResultCard.shared.hide() }

@@ -8,6 +8,8 @@ struct Hint: Equatable {
     var click = ""
     /// Where it stands. Above by default, where the hand doesn't cover it; to the side in a list, below along the top of a window.
     var edge = Edge.top
+    /// Farther away than usual, to get past what belongs to it.
+    var away: CGFloat = 0
     var isNote: Bool { !name.isEmpty }
 }
 
@@ -108,7 +110,7 @@ private final class HintPanel {
         var at = NSPoint(x: anchor.midX - inner.width / 2, y: anchor.maxY + Self.gap)
         switch view.hint.edge {
         case .top: if at.y + inner.height > room.maxY { at.y = anchor.minY - Self.gap - inner.height }
-        case .bottom: at.y = anchor.minY - Self.gap - inner.height; if at.y < room.minY { at.y = anchor.maxY + Self.gap }
+        case .bottom: at.y = anchor.minY - Self.gap - view.hint.away - inner.height; if at.y < room.minY { at.y = anchor.maxY + Self.gap }
         case .trailing, .leading:
             at = NSPoint(x: anchor.maxX + Self.gap, y: anchor.midY - inner.height / 2)
             if view.hint.edge == .leading || at.x + inner.width > room.maxX { at.x = anchor.minX - Self.gap - inner.width }

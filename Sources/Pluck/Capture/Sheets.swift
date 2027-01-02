@@ -286,8 +286,16 @@ final class SheetDesk: ObservableObject {
     func copy(as form: PluckCore.Form, _ done: @escaping (Bool) -> Void) {
         copy { [self] isCopied in
             let isPrivate = Place.clipboard.types?.contains(.init("org.nspasteboard.ConcealedType")) == true
-            if isCopied, form != .text { CopyAs(parts: forms, text: text, isPrivate: isPrivate) { said, icon in ResultCard.shared.show(.note(said, "", icon, Ink.yellow), near: nil) }.copy(form) }
+            if isCopied, form != .text { CopyAs(parts: forms, text: text, isPrivate: isPrivate) { said, icon, _ in ResultCard.shared.show(.note(said, "", icon, Ink.yellow), near: nil) }.copy(form) }
             done(isCopied)
+        }
+    }
+
+    /// All of it, for another app, without touching the clipboard.
+    func whole(_ done: @escaping (CopyAs) -> Void) {
+        finish { [self] in
+            guard !text.isEmpty else { problem = gap ?? "There is no text in what you chose."; return }
+            done(CopyAs(parts: forms, text: text))
         }
     }
 
@@ -313,7 +321,7 @@ final class SheetDesk: ObservableObject {
             guard let data = paper.finish() else { problem = gap ?? "There is \(paper.lack) in what you chose, so nothing was saved."; return done(false) }
             do { try data.write(to: url, options: .atomic) } catch { problem = error.localizedDescription; return done(false) }
             Chime.play(Preferences.shared.sound)
-            ResultCard.shared.show(.note("\(url.lastPathComponent) saved", paper.size, .done, Ink.green), near: nil)
+            ResultCard.shared.show(.note("\(url.lastPathComponent) saved", paper.size, .done, Ink.green, .find(url)), near: nil)
             if let gap { problem = "The rest is saved. \(gap)"; return done(false) }
             done(true)
         }

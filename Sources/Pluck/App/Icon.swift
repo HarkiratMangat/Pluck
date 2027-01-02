@@ -8,7 +8,7 @@ enum Icon: String, CaseIterable {
     // What kind of change a line of the changelog is.
     case fresh, better, faster, fixed, safe, upkeep
     // The tools of History.
-    case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share, csv, json, word
+    case bold, italic, underline, format, bullets, pin, pinned, unpin, strikethrough, highlight, sentenceCase, titleCase, upperCase, lowerCase, clearFormat, numbers, indent, outdent, joinLines, blankLines, extraSpaces, quotes, plainText, markdown, paragraph, share, csv, json, word, pdf
 
     enum Version {
         /// About 14.5 points, lines 1.5: nearly everywhere.
@@ -166,6 +166,7 @@ private func drawing(_ icon: Icon, _ s: Icon.Version) {
     case .csv: apple("rectangle.split.3x1", 16, 12.5, s, s.isCondensed ? .heavy : .medium)
     case .json: apple("curlybraces", 14.5, 14, s, s.isCondensed ? .heavy : .semibold)
     case .word: apple("doc.richtext", 12.5, 15.5, s, s.isCondensed ? .heavy : .medium)
+    case .pdf: apple("doc", 12.5, 15.5, s, s.isCondensed ? .heavy : .medium)
     case .paragraph: apple("paragraphsign", 11, 13.5, s, .light)
     case .share: apple("square.and.arrow.up", 13, 16.5, s, s.isCondensed ? .heavy : .medium)
     }

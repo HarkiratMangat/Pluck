@@ -145,7 +145,7 @@ final class HistoryDesk: ObservableObject {
     var forms: CopyAs {
         let all = chosen, one = all.count == 1 ? all[0] : nil
         // Words that someone has formatted are more than their parts tell.
-        return CopyAs(parts: all.flatMap(\.made), text: all.map(\.text).joined(separator: "\n"), markdown: all.contains { $0.looks != nil } ? all.map { Setting.markdown($0.text, $0.looks ?? []) }.joined(separator: "\n") : nil, name: one?.link == nil ? nil : "Link", corrected: one.map { e in { [weak self] new in History.shared.correct(e.id, new); self?.say("\(new.language ?? "Code") from now on") } }) { [weak self] said, _ in self?.tick(); self?.say(said) }
+        return CopyAs(parts: all.flatMap(\.made), text: all.map(\.text).joined(separator: "\n"), markdown: all.contains { $0.looks != nil } ? all.map { Setting.markdown($0.text, $0.looks ?? []) }.joined(separator: "\n") : nil, name: one?.link == nil ? nil : "Link", corrected: one.map { e in { [weak self] new in History.shared.correct(e.id, new); self?.say("\(new.language ?? "Code") from now on") } }, share: { [weak self] in self?.stage?.share() }) { [weak self] said, _, _ in self?.tick(); self?.say(said) }
     }
     func linkMenu(_ links: [URL]) -> NSMenu {
         let m = NSMenu()
@@ -269,10 +269,8 @@ final class HistoryDesk: ObservableObject {
             add("Apply My Clean Up Settings", .cleanUp, .cleanUp)
         case .copy:
             forms.add(to: m)
-            // The first is the text as it is, which has a shortcut here.
-            if let first = m.items.first(where: { $0.title == "Plain Text" || $0.title == "Code" }), forms.parts.kind != .formula { (first.keyEquivalent, first.keyEquivalentModifierMask) = ("c", [.command, .shift, .option]) }
-            m.addItem(.separator())
-            m.addItem(row("Share…", .share) { [weak self] in self?.stage?.share() })
+            // The text as it is has a shortcut here.
+            if let first = m.items.first(where: { $0.title == "Text" || $0.title == "Code" }), forms.parts.kind != .formula { (first.keyEquivalent, first.keyEquivalentModifierMask) = ("c", [.command, .shift, .option]) }
         }
         return m
     }

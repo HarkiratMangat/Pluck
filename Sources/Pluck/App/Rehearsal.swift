@@ -85,6 +85,15 @@ enum Rehearsal {
         case "clickis": print("click: \((NSApp.delegate as? AppDelegate)?.clickOpensMenu == true ? "menu" : "capture")")
         case "cardform": // cardform csv: as if chosen from the arrow of the notification
             if case .copied(let e, _, _, let isPrivate)? = ResultCard.shared.last { CopyAs(parts: e.made, text: e.text, isPrivate: isPrivate || e.isSecret == true).copy(PluckCore.Form(rawValue: words[1])!) } else { print("no card") }
+        case "tile": // tile [name]: what the notification offers when it is unfolded, or that one thing chosen
+            guard let forms = ResultCard.shared.forms() else { print("no tile"); break }
+            if words.count > 1 {
+                let name = words[1...].joined(separator: " "), all = forms.shelves.flatMap(\.choices)
+                if let c = all.last(where: { $0.title == name }) { c.act() } else { print("nothing called \(name)") }
+            } else { print("tile", forms.shelves.map { "\($0.title) \($0.choices.map(\.title).joined(separator: ","))" }.joined(separator: " | "), forms.languages == nil ? "" : "| Language") }
+        case "sent": // what lies in the folder for other apps, and who may read it
+            for f in (FileManager.default.enumerator(at: SendTo.folder, includingPropertiesForKeys: [])?.allObjects as? [URL] ?? []) where !f.hasDirectoryPath { print("there is \(f.lastPathComponent) \(String((((try? FileManager.default.attributesOfItem(atPath: f.path))?[.posixPermissions] as? Int) ?? 0), radix: 8)) [\(((try? String(contentsOf: f, encoding: .utf8)) ?? "").prefix(300).replacingOccurrences(of: "\n", with: "¶"))]") }
+        case "tidysent": SendTo.tidy(olderThan: Double(words[1])!); print("left \((try? FileManager.default.contentsOfDirectory(atPath: SendTo.folder.path))?.count ?? 0)")
         case "html": print("html:", Place.clipboard.string(forType: .html) ?? "none")
         case "polishes": Preferences.shared.polish = Polish()
         case "formula-kept": History.shared.add(String(step.dropFirst(13)), parts: [.formula(String(step.dropFirst(13)))]); History.shared.flush()

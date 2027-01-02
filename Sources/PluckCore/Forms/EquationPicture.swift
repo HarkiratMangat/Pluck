@@ -16,6 +16,9 @@ extension Equation {
         return c.makeImage()
     }
 
+    /// For a page of a PDF, where it stays sharp at every size.
+    func drawn(_ size: CGFloat) -> Box { Self.box(whole, size, true) }
+
     /// Says how large it is meant to be, or it would fill a page.
     public func png(scale: CGFloat = 4) -> Data? {
         let data = NSMutableData()

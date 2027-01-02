@@ -27,6 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ResultCard.shared.happened = { [weak self] in if let icon = $0.icon { self?.mark?.say(icon, $0.ink, isProblem: $0.isProblem) } }
         ResultCard.shared.openEntry = { Windows.shared.showHistory($0) }
         ResultCard.shared.openUpdates = { Windows.shared.showSettings(.updates) }
+        ResultCard.shared.perform = { [weak self] act in
+            switch act {
+            case .allow: SharedWords.request()
+            case .again: CaptureController.shared.begin()
+            case .browse: self?.chooseFile()
+            case .news: Windows.shared.showSettings(.updates)
+            case .find(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
+            }
+        }
         // Reading a file needs no permission, and the welcome would lie over it. It comes with the next start, or the first capture.
         if !Desk.opensQuietly && !hasFiles && (!preferences.hasWelcomed || !ScreenGrabber.isAllowed) || CommandLine.arguments.contains("--welcome") {
             #if DEBUG
@@ -35,8 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Windows.shared.showWelcome()
             #endif
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; Chime.warm(Preferences.shared.sound); ResultCard.shared.warm(); Task { _ = await LoginItem.look() } }
-        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", .done, Ink.green), near: nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { _ = History.shared; SendTo.tidy(); Chime.warm(Preferences.shared.sound); ResultCard.shared.warm(); Task { _ = await LoginItem.look() } }
+        if CommandLine.arguments.contains("--updated") { ResultCard.shared.show(.note("Pluck \(Updater.version) installed", "Settings and history kept", .done, Ink.green, .news), near: nil) }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.6) { Icon.warm() }
         EmojiTable.folder = History.folder
         // Only asked when lines are joined and one ends in a hyphen.
@@ -246,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func captureAgain() { afterMenu { CaptureController.shared.again() } }
     @objc private func allow() { Windows.shared.showWelcome() }
     @objc private func readClipboard() {
-        guard let desk = CaptureController.clipboardDesk(), Windows.shared.showFiles(desk) else { return ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first"), near: nil) }
+        guard let desk = CaptureController.clipboardDesk(), Windows.shared.showFiles(desk) else { return ResultCard.shared.show(.failure("No image on the clipboard", "Copy a picture first", .browse), near: nil) }
     }
     @objc private func copyEntry(_ item: NSMenuItem) { 
         guard let text = item.representedObject as? String else { return }
@@ -277,7 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Focus.remember()
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, Windows.shared.showFiles(SheetDesk(panel.urls)) else {
-            if !panel.urls.isEmpty, panel.url != nil { ResultCard.shared.show(.failure("It can’t be opened", "Choose a picture or a PDF"), near: nil) }
+            if !panel.urls.isEmpty, panel.url != nil { ResultCard.shared.show(.failure("It can’t be opened", "Choose a picture or a PDF", .browse), near: nil) }
             return Focus.giveBack()
         }
     }
@@ -305,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func readFile(_ url: URL) {
         guard let image = ImageFile.load(url) else {
-            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image"), near: nil)
+            return ResultCard.shared.show(.failure("Image can’t be opened", "Choose a PNG, JPEG, HEIC or other image", .browse), near: nil)
         }
         CaptureController.shared.read(image)
     }
