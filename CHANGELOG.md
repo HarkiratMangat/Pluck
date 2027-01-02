@@ -2,6 +2,10 @@
 
 Everything people will notice, newest first. Versions are three numbers: the first for changes that break something, the second for new things, the third for fixes.
 
+## Next
+
+- Fixed: After an update, Pluck always opens again by itself. Now and then it stayed closed.
+
 ## 1.7.0 (2027-01-02)
 
 - New: Pluck reads Hebrew, Georgian, Bengali, Assamese, Gujarati, Punjabi, Kannada, Malayalam and Odia.

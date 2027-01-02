@@ -365,8 +365,17 @@ final class Updater: ObservableObject {
     private static func relaunch(_ home: URL) {
         let wait = Process()
         wait.executableURL = URL(fileURLWithPath: "/bin/sh")
-        // Paths go in as arguments, never as part of the script.
-        wait.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\" --args --updated", "sh", String(getpid()), home.path]
+        // For a moment after Pluck has closed, macOS takes it for still running and won't open it again. It says so, or only seems to do it. So it is
+        // asked again until Pluck is there. Paths go in as arguments, never as part of the script.
+        wait.arguments = ["-c", """
+        while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          if open "$2" --args --updated; then
+            for k in 1 2 3 4 5 6 7 8; do ps -Axo comm= | grep -qF -- "$2/Contents/MacOS/Pluck" && exit; sleep 0.25; done
+          fi
+          sleep 0.3
+        done
+        """, "sh", String(getpid()), home.path]
         try? wait.run()
         NSApp.terminate(nil)
     }
