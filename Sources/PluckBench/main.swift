@@ -188,6 +188,17 @@ func checkRest(_ tally: Tally) {
     agree("nothing to compare with", "Hello", [""], "Hello")
 }
 /// What is left once the models are let go, which is what a menu bar app costs all day.
+/// How often the language of code is told right. The file is a list of {lines, lang, text}, as scripts/languages.py makes it.
+private func languages(_ file: URL) throws {
+    struct Sample: Decodable { var lines: Int, lang: String, text: String }
+    let all = try JSONDecoder().decode([Sample].self, from: Data(contentsOf: file)), began = Date()
+    for (n, some) in Dictionary(grouping: all, by: \.lines).sorted(by: { $0.key < $1.key }) {
+        let told = some.map { ($0.lang == "Text" ? nil : $0.lang, CodeLanguage.guess($0.text)) }, sure = told.filter { $0.1 != nil }
+        print("\(n) lines: \(some.count) tried, \(100 * sure.count / some.count)% told, \(String(format: "%.1f", 100 * Double(sure.filter { $0.0 == $0.1 }.count) / Double(max(1, sure.count))))% of them right; prose taken for code \(told.filter { $0.0 == nil && $0.1 != nil }.count) of \(told.filter { $0.0 == nil }.count)")
+    }
+    print("\(String(format: "%.2f", Date().timeIntervalSince(began) * 1000 / Double(all.count))) ms each")
+}
+
 func memory(_ directory: URL) throws {
     func footprint() -> Int {
         var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
@@ -309,6 +320,15 @@ func run() throws {
     if let i = args.firstIndex(of: "--crops") { return try makeCrops(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), args[i + 2]) }
     if let i = args.firstIndex(of: "--set") { return try readSet(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2])) }
     if let i = args.firstIndex(of: "--join") { return try joinSet(URL(fileURLWithPath: args[1]), args[(i + 1)...].map { URL(fileURLWithPath: $0) }) }
+    if let i = args.firstIndex(of: "--languages") { return try languages(URL(fileURLWithPath: args[i + 1])) }
+    if let i = args.firstIndex(of: "--forms") {
+        // Every way to write a page with words, a table, code and a mark or two that XML and HTML would trip over.
+        let all: [Part] = [.text("Prices & sizes <today>\nfrom \"Harbor\"\n\nSecond paragraph"), .table([["Item", "Size", "Price"], ["Coffee | tea", "Small", "4.50"], ["Bagel", "", "3,20"]]), .code("def f(x):\n    return \"<\" if x else None", language: "Python"), .text("שלום עולם")]
+        try WordFile.data(all).write(to: URL(fileURLWithPath: args[i + 1]))
+        for p in [[all[1]], all] { for f in Form.allCases { if let w = p.written(as: f), !w.text.isEmpty { print("== \(f.rawValue)\n\(w.text)\(w.html.map { "\n-- html: \($0)" } ?? "")") } } }
+        return
+    }
+    if let i = args.firstIndex(of: "--equations") { for line in try String(contentsOfFile: args[i + 1], encoding: .utf8).split(separator: "\n") { let e = Equation(String(line)); print("\(line)\t\(e?.plain ?? "not understood")\t\(e?.mathML ?? "")") }; return }
     if args.contains("--memory") { return try memory(URL(fileURLWithPath: args[1])) }
     if args.contains("--check") {  // One model or several: PluckBench Models/balanced Models/fast --check. Exits with 1 when anything is off.
         let tally = Tally(), models = args.dropFirst().filter { !$0.hasPrefix("-") }

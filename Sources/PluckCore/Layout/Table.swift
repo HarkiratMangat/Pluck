@@ -113,6 +113,8 @@ extension TableStyle {
             func line(_ row: [String]) -> String { "| " + row.joined(separator: " | ") + " |" }
             let safe = rows.map { $0.map { $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "|", with: "\\|") } }
             return ([line(safe[0]), line(safe[0].map { _ in "---" })] + safe.dropFirst().map(line)).joined(separator: "\n")
+        case .bullets: return Bullet.rows(rows).map { $0.written("- ") }.joined(separator: "\n")
+        case .json: return [Part.table(rows)].written(as: .json)?.text ?? ""
         }
     }
 }

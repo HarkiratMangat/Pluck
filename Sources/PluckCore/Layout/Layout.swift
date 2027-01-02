@@ -15,7 +15,7 @@ public struct TextOptions: Equatable {
 /// How a table is written down.
 public enum TableStyle: String, CaseIterable, Sendable {
     /// `tabs` pastes into the cells of a spreadsheet.
-    case text, tabs, csv, markdown
+    case text, tabs, csv, markdown, bullets, json
 }
 
 /// Everything found in one image, in reading order.
@@ -23,7 +23,7 @@ public struct Page {
     public private(set) var lines: [TextLine]
     /// The size of the picture, when it was upside down. The lines then lie on it as if it had been turned round.
     public internal(set) var turnedIn: CGSize?
-    private var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
+    private(set) var blocks: [[[TextLine]]] = []  // block > row > pieces, left to right
 
     public init(_ found: [TextLine]) {
         lines = found
@@ -38,6 +38,7 @@ public struct Page {
         lines = drawing + lines
     }
     private var drawn: String?
+    var drawing: String? { drawn }
     var isDrawing: Bool { drawn != nil }
 
     /// The pages of one document, one after the other.
@@ -122,14 +123,14 @@ public struct Page {
         return blocks.flatMap(all)
     }
 
-    private static func fenced(_ code: String) -> String {
+    static func fenced(_ code: String, _ language: String = "") -> String {
         // As many as it takes to be more than in the code itself.
         var fence = "```"
         while code.contains(fence) { fence += "`" }
-        return "\(fence)\n\(code)\n\(fence)"
+        return "\(fence)\(language)\n\(code)\n\(fence)"
     }
 
-    private static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
+    static func written(_ rows: [[TextLine]], _ options: TextOptions) -> String {
         let isCode = rows.count > 1 && monospacedAdvance(rows) != nil, isLeftwards = readsLeftwards(rows)
         func plain(_ rows: [[TextLine]]) -> String { options.polish.apply(to: text(isLeftwards ? rows.map { $0.reversed() } : rows, options), isCode: isCode) }
         guard options.tables != .text, !isCode, let table = Table(in: rows) else { return isCode && options.fencesCode ? fenced(plain(rows)) : plain(rows) }
@@ -212,7 +213,7 @@ public struct Page {
     }
 
     /// Arabic and Hebrew pages run from right to left: the first piece of a row is the rightmost.
-    private static func readsLeftwards(_ rows: [[TextLine]]) -> Bool {
+    static func readsLeftwards(_ rows: [[TextLine]]) -> Bool {
         let all = rows.flatMap { $0 }
         return all.filter { Bidi.appears(in: $0.text) }.count * 2 > all.count
     }
