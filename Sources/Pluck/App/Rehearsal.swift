@@ -83,6 +83,8 @@ enum Rehearsal {
             }
             if let data = image.tiffRepresentation { try? data.write(to: URL(fileURLWithPath: words[1])) }
         case "clickis": print("click: \((NSApp.delegate as? AppDelegate)?.clickOpensMenu == true ? "menu" : "capture")")
+        case "cardform": // cardform csv: as if chosen from the arrow of the notification
+            if case .copied(let e, _, _, let isPrivate)? = ResultCard.shared.last { CopyAs(parts: e.made, text: e.text, isPrivate: isPrivate || e.isSecret == true).copy(PluckCore.Form(rawValue: words[1])!) } else { print("no card") }
         case "html": print("html:", Place.clipboard.string(forType: .html) ?? "none")
         case "polishes": Preferences.shared.polish = Polish()
         case "formula-kept": History.shared.add(String(step.dropFirst(13)), parts: [.formula(String(step.dropFirst(13)))]); History.shared.flush()

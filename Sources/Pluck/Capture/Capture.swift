@@ -459,7 +459,7 @@ enum Delivery {
         NotificationCenter.default.post(name: .textDelivered, object: nil)
         // After the text is on the clipboard, so that nobody waits for it.
         let parts = result.parts(options)
-        let entry = isKept ? History.shared.add(text, parts: parts) : Entry(text: text, parts: parts)
+        let entry = isKept ? History.shared.add(text, parts: parts) : Entry(text: text, parts: parts, isSecret: isPrivate ? true : nil)
         Chime.play(preferences.sound)
         // Nobody can see what a QR code says before it is typed, and in Terminal it could run. Such text is only copied.
         let outcome = result.codes.isEmpty ? intent.pastesInto.map(Paster.paste) : nil

@@ -142,7 +142,8 @@ enum Sensitive {
 
     /// A bank account number as most countries write it (IBAN). Each country has its length, and two digits check all the others.
     static func hasAccount(_ text: String) -> Bool {
-        groups(text, #"(?<![A-Za-z0-9])[A-Z]{2}[0-9]{2}(?:[ \x{00A0}]?[A-Z0-9]){11,30}"#).contains { found in
+        // Looked for from every place where one could begin: a reference number right before it would swallow it otherwise.
+        groups(text, #"(?<![A-Za-z0-9])(?=([A-Z]{2}[0-9]{2}(?:\s?[A-Z0-9]){11,30}))"#).contains { found in
             let all = found.filter { !$0.isWhitespace }
             guard let length = accounts[String(all.prefix(2))], all.count >= length else { return false }
             let one = all.prefix(length)
@@ -162,6 +163,6 @@ enum Sensitive {
     private static func matches(_ text: String, _ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
     private static func groups(_ text: String, _ pattern: String) -> [String] {
         let all = try! NSRegularExpression(pattern: pattern).matches(in: text, range: NSRange(text.startIndex..., in: text))
-        return all.compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+        return all.compactMap { Range($0.range(at: $0.numberOfRanges - 1), in: text).map { String(text[$0]) } }
     }
 }

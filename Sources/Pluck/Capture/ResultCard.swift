@@ -118,7 +118,13 @@ final class ResultCard {
     func warm() { if panel == nil { panel = makePanel(); panel?.contentView?.layoutSubtreeIfNeeded() } }
 
     /// An example only shows how the notification looks.
+    #if DEBUG
+    private(set) var last: Message?
+    #endif
     func show(_ message: Message, near area: CGRect?, isExample: Bool = false) {
+        #if DEBUG
+        last = message
+        #endif
         if !isExample { happened(message); if message.isProblem { Chime.fail() } }
         #if DEBUG
         if ProcessInfo.processInfo.environment["PLUCK_QUIET"] != nil { Rehearsal.cards.append("\(message)"); return print("card:", String(describing: message).prefix(600)) }
@@ -216,7 +222,7 @@ final class ResultCard {
             // It waits while the menu is open.
             timer?.invalidate()
             let was = state.message
-            let forms = CopyAs(parts: entry.made, text: entry.text, isPrivate: isPrivate, corrected: { [weak self] new in
+            let forms = CopyAs(parts: entry.made, text: entry.text, isPrivate: isPrivate || entry.isSecret == true, corrected: { [weak self] new in
                 History.shared.correct(entry.id, new)
                 var other = entry
                 other.parts = new

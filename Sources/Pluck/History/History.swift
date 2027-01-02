@@ -12,6 +12,8 @@ struct Entry: Codable, Identifiable, Equatable, Hashable {
     var isPinned: Bool { pinned == true }
     /// What it was made of, when that was more than words. Gone once the text is changed, which it no longer fits.
     var parts: [Part]?
+    /// It has to stay out of clipboard managers, in whatever form it is copied. Never set on what History keeps, and known even when history is off.
+    var isSecret: Bool?
     /// From what it can be copied in another form. Older captures had no parts, but tabs still tell a table.
     @MainActor var made: [Part] {
         if let parts { return parts }
