@@ -14,7 +14,9 @@ Everything people will notice, newest first. Versions are three numbers: the fir
 - Improved: Searching History finds words across the end of a line, and cafe finds café.
 - Improved: Pinned captures are always in the menu.
 - Improved: Clean Up starts with its preview, and has an example for each kind of switch.
+- Improved: Pluck finds more real tables, and takes fewer lists and captions for one.
 - Security: Bank account numbers are copied but not saved, like card numbers.
+- Fixed: File names such as main.rs and setup.py are no longer taken for links.
 - Fixed: Code with line numbers beside it keeps its indentation.
 - Fixed: Joining lines keeps the hyphen in words like well-known, and mends words that were split.
 - Fixed: After an update, Pluck always opens again by itself. Now and then it stayed closed.

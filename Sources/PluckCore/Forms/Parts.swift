@@ -28,7 +28,10 @@ extension Page {
         if let (code, _) = counted(rows) { return [.code(written(rows, plainly), language: CodeLanguage.guess(written(code.filter { !$0.isEmpty }, plainly)))] }
         if rows.count > 1, monospacedAdvance(rows) != nil {
             let t = written(rows, plainly)
-            return t.isEmpty ? [] : CodeLanguage.isProse(t) ? [.text(t)] : [.code(t, language: CodeLanguage.guess(t))]
+            if t.isEmpty { return [] }
+            // Some menus are set as evenly as code. Without a language and without a single sign that code has, it is words.
+            let language = CodeLanguage.guess(t), lines = t.split(separator: "\n"), signed = lines.filter { $0.contains { "{}()[];=<>$#/\\|_\"`".contains($0) } }.count
+            return CodeLanguage.isProse(t) || language == nil && signed * 5 < lines.count ? [.text(t)] : [.code(t, language: language)]
         }
         guard let table = Table(in: rows) else { return text(rows) }
         return text(Array(rows[..<table.range.lowerBound])) + [.table(table.rows(isLeftwards: readsLeftwards(rows)) { options.polish.apply(toCell: $0) })] + parts(of: Array(rows[table.range.upperBound...]), options)
